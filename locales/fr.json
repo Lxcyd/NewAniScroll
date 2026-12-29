@@ -755,11 +755,9 @@
     "resteMin_one": "Épisode {{num}}, il te reste {{count}} min",
     "resteMin_other": "Épisode {{num}}, il te reste {{count}} min",
     "pasVu": "Pas encore vu",
-    "piocheTitre": "« À voir » depuis un moment",
     "enTout_one": "{{count}} épisode, {{duree}}",
     "enTout_other": "{{count}} épisodes, {{duree}} en tout",
     "lancer1": "Lancer l'épisode 1",
-    "unAutre": "Un autre",
     "meilleursSaison": "Meilleurs de la saison",
     "selonAnilist": "{{saison}} {{annee}}, d'après les notes AniList",
     "saisons": {
@@ -788,15 +786,24 @@
     "enCeMoment": "En ce moment",
     "tendances": "Tendances",
     "tendancesSous": "Ce que tout le monde regarde",
-    "dansTaListe": "Dans ta liste",
     "aSuivre": "Épisode {{num}}, à suivre",
     "sorti": "Sorti {{quand}}",
     "recoAime": "Parce que tu as aimé {{titre}}",
     "recoSaison": "Parmi les mieux notés de la saison",
     "plusInfos": "Plus d'infos",
-    "uneAutre": "Une autre",
-    "taNote": "Tu lui as mis {{note}}",
-    "filmSous": "Si tu lances maintenant"
+    "filmSous": "Si tu lances maintenant",
+    "pourToi": "Pour toi",
+    "pourToiOnglets": {
+      "tout": "Tout",
+      "suite": "La suite",
+      "reco": "Recommandés",
+      "reprendre": "À reprendre",
+      "avoir": "À voir"
+    },
+    "recoFini": "Tu as fini {{titre}}",
+    "recoArret": "Tu t'es arrêté à l'épisode {{num}}",
+    "recoAvoir": "Dans ta liste « À voir »",
+    "reprendreEp": "Reprendre l'épisode {{num}}"
   },
   "report": {
     "title": "Signaler",

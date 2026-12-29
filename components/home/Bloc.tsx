@@ -24,6 +24,8 @@ type Props = {
   onglets: (Onglet | false | null | undefined)[];
   /** La liste arrive encore : l'onglet de depart n'est pas fige. */
   attend?: boolean;
+  /** Le choix de l'utilisateur reste sur l'appareil. */
+  retenu?: boolean;
   className?: string;
 };
 
@@ -33,10 +35,25 @@ type Props = {
  * titre ; sans aucun, le bloc disparait. Choix retenu au retour (`vue.onglets`). Meme hauteur d'un
  * onglet a l'autre (`--as-ong-corps`, styles/playlists.css) : la page ne saute pas.
  */
-export default function Bloc({ id, titre, onglets, attend = false, className = "" }: Props) {
+export default function Bloc({ id, titre, onglets, attend = false, retenu = false, className = "" }: Props) {
   const l = onglets.filter(Boolean) as Onglet[];
   const [choisi, setChoisi] = useState<string | undefined>(vue.onglets[id]);
   const barre = useRef<HTMLDivElement>(null);
+  const cle = `aniscroll.onglet.${id}`;
+  useAvantPeinture(() => {
+    if (!retenu || choisi) return;
+    try {
+      const x = localStorage.getItem(cle);
+      if (x) setChoisi((vue.onglets[id] = x));
+    } catch {}
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const choisit = (x: string) => {
+    setChoisi((vue.onglets[id] = x));
+    try {
+      if (retenu) localStorage.setItem(cle, x);
+    } catch {}
+  };
   const o = l.find((x) => x.id === choisi) ?? l[0];
   // Des qu'on le voit, l'onglet est fige : un autre arrive plus tard (amis, recommandations) ne prend pas sa place.
   const bloc = useRef<HTMLElement>(null);
@@ -62,7 +79,7 @@ export default function Bloc({ id, titre, onglets, attend = false, className = "
         {!seul && (
           <div ref={barre} className="as-seg scrollbar-hide" role="group" aria-label={titre}>
             {l.map((x) => (
-              <button key={x.id} type="button" data-onglet={x.id} aria-pressed={x === o} onClick={() => setChoisi((vue.onglets[id] = x.id))}>
+              <button key={x.id} type="button" data-onglet={x.id} aria-pressed={x === o} onClick={() => choisit(x.id)}>
                 {x.nom}
                 {!!x.compte && <i>{x.compte}</i>}
               </button>

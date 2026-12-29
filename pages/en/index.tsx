@@ -22,11 +22,9 @@ const loadMotionFeatures = () => import("@/lib/ui/framerFeatures").then((r) => r
 
 import { signOut, useSession } from "next-auth/react";
 import { ImagesApres } from "@/components/home/Rangee";
-import Recommandation from "@/components/home/Recommandation";
+import PourToi from "@/components/home/PourToi";
 import EnCeMoment, { type Saison } from "@/components/home/EnCeMoment";
 import Amis from "@/components/home/Amis";
-import ParceQue, { useParceQue } from "@/components/home/ParceQue";
-import Pioche from "@/components/home/Pioche";
 import { EnCours, Vus } from "@/components/home/TesSeries";
 import { ALHonneur, BlocPlaylists, Films } from "@/components/home/Playlists";
 import { useMaListe } from "@/lib/home/maListe";
@@ -1165,9 +1163,9 @@ export default function Home(pageProps: HomeProps) {
      plus bas cherchent la liste par son statut, elles voient donc les memes
      entrees. Deux allers-retours de moins par accueil connecte, sur le quota
      AniList du visiteur (90 req/min par IP). */
-  const { anime: release, ids: dansMaListe, loading: releaseLoading }: { anime: CurrentMediaTypes[]; ids: number[]; loading: boolean } = GetMedia(sessions);
+  const { anime: release, ids: dansMaListe, prevus, loading: releaseLoading }: { anime: CurrentMediaTypes[]; ids: number[]; prevus: number[]; loading: boolean } = GetMedia(sessions);
   const anilist = !!(userSession?.token && userSession?.name);
-  const maListe = useMaListe(release, dansMaListe, anilist, airing?.data);
+  const maListe = useMaListe(release, dansMaListe, prevus, anilist, airing?.data);
 
   useEffect(() => {
     if (userSession?.version) {
@@ -1208,7 +1206,6 @@ export default function Home(pageProps: HomeProps) {
   const [removed, setRemoved] = useState();
 
   const vus = useMemo(() => (user ?? []).filter((h) => h?.aniId && h.episode), [user]);
-  const { recos, cherche } = useParceQue(maListe.aimes, maListe.ids);
 
   /* La ligne Postgres du compte (reglage « profil prive »), creee une fois :
      retenue par appareil, renvoyee chaque semaine. */
@@ -1329,19 +1326,17 @@ export default function Home(pageProps: HomeProps) {
           </div>
         )}
 
-        {/* L'ORDRE DE LA PAGE (30/12/2026, Luc) : reprendre, ce que tu suis, une recommandation, de quoi
+        {/* L'ORDRE DE LA PAGE (30/12/2026, Luc) : reprendre, ce que tu suis, les cartes « Pour toi », de quoi
             choisir, puis le reste. Une rangee vide ne s'affiche pas. Les sections sont dans le HTML du
             serveur, sans animation d'arrivee : elles restaient transparentes jusqu'a l'hydratation (07/12/2026). */}
         <ImagesApres>
           <div className="as-accueil">
             <Vus historique={vus} user={userSession} change={setRemoved} />
             <EnCours suivis={maListe.suivis} enCours={enCours} user={userSession} />
-            <Recommandation recos={recos} saison={saison.l} ids={maListe.ids} attend={attend || cherche} />
+            <PourToi liste={maListe} saison={saison.l} attend={attend} />
             <BlocPlaylists />
             <EnCeMoment tendances={detail?.data ?? []} saison={saison} aVenir={aVenir} finies={finies} />
-            {recos && <ParceQue recos={recos} />}
             {userSession?.uid && <Amis qui={userSession.uid} />}
-            <Pioche aVoir={maListe.aVoir} />
             <ALHonneur cle="incont" l={honneur} />
             <Films l={films} lien={adresse(playlist("film"))} />
             <ALHonneur cle={vedette.cle} l={vedette.l} />

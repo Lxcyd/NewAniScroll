@@ -37,6 +37,7 @@ import {
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { genreLabel } from "@/lib/i18n/genreLabel";
+import { useVoileBanniere } from "@/lib/mobile/useVoileBanniere";
 import { useTrailerBlocked } from "@/lib/preview/useTrailerBlocked";
 import { useTranslatedText } from "@/lib/i18n/useTranslatedText";
 import { translateTag } from "@/lib/i18n/animeTags";
@@ -270,36 +271,7 @@ function MBanniere({ info }: { info: AniListInfoTypes }) {
   // let it flip to dark when the artwork is light (lib/color/navContrast).
   useNavBackdrop(banner);
   const voile = useRef<HTMLDivElement>(null);
-  /* Toujours calcule, jamais laisse au CSS (24/12/2026, Luc : « il ne doit pas se
-     casser ») : `animation-timeline` se perdait quand la page changeait de hauteur
-     (une autre section) ou de defilement sans geste. Au retour d'une page gardee,
-     la fiche envoie elle-meme un `scroll` (components/fiche/FicheSheet). */
-  useEffect(() => {
-    const el = voile.current;
-    if (!el) return;
-    let image = 0;
-    let vu = -1;
-    const suit = () => {
-      image = 0;
-      // Une fiche gardee sous une autre garde son ombre.
-      if (el.closest("[data-gardee], [data-pulled]")) return;
-      const y = Math.max(0, window.scrollY);
-      const o = Math.round((y < 190 ? (y / 190) * 0.88 : Math.min(1, 0.88 + (y - 190) / 1080)) * 1000) / 1000;
-      if (o !== vu) el.style.opacity = String((vu = o));
-    };
-    const demande = () => (image ||= requestAnimationFrame(suit));
-    suit();
-    // La page change de hauteur : le navigateur peut ramener le defilement sans le dire.
-    const taille = new ResizeObserver(demande);
-    taille.observe(document.body);
-    const evts = ["scroll", "resize", "pageshow", "touchend", "hashchange"];
-    evts.forEach((n) => window.addEventListener(n, demande, { passive: true }));
-    return () => {
-      taille.disconnect();
-      evts.forEach((n) => window.removeEventListener(n, demande));
-      cancelAnimationFrame(image);
-    };
-  }, []);
+  useVoileBanniere(voile);
   return (
     <div className="as-fiche-banniere as-bord-a-bord" style={{ height: HAUT_BANNIERE }} aria-hidden>
       {/* L'image seule, un peu cachee derriere l'heure. Ni decalee, ni recopiee a l'envers

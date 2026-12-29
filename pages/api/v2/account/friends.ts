@@ -2,6 +2,7 @@ import type { NextApiRequest, NextApiResponse } from "next";
 import { getSessionUser, requireUser } from "@/lib/auth/session";
 import { checkThrottle, memoryThrottle } from "@/lib/auth/throttle";
 import { getCachedAnimeMany } from "@/lib/db/anime";
+import { readEpisodeStills } from "@/lib/db/tmdbStillsCache";
 import {
   act,
   amisRegardent,
@@ -73,12 +74,15 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       if (!memoryThrottle(`friend-watching:${me.id}`, 20, 600_000).ok) return res.status(429).json({ error: "throttled" });
       const amis = await amisRegardent(me.id);
       /* Titres, images et contenu adulte viennent de la fiche en cache ; sans elle, de l'historique. */
-      const fiches = await getCachedAnimeMany([...new Set(amis.map((a) => a.id))]).catch(() => new Map());
+      const [fiches, images] = await Promise.all([
+        getCachedAnimeMany([...new Set(amis.map((a) => a.id))]).catch(() => new Map()),
+        readEpisodeStills(amis),
+      ]);
       return res.status(200).json({
         amis: amis.flatMap(({ titre, cover, ...a }) => {
           const m: any = fiches.get(a.id)?.data;
           if (m?.isAdult) return [];
-          return [{ ...a, title: m?.title ? { romaji: m.title.romaji, english: m.title.english } : { romaji: titre }, cover: m?.coverImage?.extraLarge ?? cover, large: m?.bannerImage ?? null }];
+          return [{ ...a, title: m?.title ? { romaji: m.title.romaji, english: m.title.english } : { romaji: titre }, cover: m?.coverImage?.extraLarge ?? cover, large: m?.bannerImage ?? null, image: images.get(`${a.id}:${a.ep}`) ?? null }];
         }),
       });
     }

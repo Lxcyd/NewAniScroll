@@ -1,6 +1,6 @@
 import Head from "next/head";
 import Link from "next/link";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { Navbar } from "@/components/shared/NavBar";
 import Footer from "@/components/shared/footer";
@@ -9,6 +9,8 @@ import { deFamille, image, langue, type AnimePlaylist, type Playlist } from "@/l
 import { enVol, ferme, pose, quitte } from "@/lib/playlists/envol";
 import { useUnderAsleep } from "@/lib/fiche/popupLinks";
 import { useGel } from "@/lib/mobile/gel";
+import { useVoileBanniere } from "@/lib/mobile/useVoileBanniere";
+import { useNavFondu } from "@/components/anime/v2/CalqueBarre";
 import { CLOSE_BTN, X_ICON } from "@/components/fiche/closeButton";
 import Tuile, { TitrePlaylist } from "./Tuile";
 
@@ -21,6 +23,18 @@ const choisis: Record<string, Tri> = {};
 
 const range = (l: AnimePlaylist[], tri: Tri) =>
   tri === "ordre" ? l : [...l].sort((a, b) => (tri === "note" ? (b.note ?? 0) - (a.note ?? 0) : tri === "pop" ? b.pop - a.pop : (b.annee ?? 9999) - (a.annee ?? 9999)));
+
+/** L'image du haut, son degrade, et l'ombre qui monte quand on defile. */
+function Fond({ p, voile }: { p: Playlist; voile?: RefObject<HTMLDivElement> }) {
+  return (
+    <>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img className="as-pl-image" src={image(p.cle, "g")} alt="" decoding="async" style={{ objectPosition: `${p.cadre[0]}% ${p.cadre[1]}%` }} />
+      <div className="as-pl-degrade" />
+      <div ref={voile} className="as-hero-voile" />
+    </>
+  );
+}
 
 /** LA PLAYLIST OUVERTE (docs/COMPOSANTS.md) : grande image, titre, puis tous les animes a la suite. */
 export default function Ouverte({ p, animes }: { p: Playlist; animes: AnimePlaylist[] }) {
@@ -46,6 +60,17 @@ export default function Ouverte({ p, animes }: { p: Playlist; animes: AnimePlayl
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p]);
+
+  /* L'IMAGE NE BOUGE PAS (Luc, 30/12/2026 : « comme dans le menu d'information de l'anime ») : le contenu
+     passe dessus et elle s'eteint. PC : les regles de la fiche (`as-hero-fixe`, globals.css) ; au doigt :
+     `sticky`, qu'un <body> a `overflow` decollerait, d'ou la classe. */
+  const voile = useRef<HTMLDivElement>(null);
+  useVoileBanniere(voile, 340);
+  useNavFondu();
+  useEffect(() => {
+    document.body.classList.add("as-pl-ouverte");
+    return () => document.body.classList.remove("as-pl-ouverte");
+  }, []);
 
   const dort = useUnderAsleep();
   const gele = useGel();
@@ -76,10 +101,18 @@ export default function Ouverte({ p, animes }: { p: Playlist; animes: AnimePlayl
             {X_ICON}
           </button>
         </div>
+        <div className="as-pl-fond" aria-hidden>
+          <div className="as-hero-fixe as-hero-accueil as-pl-haut">
+            <Fond p={p} voile={voile} />
+          </div>
+        </div>
+        {/* PC : le contenu se dissout sous la barre du site, comme sur la fiche (CalqueBarre). */}
+        <div className="as-calque-barre as-hero-accueil" aria-hidden>
+          <div className="as-pl-haut">
+            <Fond p={p} />
+          </div>
+        </div>
         <div className="as-pl-tete" ref={tete}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="as-pl-image" src={image(p.cle, "g")} alt="" decoding="async" style={{ objectPosition: `${p.cadre[0]}% ${p.cadre[1]}%` }} />
-          <div className="as-pl-degrade" />
           <h1 className="contents">
             <TitrePlaylist p={p} className="as-pl-titre" ref_="var(--as-pl-ref)" />
           </h1>

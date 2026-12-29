@@ -185,12 +185,15 @@ function construit(p: Playlist, l: "fr" | "en"): Vol {
   return { p, couche, voile, cadre, fond, ombre, degrade, titre, H, T, tuile: null, debut: performance.now(), fin: Promise.resolve(), filet: 0 };
 }
 
+/** L'image et le titre de la page, caches tant que ceux du calque volent. */
+const montre = (tete: HTMLElement | undefined, oui: boolean) => tete?.closest(".as-pl")?.toggleAttribute("data-vole", !oui);
+
 const rayon = (t: Element) => parseFloat(getComputedStyle(t).borderTopLeftRadius) || 0;
 
 function enleve(v: Vol) {
   window.clearTimeout(v.filet);
   if (v.tuile) v.tuile.style.visibility = "";
-  if (v.tete) v.tete.style.visibility = "";
+  montre(v.tete, true);
   v.couche.remove();
   if (vol === v) vol = null;
 }
@@ -233,13 +236,13 @@ export function pose(p: Playlist, tete: HTMLElement, l: "fr" | "en"): Promise<vo
   const v = vol;
   if (!v || v.retour || v.p.cle !== p.cle) return null;
   v.tete = tete;
-  tete.style.visibility = "hidden";
+  montre(tete, false);
   void v.fin.then(async () => {
-    const img = tete.querySelector<HTMLImageElement>(".as-pl-image");
+    const img = tete.closest(".as-pl")?.querySelector<HTMLImageElement>(".as-pl-image");
     await Promise.race([img?.decode().catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
     if (vol !== v || v.retour) return;
     // La page montre la meme chose dessous : seule la barre du haut revient, en fondu.
-    tete.style.visibility = "";
+    montre(tete, true);
     await va(v.couche, { opacity: "0" }, 180, 0, "linear");
     if (vol === v && !v.retour) enleve(v);
   });
@@ -270,10 +273,10 @@ function rentre(origine: { page: string; rangee?: string }) {
     const y = tete.getBoundingClientRect().top;
     v = vol = construit(p, langue);
     v.ombre.style.opacity = "0";
-    /* On a fait defiler : l'image reprend d'ou elle est ; hors de l'ecran, elle reparait en haut. */
-    const loin = y + v.H.h < 120;
-    const d = loin ? 0 : y - v.H.y;
-    [v.cadre.style.transform, v.fond.style.transform] = etat(v, { ...v.H, y: v.H.y + d });
+    /* On a fait defiler : l'image n'a pas bouge, le titre reprend d'ou il est ; hors de l'ecran, il
+       reparait a sa place. */
+    const d = y + v.H.h < 120 ? 0 : y - v.H.y;
+    [v.cadre.style.transform, v.fond.style.transform] = etat(v, v.H);
     v.titre.style.transform = etatTitre(v, { ...v.T, y: v.T.y + d });
     v.couche.style.opacity = "0";
   }

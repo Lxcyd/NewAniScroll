@@ -7,6 +7,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 process.env.TURSO_USERS_URL = `file:${join(mkdtempSync(join(tmpdir(), "amis-")), "u.db")}`;
 /* Sans copie du reglage, la lecture va dans Postgres : ici elle echoue, donc « prive ». */
+process.env.TURSO_FANARTS_DATABASE_URL = `file:${join(mkdtempSync(join(tmpdir(), "images-")), "f.db")}`;
+process.env.TURSO_FANARTS_AUTH_TOKEN = "x";
 process.env.DATABASE_URL = "postgresql://x:x@127.0.0.1:1/x";
 
 const T = Date.now(), MIN = 60_000, J = 86_400_000;
@@ -76,6 +78,14 @@ async function main() {
   assert.deepEqual([p.id, p.ep, p.titre], [1, 3, "A1"]);
   assert.deepEqual(Object.keys(p).sort(), ["at", "avatar", "cover", "direct", "ep", "href", "id", "name", "tag", "titre"], "rien d'autre que la carte et le dernier episode");
   assert.ok(!JSON.stringify(l).includes("cpublic"), "l'identifiant interne ne sort pas");
+
+  /* L'image de l'episode regarde : TMDB d'abord, ani.zip sinon, rien d'invente. */
+  const { readEpisodeStills, setCachedStills } = await import("../../lib/db/tmdbStillsCache");
+  const ligne = (stills: Record<number, string>) => ({ stills, reason: "ok", tvId: null, season: null });
+  await setCachedStills(1, ligne({ 3: "tmdb3" }), "tmdb");
+  await setCachedStills(1, ligne({ 3: "zip3", 4: "zip4" }), "anizip");
+  const im = await readEpisodeStills([{ id: 1, ep: 3 }, { id: 1, ep: 4 }, { id: 1, ep: 9 }, { id: 2, ep: 1 }]);
+  assert.deepEqual([...im].sort(), [["1:3", "tmdb3"], ["1:4", "zip4"]]);
 
   /* Il passe en prive : il disparait au prochain appel. */
   await db.execute({ sql: "UPDATE users SET profile_private = ? WHERE id = 'cpublic'", args: [JSON.stringify({ k: "u:cpublic", p: true, f: false, at: Date.now() })] });

@@ -755,11 +755,9 @@
     "resteMin_one": "Episode {{num}}, {{count}} min left",
     "resteMin_other": "Episode {{num}}, {{count}} min left",
     "pasVu": "Not watched yet",
-    "piocheTitre": "Planned for a while",
     "enTout_one": "{{count}} episode, {{duree}}",
     "enTout_other": "{{count}} episodes, {{duree}} in total",
     "lancer1": "Play episode 1",
-    "unAutre": "Another one",
     "meilleursSaison": "Best of the season",
     "selonAnilist": "{{saison}} {{annee}}, by AniList score",
     "saisons": {
@@ -788,15 +786,24 @@
     "enCeMoment": "Right now",
     "tendances": "Trending",
     "tendancesSous": "What everyone is watching",
-    "dansTaListe": "On your list",
     "aSuivre": "Episode {{num}}, up next",
     "sorti": "Out {{quand}}",
     "recoAime": "Because you liked {{titre}}",
     "recoSaison": "Among the best rated this season",
     "plusInfos": "More info",
-    "uneAutre": "Another one",
-    "taNote": "You gave it {{note}}",
-    "filmSous": "If you start now"
+    "filmSous": "If you start now",
+    "pourToi": "For you",
+    "pourToiOnglets": {
+      "tout": "All",
+      "suite": "Next season",
+      "reco": "Recommended",
+      "reprendre": "Pick back up",
+      "avoir": "Planned"
+    },
+    "recoFini": "You finished {{titre}}",
+    "recoArret": "You stopped at episode {{num}}",
+    "recoAvoir": "On your \"Planning\" list",
+    "reprendreEp": "Resume episode {{num}}"
   },
   "report": {
     "title": "Report",

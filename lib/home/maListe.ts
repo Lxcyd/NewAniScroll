@@ -5,16 +5,27 @@
 import { useMemo } from "react";
 import type { Anime } from "@/components/home/Cartes";
 import { useLocalList } from "@/lib/list/localList";
+import { LACHE_JOURS } from "./homeStore";
 
 export type Suivi = Anime & { progress: number; prochain: { episode: number; airingAt: number } | null };
 export type Aime = Anime & { note: number };
-export type MaListe = { suivis: Suivi[]; aVoir: Anime[]; aimes: Aime[]; ids: Set<number> };
+/** Laisse en route apres `progress` episodes. */
+export type Lache = Anime & { progress: number };
+export type MaListe = { suivis: Suivi[]; aVoir: Anime[]; aimes: Aime[]; laches: Lache[]; finis: Anime[]; ids: Set<number>; commences: Set<number> };
 
 const SEMAINE = 7 * 86_400;
+const sans = (l: number[], moins: number[]) => {
+  const m = new Set(moins);
+  return new Set(l.filter((x) => !m.has(x)));
+};
 const parNote = (a: Aime, b: Aime) => b.note - a.note;
 
+/** Un episode deja sorti l'attend : a jour sur une serie en diffusion n'est pas « lache ». */
+const enReste = (progress: number, statut: string, total: number | null | undefined, prochain: number | undefined) =>
+  progress > 0 && (prochain ? progress < prochain - 1 : statut === "FINISHED" && !!total && progress < total);
+
 /** `diffusion` : les animes en cours du serveur, seule source d'horaires hors d'AniList. */
-export function useMaListe(listes: any[], ids: number[], anilist: boolean, diffusion: any[] | undefined): MaListe {
+export function useMaListe(listes: any[], ids: number[], prevus: number[], anilist: boolean, diffusion: any[] | undefined): MaListe {
   const locale = useLocalList();
   return useMemo(() => {
     if (anilist) {
@@ -30,7 +41,12 @@ export function useMaListe(listes: any[], ids: number[], anilist: boolean, diffu
         suivis: [...suivis.values()],
         aVoir: de("PLANNING").filter((e) => e.media.status !== "NOT_YET_RELEASED").map(carte).reverse(),
         aimes: de("COMPLETED").filter((e) => e.score >= 8).map((e) => ({ ...carte(e), note: e.score })).sort(parNote),
+        laches: [...de("CURRENT").filter((e) => e.updatedAt < s - LACHE_JOURS * 86_400), ...de("PAUSED")]
+          .filter((e) => enReste(e.progress, e.media.status, e.media.episodes, e.media.nextAiringEpisode?.episode))
+          .map((e) => ({ ...carte(e), progress: e.progress })),
+        finis: de("COMPLETED").map(carte),
         ids: new Set(ids),
+        commences: sans(ids, prevus),
       };
     }
     const airs = new Map((diffusion || []).map((m) => [m.id, m]));
@@ -45,9 +61,20 @@ export function useMaListe(listes: any[], ids: number[], anilist: boolean, diffu
         .map((e) => ({ ...carte(e), note: e.score! }))
         .sort(parNote)
         .slice(0, 16),
+      laches: locale
+        .filter((e) => e.status === "PAUSED" || (e.status === "CURRENT" && (e.activityAt ?? e.updatedAt) < Date.now() - LACHE_JOURS * 86_400_000))
+        .filter((e) => enReste(e.progress, e.mediaStatus ?? "", e.total, airs.get(e.mediaId)?.nextAiringEpisode?.episode))
+        .map((e) => ({ ...carte(e), progress: e.progress }))
+        .slice(0, 16),
+      finis: locale
+        .filter((e) => e.status === "COMPLETED")
+        .sort((a, b) => (b.activityAt ?? b.updatedAt) - (a.activityAt ?? a.updatedAt))
+        .map(carte)
+        .slice(0, 16),
       ids: new Set(locale.map((e) => e.mediaId)),
+      commences: new Set(locale.filter((e) => e.status !== "PLANNING").map((e) => e.mediaId)),
     };
-  }, [listes, ids, anilist, diffusion, locale]);
+  }, [listes, ids, prevus, anilist, diffusion, locale]);
 }
 
 /** Le dernier episode sorti de chaque anime suivi, il y a une semaine au plus, le plus recent d'abord. */

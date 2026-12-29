@@ -137,6 +137,33 @@ export async function readCachedStills(
   }
 }
 
+/** L'image d'UN episode de chaque anime, cle = `id:ep` : ce qui est deja en cache, meme perime
+ *  (une image d'episode ne change pas), en une seule lecture et sans appel a TMDB. TMDB d'abord, puis ani.zip. */
+export async function readEpisodeStills(l: { id: number; ep: number }[]): Promise<Map<string, string>> {
+  const r = new Map<string, string>();
+  const db = getFanartsClient();
+  if (!db || !l.length) return r;
+  await ensureTable();
+  const sources: StillsSource[] = ["anizip", "tmdb"];
+  const cles = sources.flatMap((s) => [...new Set(l.map((x) => x.id))].map((id) => keyFor(id, s)));
+  try {
+    const { rows } = await db.execute({
+      sql: `SELECT cache_key, value FROM tmdb_stills_cache WHERE cache_key IN (${cles.map(() => "?").join(",")})`,
+      args: cles,
+    });
+    const lignes = new Map(rows.map((x: any) => [String(x.cache_key), String(x.value)]));
+    for (const s of sources)
+      for (const { id, ep } of l) {
+        const v = lignes.get(keyFor(id, s));
+        const url = v && (JSON.parse(v) as StillsCacheValue).stills?.[ep];
+        if (url) r.set(`${id}:${ep}`, url);
+      }
+  } catch {
+    /* sans image : la banniere */
+  }
+  return r;
+}
+
 /* UNE RELECTURE COMPLETE, ELLE N'EFFACE PAS (20/11/2026). Le fournisseur peut
    perdre une serie qu'il couvrait : ani.zip rend `episodes: {}` pour Koori no
    Jouheki S2 (AniList 213805) alors que la ligne du 15/11 portait les images et

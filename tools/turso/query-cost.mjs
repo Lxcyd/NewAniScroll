@@ -93,6 +93,15 @@ const CASES = [
       ]
     : []),
   {
+    /* 30 amis au plus, deux sources : 60 cles primaires. */
+    name: "images des episodes de mes amis (accueil)",
+    db: "fanarts",
+    source: ["lib/db/tmdbStillsCache.ts", "SELECT cache_key, value FROM tmdb_stills_cache WHERE cache_key IN ("],
+    sql: `SELECT cache_key, value FROM tmdb_stills_cache WHERE cache_key IN (${ph(60)})`,
+    args: top.slice(0, 30).flatMap((id) => [`tmdbStills:v3:${id}`, `anizipStills:v1:${id}`]),
+    max: 130,
+  },
+  {
     name: "galerie fanart.tv d'un anime (loadFanarts)",
     db: "fanarts",
     source: ["lib/db/fanarts.ts", "AND +nsfw_label IN (${placeholders})"],

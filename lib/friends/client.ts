@@ -95,7 +95,7 @@ export function friendTastes(owner?: string): Promise<FriendTaste[] | null> {
 }
 
 /** « Tes amis regardent » : le dernier episode de chacun, garde cinq minutes dans la page. */
-export type AmiRegarde = Omit<FriendCard, "since"> & { id: number; ep: number; at: number; direct: boolean; title: { romaji?: string | null; english?: string | null }; cover: string | null; large: string | null };
+export type AmiRegarde = Omit<FriendCard, "since"> & { id: number; ep: number; at: number; direct: boolean; title: { romaji?: string | null; english?: string | null }; cover: string | null; large: string | null; /** L'episode regarde. */ image?: string | null };
 let regardent: { qui: string; le: number; l: AmiRegarde[] } | null = null;
 export const regardentConnus = (qui: string) => (regardent?.qui === qui ? regardent.l : null);
 export async function amisRegardent(qui: string): Promise<AmiRegarde[] | null> {

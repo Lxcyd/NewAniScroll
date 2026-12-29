@@ -6,6 +6,17 @@ ani.zip, Fribb).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 30/12/2026 (3) - Accueil : « Pour toi », image fixe des playlists, images d'épisodes des amis
+
+- **La grande carte propose de tout** (`PourToi.tsx`, `lib/home/propositions.ts`) : suites, conseils, animes laissés en route, « À voir ».
+  Toujours une seule requête AniList par jour depuis le navigateur ; elle demande aussi les relations des derniers finis. Les rangées
+  « Parce que tu as aimé » et « Dans ta liste » disparaissent.
+- **Une carte à la fois** : `scroll-snap` au doigt ; à la souris et aux flèches les crans sont coupés le temps du mouvement
+  (`glideScroll.ts`), sinon Chrome recale chaque image et la carte saute.
+- **Image fixe des playlists** : les règles de la fiche. Elle n'est plus dans `.as-pl-tete` ; pendant le vol, `data-vole` cache les deux.
+  Au doigt, `sticky` se décolle dès que `<body>` a un `overflow` : classe `as-pl-ouverte`.
+- **Amis** : images lues dans `tmdb_stills_cache`, une lecture par clé pour tous, sans appel à TMDB.
+
 ## 30/12/2026 (2) - Accueil : reprendre d'abord, une recommandation, des cartes plus grandes
 
 - Luc : « Reprendre » et « Vu récemment » faisaient double emploi. La grande carte devient une recommandation (`Recommandation.tsx`), nourrie

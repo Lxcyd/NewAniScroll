@@ -32,7 +32,8 @@ variante, on l'ajoute au composant.
 | Tuile de playlist (image, titre ou logo) | [Tuile](../components/playlists/Tuile.tsx), ouverture : [envol.ts](../lib/playlists/envol.ts), page : [Ouverte](../components/playlists/Ouverte.tsx) | `check-playlists` |
 | Rangée de l'accueil | [Rangee](../components/home/Rangee.tsx) | |
 | Bloc à onglets de l'accueil | [Bloc](../components/home/Bloc.tsx) | |
-| Ce qui défile sur l'accueil (doigt, souris, flèches) | `Defile` dans [Rangee](../components/home/Rangee.tsx) | |
+| Ce qui défile sur l'accueil (doigt, souris, flèches) | `Defile` dans [Rangee](../components/home/Rangee.tsx) ; `cran` : une grande carte à la fois | |
+| Image fixe en haut de page, qui s'éteint au défilement | `as-hero-fixe` (globals.css), [useVoileBanniere](../lib/mobile/useVoileBanniere.ts) au doigt | |
 | Affiche, image large (accueil et playlists) | `Affiche` et `Large` dans [Cartes](../components/home/Cartes.tsx) | |
 | Choix en ligne (onglets d'un bloc, tri d'une playlist) | `.as-seg` dans [playlists.css](../styles/playlists.css) | |
 | Cloche qui sonne (notification) | [useSonne](../lib/notifications/useSonne.ts) | |
@@ -244,6 +245,8 @@ variante, on l'ajoute au composant.
 - **Playlist ouverte : une grille d'affiches à la suite, jamais un carrousel**, grande image derrière, titre en bas à gauche.
 - **À l'ouverture**, l'image part de la tuile et s'étend, le titre glisse à sa place, puis les affiches arrivent une à une. Le
   retour fait le chemin inverse. Elle joue même en animations réduites : le PC de Luc les annonce.
+- **L'image du haut ne bouge pas** (Luc, 30/12/2026 : « comme dans le menu d'information de l'animé ») : le contenu passe dessus et
+  elle s'éteint. Mêmes règles que la fiche : `as-hero-fixe` et `as-calque-barre` sur PC, `sticky` et `useVoileBanniere` au doigt.
 - **Fermer : la croix du site, en haut à droite** (`CLOSE_BTN`, à la place de celle d'une fiche), visible même en défilant. Jamais
   de flèche à gauche (Luc, 30/12/2026). Croix et Échap lancent le retour eux-mêmes (`ferme`) ; lien direct : la croix mène à l'accueil.
 - **Tout retour est animé**, même après avoir défilé. Seule exception : le geste du bord sur iPhone, que Safari anime déjà.
@@ -252,17 +255,23 @@ variante, on l'ajoute au composant.
 
 ## L'accueil (Luc, 29 et 30/12/2026)
 
-- **L'ordre** ([index.tsx](../pages/en/index.tsx)) : Vu récemment, En cours, une recommandation, Playlists, En ce moment, Parce que tu
-  as aimé, Tes amis regardent, Dans ta liste, Incontournables, Un film ce soir, le genre de la semaine.
+- **L'ordre** ([index.tsx](../pages/en/index.tsx)) : Vu récemment, En cours, Pour toi, Playlists, En ce moment, Tes amis regardent,
+  Incontournables, Un film ce soir, le genre de la semaine.
 - **« Vu récemment » sert à reprendre** : pas de grande carte « Reprendre » à côté, c'était deux fois la même chose. Épisode entamé :
   il reprend là ; fini : la carte mène au suivant.
 - **Épisodes = cartes larges, séries = affiches.** « Tes amis regardent » montre des épisodes, « En cours » des affiches ; un épisode
   sorti et pas vu y passe devant, avec le point rose.
-- **La grande carte est une recommandation** ([Recommandation](../components/home/Recommandation.tsx)), une seule, en séparation avant les playlists.
-- **Des onglets seulement pour choisir** (Playlists, En ce moment), tous de la même hauteur. Ce qui est à toi et les sélections ont
+- **La grande carte « Pour toi »** ([PourToi](../components/home/PourToi.tsx), choix : [propositions.ts](../lib/home/propositions.ts)) propose
+  la suite d'un anime fini, un conseil, un anime laissé en route ou un « À voir », et dit toujours pourquoi. Le réglage (Tout, La suite,
+  Recommandés, À reprendre, À voir) reste sur l'appareil. **On passe d'une proposition à l'autre** en glissant (doigt, souris) ou par les
+  flèches, une carte à la fois ; jamais d'un réglage à l'autre. Pas de bouton « Une autre ».
+- **« À reprendre »** : « En pause », et « En cours » sans épisode vu depuis 30 jours (`LACHE_JOURS`). Jamais les abandonnés.
+- **Des onglets seulement pour choisir** (Pour toi, Playlists, En ce moment), tous de la même hauteur. Ce qui est à toi et les sélections ont
   leur propre rangée. Onglet ou rangée vide : rien ne s'affiche. L'onglet choisi est retenu au retour.
 - **Tailles des cartes** : `--as-poster-l`, `--as-large-l`, `--as-tuile-l` en tête de [playlists.css](../styles/playlists.css) ; Luc les veut grandes.
-- Aucune raison inventée : « Parce que tu as aimé » montre les genres communs.
+- Aucune raison inventée. Sans compte ni liste, la carte dit « Parmi les mieux notés de la saison ».
 - Les flèches ne sont que pour la souris ; au doigt, on fait glisser.
+- **« Tes amis regardent » montre l'image de l'épisode**, déjà en cache (`readEpisodeStills`), sinon la bannière ; aussi quand
+  l'appareil masque les images d'épisodes.
 - **« Tes amis regardent » suit le profil** : profil privé, blocs « Vu récemment » et « Reprendre » retirés, ou blocage : rien
   ne sort (`check-amis`).

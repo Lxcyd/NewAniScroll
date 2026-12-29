@@ -3,9 +3,12 @@ import { useEffect, useRef, type MouseEvent as ClicReact, type RefObject } from 
 /**
  * TIRER UNE RANGEE A LA SOURIS. Sorti de components/home/content.tsx le 29/12/2026 : toutes les
  * rangees de l'accueil le partagent. Rend le `onClickCapture` de la rangee, qui avale le clic d'un
- * glissement.
+ * glissement. `fin` : une rangee a crans (`scroll-snap`), lachee apres `dx` pixels, partie de `depart` ;
+ * les crans sont coupes tant que la souris la tient.
  */
-export function useGlisser(ref: RefObject<HTMLElement>) {
+export function useGlisser(ref: RefObject<HTMLElement>, fin?: (dx: number, depart: number) => void) {
+  const finRef = useRef(fin);
+  finRef.current = fin;
   // Native drag-to-scroll. We rolled our own (instead of
   // react-use-draggable-scroll, which scrolled in jerky steps and let
   // text/images get selected mid-drag). On mousedown we attach mousemove/
@@ -36,6 +39,7 @@ export function useGlisser(ref: RefObject<HTMLElement>) {
     let isDown = false;
     let startX = 0;
     let startScroll = 0;
+    let dernier = 0;
     let touchReleaseTimer: ReturnType<typeof setTimeout> | undefined;
 
     // Touch is handled by native overflow scrolling; flag it so the mouse
@@ -58,6 +62,7 @@ export function useGlisser(ref: RefObject<HTMLElement>) {
       if (touchActiveRef.current) return; // synthetic mouse from touch — ignore
       isDown = true;
       startX = e.pageX;
+      dernier = 0;
       startScroll = el.scrollLeft;
       dragMovedRef.current = false;
       // Stop the browser starting a native link/image drag, which would
@@ -68,11 +73,13 @@ export function useGlisser(ref: RefObject<HTMLElement>) {
     const onMove = (e: MouseEvent) => {
       if (!isDown) return;
       e.preventDefault();
-      const dx = e.pageX - startX;
+      const dx = (dernier = e.pageX - startX);
+      if (finRef.current) el.style.scrollSnapType = "none";
       if (Math.abs(dx) > DRAG_THRESHOLD) dragMovedRef.current = true;
       el.scrollLeft = startScroll - dx;
     };
     const onUp = () => {
+      if (isDown && dernier) finRef.current?.(dernier, startScroll);
       isDown = false;
     };
 

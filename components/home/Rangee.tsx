@@ -6,6 +6,7 @@ import { dejaVenu, vue } from "@/lib/home/homeStore";
 import { useSheetCovering } from "@/lib/fiche/popupLinks";
 import { useAfterLoad } from "@/lib/ui/afterLoad";
 import { useEdgeFade } from "@/lib/ui/edgeFade";
+import { glideScrollBy } from "@/lib/ui/glideScroll";
 import { useGlisser } from "@/lib/ui/useGlisser";
 
 const useAvantPeinture = typeof window === "undefined" ? useEffect : useLayoutEffect;
@@ -46,25 +47,47 @@ export function Tete({ titre, sous, lien, texteLien }: { titre: ReactNode; sous?
   );
 }
 
+type Defilant = { id: string; n: number; className?: string; /** Une carte a la fois (`.as-rg-une`) : appele avec celle qu'on voit. */ cran?: (i: number) => void; children: ReactNode };
+
+/** D'une carte a la suivante, en pixels. */
+const pas = (el: HTMLElement) => (el.children.length > 1 ? (el.children[1] as HTMLElement).offsetLeft - (el.children[0] as HTMLElement).offsetLeft : el.clientWidth);
+
 /** Ce qui defile : au doigt, a la souris (tirer), aux fleches ; retrouve sa place au retour. */
-export function Defile({ id, n, className = "", children }: { id: string; n: number; className?: string; children: ReactNode }) {
+export function Defile({ id, n, className = "", cran, children }: Defilant) {
   const { t } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
-  const onClickCapture = useGlisser(ref);
+  // Tiree a la souris : lachee, elle se pose sur la carte d'a cote, une seule a la fois.
+  const onClickCapture = useGlisser(
+    ref,
+    cran &&
+      ((dx, depart) => {
+        const el = ref.current!;
+        const vers = Math.round(depart / pas(el)) - (Math.abs(dx) > 50 ? Math.sign(dx) : 0);
+        glideScrollBy(el, Math.max(0, vers) * pas(el) - el.scrollLeft);
+      }),
+  );
   const bords = useEdgeFade(ref, n);
   useAvantPeinture(() => {
-    if (dejaVenu() && ref.current && vue.rangees[id]) ref.current.scrollLeft = vue.rangees[id];
+    if (!dejaVenu() || !ref.current || !vue.rangees[id]) return;
+    ref.current.scrollLeft = vue.rangees[id];
+    cran?.(Math.round(ref.current.scrollLeft / pas(ref.current)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
-  const va = (sens: 1 | -1) => ref.current?.scrollBy({ left: sens * ref.current.clientWidth * 0.8, behavior: "smooth" });
+  const va = (sens: 1 | -1) => {
+    const el = ref.current!;
+    if (cran) glideScrollBy(el, sens * pas(el));
+    else el.scrollBy({ left: sens * el.clientWidth * 0.8, behavior: "smooth" });
+  };
   return (
     <div className="as-rg">
       <div
         ref={ref}
-        className={`as-rg-defile as-fade-x scrollbar-hide ${className}`}
+        className={`as-rg-defile scrollbar-hide ${cran ? "" : "as-fade-x"} ${className}`}
         onClickCapture={onClickCapture}
         onScroll={() => {
           vue.rangees[id] = ref.current!.scrollLeft;
           bords();
+          cran?.(Math.round(ref.current!.scrollLeft / pas(ref.current!)));
         }}
       >
         {children}

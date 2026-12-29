@@ -21,8 +21,8 @@ export const FRAIS_MS = 5 * 60_000;
 const CARTES = 16;
 const CLE = "aniscroll.home";
 
-/** `ids` : tout ce qui est dans la liste, pour ne pas le proposer. */
-export type Listes = { nom: string; anime: any[]; recs: any[]; ids?: number[]; at: number };
+/** `ids` : tout ce qui est dans la liste, pour ne pas le proposer ; `prevus` : ce qui y est « A voir ». */
+export type Listes = { nom: string; anime: any[]; recs: any[]; ids?: number[]; prevus?: number[]; at: number };
 
 let props: any = null;
 let propsAt = 0;
@@ -49,6 +49,9 @@ export function propsAccueil(): any | null {
 /** Faux au serveur et a l'hydratation, vrai quand on revient sur l'accueil. */
 export const dejaVenu = (): boolean => props != null;
 
+/** « En cours » mais plus touche depuis : a proposer de reprendre (Luc, 30/12/2026). */
+export const LACHE_JOURS = 30;
+
 /** Ce que l'accueil montre de la liste, et rien d'autre : une liste de 2 000
  *  titres ne reste pas en memoire ni dans le stockage du navigateur. */
 export function allege(lists: any[]): any[] {
@@ -61,17 +64,22 @@ export function allege(lists: any[]): any[] {
       .sort((a: any, b: any) => b.score - a.score)
       .slice(0, CARTES),
   );
-  return (lists || []).map((l) => ({
-    status: l.status,
-    name: l.name,
-    entries: (l.entries || []).filter((e: any, i: number) => {
+  const vieux = Date.now() / 1000 - LACHE_JOURS * 86_400;
+  return (lists || []).map((l) => {
+    let laches = 0;
+    const garde = (e: any, i: number): boolean => {
       if (!e?.media) return false;
       const sort = e.media.status === "RELEASING" && (enCours.has(e.media.id) || enCours.size < CARTES);
       if (sort) enCours.add(e.media.id);
-      // « A voir » : les plus anciens, ceux qu'on a oublies (« Pioche dans ta liste »).
-      return sort || aimes.has(e) || (l.status === "CURRENT" ? i < CARTES : l.status === "PLANNING" && i >= l.entries.length - CARTES);
-    }),
-  }));
+      // « A voir » : les plus anciens, ceux qu'on a oublies (« Pour toi »).
+      if (sort || aimes.has(e)) return true;
+      if (l.status === "PLANNING") return i >= l.entries.length - CARTES;
+      // « A reprendre » : en pause, ou sans episode vu depuis un mois. « La suite » : les derniers finis.
+      if (l.status === "CURRENT") return i < CARTES || (e.updatedAt < vieux && laches++ < CARTES);
+      return (l.status === "PAUSED" || l.status === "COMPLETED") && i < CARTES;
+    };
+    return { status: l.status, name: l.name, entries: (l.entries || []).filter(garde) };
+  });
 }
 
 /** `timeUntilAiring` date de la requete : une copie plus vieille doit l'avancer. */
@@ -94,9 +102,9 @@ function vieillit(l: Listes): Listes {
 
 /** `depuis` : `modifs()` au DEPART de la requete. Une modification faite pendant
  *  qu'elle etait en vol laisse la copie a relire ; un echec aussi. */
-export function gardeListes(nom: string, anime: any[], recs: any[], depuis: number, ids?: number[]): void {
+export function gardeListes(nom: string, anime: any[], recs: any[], depuis: number, ids?: number[], prevus?: number[]): void {
   lues = depuis;
-  listes = { nom, anime, recs, ids, at: Date.now() };
+  listes = { nom, anime, recs, ids, prevus, at: Date.now() };
   try {
     localStorage.setItem(CLE, JSON.stringify(listes));
   } catch {

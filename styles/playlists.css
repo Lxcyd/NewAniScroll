@@ -126,7 +126,19 @@
 
 /* ── La playlist ouverte ── */
 .as-pl { position: relative; min-height: 100vh; padding-bottom: 48px; background: var(--as-fond); color: #dbdcdd; }
-.as-pl-tete { position: relative; height: calc(min(56svh, 460px) + var(--as-nav-h)); overflow: hidden; }
+.as-pl-tete, .as-pl-haut { position: relative; height: calc(min(56svh, 460px) + var(--as-nav-h)); overflow: hidden; }
+/* L'image reste en place, le contenu passe dessus (Ouverte.tsx) : peinte avant lui, coupee au bas de la page. */
+.as-pl-fond { position: absolute; inset: 0; overflow: clip; pointer-events: none; }
+.as-pl-barre, .as-pl-grille, .as-pl-voisines { position: relative; }
+/* L'image arrive en volant (envol.ts) : la page garde la sienne cachee. */
+.as-pl[data-vole] :is(.as-pl-fond, .as-pl-tete, .as-calque-barre) { visibility: hidden; }
+@media (max-width: 1023px) {
+  .as-pl-fond > .as-pl-haut { position: sticky; top: 0; }
+  .as-pl > .as-calque-barre { display: none; }
+  /* Sous une fiche, la page est figee a `--as-fige-y` : l'image y reste ou elle etait. */
+  [data-fige] .as-pl-fond > .as-pl-haut { position: relative; top: calc(var(--as-fige-y) * 1px); }
+  body.as-pl-ouverte { overflow-x: clip !important; overflow-y: visible !important; }
+}
 .as-pl-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .as-pl-degrade {
   position: absolute;
@@ -156,7 +168,7 @@
   .as-lien-tout:hover { text-decoration: underline; }
 }
 @media (min-width: 1024px) {
-  .as-pl-tete { height: clamp(420px, 66svh, 700px); }
+  .as-pl-tete, .as-pl-haut { height: clamp(420px, 66svh, 700px); }
   .as-pl-titre { bottom: 92px; }
   .as-pl-dessous { top: calc(100% - 74px); font-size: 19px; }
   .as-pl-grille { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 28px 20px; }
@@ -257,14 +269,18 @@
 .as-bouton-doux { color: #fff; background: #ffffff2b; }
 .as-boutons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
 
-/* ── La recommandation ── */
+/* ── Pour toi : une grande carte a la fois ── */
 .as-bloc { padding: 0 var(--as-bord); }
 .as-reco { position: relative; isolation: isolate; display: flex; flex-direction: column; justify-content: flex-end; gap: 14px; min-height: 430px; padding: 16px; border-radius: 16px; overflow: hidden; background: #191b21; }
 .as-reco-fond { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; }
 .as-reco::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(0deg, #0c0d10f2 12%, #0c0d10a6 48%, #0c0d1000 78%); }
 .as-reco-texte { display: grid; gap: 10px; }
 .as-reco-texte > small { font-size: 16px; color: #e2e2e8; }
-.as-reco-texte h2 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font: 700 28px/1.1 Outfit, sans-serif; color: #fff; }
+.as-reco-texte h3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font: 700 28px/1.1 Outfit, sans-serif; color: #fff; }
+.as-rg-une { scroll-snap-type: x mandatory; scroll-padding-inline: var(--as-bord); }
+.as-rg-une > * { width: 100%; scroll-snap-align: start; scroll-snap-stop: always; }
+/* La place du resume est gardee : le titre ne saute pas quand il arrive. */
+.as-reco .as-resume { min-height: 2.7em; }
 .as-reco-texte p { font: 16px/1.35 Karla, sans-serif; color: #f4f4f6; }
 
 /* ── Une tuile a gauche, la suite a droite ── */
@@ -272,12 +288,7 @@
 .as-honneur { padding-inline: var(--as-bord); }
 .as-honneur p { margin-top: 10px; font: 16px/1.35 Karla, sans-serif; color: #d5d5dc; }
 
-/* ── Pioche ── */
-.as-pioche { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px 16px; align-items: center; align-content: center; margin: 14px var(--as-bord) 0; border-radius: 16px; padding: 14px; background: #1d1f26; background: color-mix(in srgb, var(--c) 28%, #0c0d10); }
-.as-pioche > .as-poster { width: auto; }
-.as-pioche > div:nth-child(2) { display: grid; gap: 8px; }
-.as-pioche > .as-boutons { grid-column: 1 / -1; margin: 0; }
-.as-pioche h2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font: 700 22px/1.12 Outfit, sans-serif; color: #fff; }
+/* ── Le resume, la duree et la note ── */
 .as-resume { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; max-width: 72ch; font: 16px/1.45 Karla, sans-serif; color: #e2e2e8; }
 .as-infos { display: flex; flex-wrap: wrap; gap: 4px 14px; min-height: 22px; font: 15px/1.4 Karla, sans-serif; color: #e2e2e8; }
 
@@ -291,6 +302,9 @@
   .as-rg-fleche[data-sens="d"] { right: 0; }
   .as-rg:hover .as-rg-fleche,
   .as-rg-fleche:focus-visible { opacity: 1; }
+  .as-pourtoi .as-rg-fleche { opacity: 1; }
+  .as-pourtoi .as-rg-fleche > svg { box-sizing: content-box; padding: 9px; border-radius: 50%; background: #0c0d10d9; transition: background-color 0.15s; }
+  .as-pourtoi .as-rg-fleche:hover > svg { background: #33353f; }
   .as-rg-defile[style*="--as-fade-l: 0"] ~ [data-sens="g"],
   .as-rg-defile[style*="--as-fade-r: 0"] ~ [data-sens="d"] { visibility: hidden; }
 }
@@ -304,20 +318,16 @@
   .as-onglets .as-seg button { min-height: 40px; }
   .as-onglets-affiches { --as-ong-corps: calc(var(--as-poster-l) * 325 / 230 + 87px); }
   .as-resume { -webkit-line-clamp: 3; }
+  .as-reco .as-resume { min-height: 4.05em; }
   .as-rg-defile { gap: 18px; }
   .as-reco { flex-direction: row; align-items: flex-end; justify-content: space-between; gap: 24px; min-height: 440px; padding: 32px; }
   .as-reco::before { background: linear-gradient(90deg, #0c0d10eb, #0c0d1070 45%, #0c0d1000 70%), linear-gradient(0deg, #0c0d10d9, #0c0d1000 55%); }
   .as-reco-texte { max-width: 620px; justify-items: start; gap: 12px; }
-  .as-reco-texte h2 { font-size: clamp(32px, 3vw, 46px); }
+  .as-reco-texte h3 { font-size: clamp(32px, 3vw, 46px); }
   .as-cote { display: grid; grid-template-columns: calc(var(--as-bord) + 380px) minmax(0, 1fr); align-items: center; }
   .as-cote > .as-rg { margin-top: 0; }
   .as-cote > .as-rg > .as-rg-defile { padding-left: 28px; }
   .as-cote > .as-rg > [data-sens="g"] { width: 40px; left: -8px; }
   .as-honneur { padding-right: 0; }
   .as-honneur p { font-size: 18px; }
-  .as-pioche { grid-template-columns: 176px minmax(0, 1fr); gap: 32px; padding: 24px; }
-  .as-pioche > .as-poster { grid-row: 1 / 3; }
-  .as-pioche > div:nth-child(2) { gap: 12px; align-self: end; }
-  .as-pioche > .as-boutons { grid-column: 2; align-self: start; }
-  .as-pioche h2 { font-size: 32px; }
 }

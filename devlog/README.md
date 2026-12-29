@@ -302,6 +302,7 @@ construit depuis `git log --since=<derniere release>`.
 
 ### Pages, saisons, relations & sources de donnees — [`devlog/site.md`](site.md)
 
+- 2026-12-30 — **Accueil : cartes « Pour toi » à glisser, image fixe des playlists, images d'épisodes des amis** → [site](site.md)
 - 2026-12-30 — **Accueil : reprendre d'abord, une recommandation en grand, cartes plus grandes** → [site](site.md)
 - 2026-12-30 — **Accueil en six blocs à onglets, ouverture des playlists refaite** : retour toujours animé, croix en haut à droite, `transform` seul, images en 1920 px → [site](site.md)
 - 2026-12-26 — **Recherche** : VOSTFR / VF sur chaque animé, affiches cassées (`cache: "reload"`), formats courts, spoilers « pas encore vus », alertes VF

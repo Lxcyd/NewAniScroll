@@ -57,6 +57,10 @@ dit("arrivee sur la page", pareil(a?.fin, page?.titre), JSON.stringify([a?.fin, 
 dit("page peu occupee a l'aller", a?.pire < 120, `${a?.images} images, la pire ${a?.pire} ms, vol ${a?.vol} ms`);
 dit("calque enleve", !page?.reste);
 dit("image droite et sans trou a l'aller", !a?.trous && a?.droit < 0.03, JSON.stringify([a?.trous, a?.droit]));
+/* L'image du haut ne bouge pas, le contenu passe dessus, elle s'eteint. */
+const fixe = `(() => { const i = document.querySelector(".as-pl-fond img"), g = document.querySelector(".as-pl-grille"); const r = i.getBoundingClientRect(), x = innerWidth / 2; return { y: Math.round(r.y), voile: +getComputedStyle(document.querySelector(".as-pl-fond .as-hero-voile")).opacity, grille: Math.round(g.getBoundingClientRect().y), dessus: !!document.elementFromPoint(x, Math.max(80, g.getBoundingClientRect().y + 60))?.closest(".as-pl-grille") } })()`;
+{ const o = [await ev(fixe)]; for (const y of [200, 420, 900]) { await ev(`scrollTo(0, ${y})`); await dors(350); o.push(await ev(fixe)); await photo("4-defile-" + y); } await ev("scrollTo(0, 0)"); await dors(350);
+  dit("image fixe, contenu par-dessus", o.every((x) => Math.abs(x.y - o[0].y) < 2) && o[0].voile < 0.02 && o[1].voile > 0.3 && o[3].voile > 0.95 && o[3].dessus, JSON.stringify(o)); }
 if (DEFILE) { await ev("scrollTo(0, 900)"); await dors(500); }
 const geste = { retour: "history.back()", croix: `document.querySelector(".as-pl .as-fiche-chrome button").click()`, echap: `dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))` }[RETOUR];
 const retour = ev(`__suis(() => ${geste}, ${2500 * +ralenti})`);

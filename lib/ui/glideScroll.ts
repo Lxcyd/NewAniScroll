@@ -22,6 +22,8 @@ export function glideScrollBy(el: HTMLElement, dx: number, ms = 420) {
   const from = el.scrollLeft;
   const to = Math.max(0, Math.min(max, from + pending + dx));
   el.dataset.glideTarget = String(to);
+  // Une rangee a crans se recalerait a chaque image : ils reviennent a l'arrivee.
+  el.style.scrollSnapType = "none";
   const t0 = performance.now();
   // easeOutCubic : part vite, se pose doucement.
   const ease = (t: number) => 1 - Math.pow(1 - t, 3);
@@ -33,6 +35,7 @@ export function glideScrollBy(el: HTMLElement, dx: number, ms = 420) {
     else {
       running.delete(el);
       delete el.dataset.glideTarget;
+      el.style.scrollSnapType = "";
     }
   };
   running.set(el, requestAnimationFrame(step));
