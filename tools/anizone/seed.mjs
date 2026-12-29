@@ -149,19 +149,24 @@ const succes = () => {
    suivante echouait alors sur une page morte (« Target page, context or browser
    has been closed »), le coupe-circuit comptait 6 echecs et le passage
    s'arretait — a chaque heure, puisque ce titre ouvre la file des suites. Ces
-   echecs-la ne disent rien d'anizone : on relance Chrome (3 fois par passage au
-   plus) et on continue. L'episode fautif reste un trou, repris au passage
+   echecs-la ne disent rien d'anizone : on relance Chrome (RELANCES_MAX fois par
+   passage au plus) et on continue. L'episode fautif reste un trou, repris au passage
    suivant, sans plus bloquer les autres titres. */
-const NAVIGATEUR_MORT = /Target page, context or browser has been closed|delai depasse \(navigateur\)/;
+/* « Failed to fetch » (29/12/2026) : la page passe mais une lecture depuis elle echoue ; d'une
+   sortie Tor, c'est leur CDN qui la refuse (403 sans CORS). Les memes titres se lisent du PC. */
+const NAVIGATEUR_MORT =
+  /Target page, context or browser has been closed|delai depasse \(navigateur\)|TypeError: Failed to fetch/;
+const RELANCES_MAX = 6;
 let relances = 0;
 async function relanceNavigateur(e) {
-  if (!NAVIGATEUR_MORT.test(e?.message || "") || relances >= 3) return false;
+  if (!NAVIGATEUR_MORT.test(e?.message || "") || relances >= RELANCES_MAX) return false;
   relances++;
-  console.log(`  ↻ navigateur relance (${relances}/3) apres : ${e.message.slice(0, 80)}`);
+  console.log(`  ↻ navigateur relance (${relances}/${RELANCES_MAX}) apres : ${e.message.slice(0, 80)}`);
   await acces.fermer().catch(() => {});
   const neuf = await repasseTest();
   if (!neuf) throw new Arret("anizone refuse le navigateur relance");
   acces = neuf;
+  echecs = 0;
   return true;
 }
 
