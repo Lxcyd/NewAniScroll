@@ -32,6 +32,8 @@ Le plus recent en premier. L'index general est dans `README.md`.
   Ansembed 6,3 s, Vidmoly 8,9 s ; aucune coupure. Banc : `tools/browser-check/chapitres-images.mjs`.
 - Une image ratée est redemandée deux fois, espacées. Megaplay refuse parfois la vidéo elle-même (429, avant toute image) : le menu
   reste en texte, ou la page passe seule sur AniZone. **Piège du banc** : `?server=` reste dans l'adresse après ce passage.
+- Deux téléchargements à la fois, mais **un seul décodage** : deux de plus que la lecture la faisaient sauter sans carte graphique,
+  avec 28 s d'avance chargées. Comparer avec `SANS=1` du banc.
 - Pas sur iPhone et iPad (pas essayé : une deuxième vidéo peut y couper la lecture), ni en économie de données.
 - Barre blanche dans les menus du lecteur : `scrollbar-width: thin` de Vidstack éteignait notre habillage (`scrollbar.css`).
 

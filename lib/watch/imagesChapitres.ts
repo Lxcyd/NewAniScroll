@@ -142,6 +142,15 @@ async function lis(m: Morceau, octets: number, signal: AbortSignal): Promise<Blo
   }
 }
 
+/* Un seul decodage a la fois : deux, en plus de la lecture, l'ont fait sauter sur une machine
+   sans carte graphique, avec 28 s d'avance chargees (30/12/2026). */
+let decodage: Promise<unknown> = Promise.resolve();
+function chacunSonTour<T>(f: () => Promise<T>): Promise<T> {
+  const tour = decodage.then(f, f);
+  decodage = tour.catch(() => {});
+  return tour;
+}
+
 /** L'image a `t` secondes du debut du morceau `m`, lu par une video cachee. */
 async function imageDe(Hls: any, m: Morceau, t: number, debit: number, signal: AbortSignal) {
   // Chiffre : un morceau coupe ne se dechiffre pas.
@@ -152,6 +161,10 @@ async function imageDe(Hls: any, m: Morceau, t: number, debit: number, signal: A
     m.initSegment?.url ? lis(m.initSegment, Infinity, signal) : null,
   ]);
   if (!corps || (m.initSegment?.url && !tete)) return null;
+  return chacunSonTour(() => (signal.aborted ? Promise.resolve(null) : decode(Hls, m, t, corps, tete, chiffre, signal)));
+}
+
+async function decode(Hls: any, m: Morceau, t: number, corps: Blob, tete: Blob | null, chiffre: boolean, signal: AbortSignal) {
   const urls: string[] = [];
   const url = (b: Blob) => (urls.push(URL.createObjectURL(b)), urls[urls.length - 1]);
   const iv = m.decryptdata?.iv && Array.from(m.decryptdata.iv, (o) => o.toString(16).padStart(2, "0")).join("");

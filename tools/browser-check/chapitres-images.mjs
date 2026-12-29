@@ -6,6 +6,7 @@
  *   node tools/browser-check/chapitres-images.mjs <url de lecture> <lecteur>
  *
  * « page sur » lit l'adresse : si le lecteur refuse la video, la page passe seule a un autre.
+ * SANS=1 : sans la fonction (economie de donnees simulee), pour comparer les coupures.
  * CAPTURE=<fichier.png> : le menu ouvert. SECONDES=40 : duree d'attente maximale.
  */
 import { spawn } from "node:child_process";
@@ -41,6 +42,7 @@ const evalue = async (expression) =>
   (await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true, userGesture: true })).result?.result?.value;
 await send("Page.enable");
 await send("Page.addScriptToEvaluateOnNewDocument", { source: `(() => {
+  if (${!!process.env.SANS}) Object.defineProperty(navigator, "connection", { get: () => ({ saveData: true, effectiveType: "4g" }) });
   const t = (window.__chap = { cree: null, pret: null, lecture: null, attentes: 0, avance: null, octets: 0 });
   // Le decodeur cache : un <video> muet, hors du document.
   const create = document.createElement.bind(document);
@@ -48,7 +50,7 @@ await send("Page.addScriptToEvaluateOnNewDocument", { source: `(() => {
   document.createElement = (nom, o) => { const e = create(nom, o); if (String(nom).toLowerCase() === "video") caches.add(e); return e; };
   setInterval(() => {
     const v = document.querySelector("[data-media-player] video");
-    if (v && !v.__suivi) { v.__suivi = 1; v.addEventListener("waiting", () => { if (t.lecture) t.attentes++; }); }
+    if (v && !v.__suivi) { v.__suivi = 1; v.addEventListener("waiting", () => { if (t.lecture) { t.attentes++; (t.quand ||= []).push([performance.now() / 1000, v.buffered.length ? v.buffered.end(v.buffered.length - 1) - v.currentTime : 0].map((x) => x.toFixed(1)).join(" s, avance ")); } }); }
     if (v && !t.lecture && v.currentTime > 0.1 && !v.paused) t.lecture = performance.now();
     if (!t.cree && t.lecture) for (const c of caches) if (!c.isConnected && (c.src || c.srcObject) && c.preload === "auto" && c.muted) {
       t.cree = performance.now(); const b = v && v.buffered; t.avance = b && b.length ? Math.round(b.end(b.length - 1) - v.currentTime) : 0; }
@@ -88,6 +90,6 @@ const menu = await evalue(`[...document.querySelectorAll(".vds-chapter-radio")].
 if (process.env.CAPTURE) { const c = await send("Page.captureScreenshot", { format: "png" }); if (c.result?.data) writeFileSync(process.env.CAPTURE, Buffer.from(c.result.data, "base64")); }
 const s = (x) => (x ? (x / 1000).toFixed(1) + " s" : "—");
 console.log(`${lecteur} (page sur ${e.actif}) : lecture ${s(e.lecture)}, decodeur cache ${s(e.cree)} (${e.avance ?? "?"} s d'avance), images ${s(e.pret)}` +
-  (e.pret && e.lecture ? ` soit ${((e.pret - e.lecture) / 1000).toFixed(1)} s apres le lancement` : "") + `, ${e.nPret ?? 0}/${e.nCh ?? "?"} chapitres, coupures ${e.attentes}, barre ${e.barre}`);
+  (e.pret && e.lecture ? ` soit ${((e.pret - e.lecture) / 1000).toFixed(1)} s apres le lancement` : "") + `, ${e.nPret ?? 0}/${e.nCh ?? "?"} chapitres, coupures ${e.attentes}${e.quand ? ` (a ${e.quand.join(" ; a ")})` : ""}, barre ${e.barre}`);
 console.log(JSON.stringify(menu));
 await fin(e.pret ? 0 : 2);
