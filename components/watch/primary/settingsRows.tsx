@@ -2,7 +2,7 @@
    UniversalPlayer (16/12/2026) pour que la bande-annonce de la fiche
    (TrailerVidstack) affiche la meme sans importer tout le lecteur. */
 import type React from "react";
-import { Rounded, type RoundedName } from "./materialRounded";
+import { Icone, type NomIcone } from "./icones";
 
 // Generic toggle row that matches Vidstack's native menu item layout — same
 // icon size (22px), same spacing as Speed/Quality. Used for both Autoplay
@@ -19,7 +19,7 @@ export function SettingsToggleRow({
   onToggle: (next: boolean) => void;
   // Une icone de la famille du lecteur (`icon`), ou un dessin complet
   // (`iconNode` : les badges OP/ED), qui l'emporte.
-  icon?: RoundedName;
+  icon?: NomIcone;
   iconNode?: React.ReactNode;
 }) {
   return (
@@ -57,7 +57,7 @@ export function SettingsToggleRow({
           {iconNode}
         </svg>
       ) : (
-        icon && <Rounded name={icon} className="as-ligne-ic" />
+        icon && <Icone name={icon} className="as-ligne-ic" />
       )}
       <span style={{ flex: 1 }}>{label}</span>
       <TogglePill enabled={enabled} />

@@ -1378,27 +1378,6 @@ body[data-fiche-tabs] {
 .as-touch-player .vds-controls :is(.vds-play-button, .vds-volume-slider, .vds-pip-button) {
   display: none !important;
 }
-/* L'encre des commandes au doigt (globals.css, encre.tsx) : la clarte est mesuree par zone. Les
-   gros boutons ronds gardent leur fond sombre, donc leur blanc. */
-.as-touch-player[data-encre="mesure"] {
-  --as-lueur: none;
-  --as-noir: #0c0d10;
-}
-.as-touch-player :is(.vds-controls :is(.vds-button, .vds-time, .vds-time-divider, .vds-chapter-title, .vds-slider-chapter), .as-tc-jump, .as-tc-top) {
-  transition: color 0.3s ease-out, background-color 0.3s ease-out;
-}
-.as-touch-player[data-encre="mesure"] :is(.vds-controls :is(.vds-time-group, .vds-chapter-title), .as-tc-top p) {
-  text-shadow: none;
-}
-.as-touch-player[data-encre="mesure"][data-clair-bas] .vds-controls :is(.vds-button:not(:has(> .as-ic-rose)), .vds-time, .vds-time-divider, .vds-chapter-title),
-.as-touch-player[data-encre="mesure"][data-clair-milieu] .as-tc .as-tc-jump,
-.as-touch-player[data-encre="mesure"][data-clair-haut] .as-tc-top {
-  --color: var(--as-noir);
-  color: var(--as-noir) !important;
-}
-.as-touch-player[data-encre="mesure"][data-clair-bas] .vds-controls .vds-slider-chapter {
-  background-color: rgb(12 13 16 / 0.3);
-}
 /* Une bulle de survol n'a pas de sens au doigt : elle restait affichee apres un menu
    ferme, le focus revenu sur son bouton. */
 @media (hover: none) and (pointer: coarse) {

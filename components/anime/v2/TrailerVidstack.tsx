@@ -9,8 +9,7 @@ import {
 } from "@vidstack/react";
 import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { createPortal } from "react-dom";
-import { ICONES_LECTEUR } from "@/components/watch/primary/materialRounded";
-import { EncreLecteur } from "@/components/watch/primary/encre";
+import { ICONES_LECTEUR } from "@/components/watch/primary/icones";
 import { useTranslation } from "react-i18next";
 import StoryboardLayout from "@/components/watch/primary/StoryboardLayout";
 import TouchChrome from "@/components/watch/primary/TouchChrome";
@@ -119,7 +118,6 @@ export default function TrailerVidstack({
       <div className="as-trailer-titre" aria-hidden>
         <span>{title}</span>
       </div>
-      <EncreLecteur />
       {touch && <TouchChrome playerRef={own} />}
       <AmbientMenuItem />
       <VolumePartage />

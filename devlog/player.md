@@ -6,6 +6,13 @@ megaplay, vidmoly...).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 29/12/2026 (4) - Anciennes icônes remises, plus de passage au noir
+
+- Luc : les anciens dessins étaient plus jolis (sous-titres, Chromecast, réglages, image dans l'image, chapitres). Il garde les
+  nouveaux pour lecture, suivant et volume. Tracés repris tels quels de l'historique, rangés dans `icones.tsx` (ex-`materialRounded`).
+- Les icônes qui passent au noir sur une image claire : refusées. `encre.tsx`, les calques et la mesure au doigt sont supprimés.
+- En attendant son choix parmi 20 propositions : blanc avec une lueur large et légère, aucune ombre sur la barre.
+
 ## 29/12/2026 (3) - Icônes arrondies, qui passent au noir sur une image claire
 
 - Luc : arrondir les icônes, plus de bordure noire autour, plus d'assombrissement de la barre. Son choix : blanches, noires

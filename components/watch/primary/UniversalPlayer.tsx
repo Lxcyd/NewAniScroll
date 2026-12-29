@@ -21,8 +21,7 @@ import {
   type MediaPlayerInstance,
   type MediaProviderChangeEvent,
 } from "@vidstack/react";
-import { ICONES_LECTEUR, IconeBarre, Rounded, type RoundedName } from "./materialRounded";
-import { EncreLecteur } from "./encre";
+import { ICONES_LECTEUR, Icone, type NomIcone } from "./icones";
 import HoverPreview from "./HoverPreview";
 import StoryboardLayout, { type Storyboard } from "./StoryboardLayout";
 import SubtitleSettings from "./SubtitleSettings";
@@ -820,7 +819,7 @@ function CustomControls({
         className={ICON_BTN_CLS}
         style={ICON_BTN_STYLE}
       >
-        <IconeBarre name="download" />
+        <Icone name="download" className="vds-icon" />
       </a>}
 
       {hasSubtitles && (
@@ -833,7 +832,7 @@ function CustomControls({
           className={ICON_BTN_CLS}
           style={ICON_BTN_STYLE}
         >
-          <IconeBarre name="subtitles" />
+          <Icone name="subtitles" className="vds-icon" />
         </button>
       )}
 
@@ -851,7 +850,7 @@ function CustomControls({
               : "rgb(var(--media-controls-color, 240 240 240))",
           }}
         >
-          <IconeBarre name="cast" rose={castConnected} />
+          <Icone name="cast" className="vds-icon" />
         </button>
       )}
     </>
@@ -887,7 +886,7 @@ function NextEpisodeButton({
       className={ICON_BTN_CLS}
       style={ICON_BTN_STYLE}
     >
-      <IconeBarre name="next" />
+      <Icone name="next" className="vds-icon" />
     </button>
   );
 }
@@ -909,7 +908,7 @@ function FullscreenToggle({ active }: { active: boolean }) {
       className={ICON_BTN_CLS}
       style={ICON_BTN_STYLE}
     >
-      <IconeBarre name={active ? "fullscreenExit" : "fullscreen"} />
+      <Icone name={active ? "fullscreenExit" : "fullscreen"} className="vds-icon" />
     </button>
   );
 }
@@ -1069,7 +1068,7 @@ function SubtitleMenu({
             leave();
           }}
           icon={
-            <Rounded name="settings" className="h-4 w-4 flex-none" />
+            <Icone name="settings" className="h-3.5 w-3.5 flex-none" />
           }
         />
       </div>
@@ -1294,7 +1293,7 @@ function SubMenuRow({
         {icon ? (
           icon
         ) : selected ? (
-          <Rounded name="check" className="h-4 w-4 flex-none" />
+          <Icone name="check" className="h-3.5 w-3.5 flex-none" />
         ) : null}
       </span>
       <span style={{ flex: 1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{label}</span>
@@ -1315,14 +1314,14 @@ function SettingsActionRow({
   onClick,
 }: {
   label: string;
-  icon: RoundedName;
+  icon: NomIcone;
   href?: string;
   downloadFilename?: string;
   onClick?: () => void;
 }) {
   const content = (
     <>
-      <Rounded name={icon} className="as-ligne-ic" />
+      <Icone name={icon} className="as-ligne-ic" />
       <span style={{ flex: 1 }}>{label}</span>
     </>
   );
@@ -1392,7 +1391,7 @@ function SettingsSubmenuRow({
    *  row still opens the sub-panel. */
   toggle?: { enabled: boolean; onToggle: (next: boolean) => void; label: string };
   onOpen: () => void;
-  icon: RoundedName;
+  icon: NomIcone;
 }) {
   return (
     <div
@@ -1411,7 +1410,7 @@ function SettingsSubmenuRow({
       className="vds-menu-button as-menu-row"
       style={{ display: "flex", alignItems: "center", cursor: "pointer", userSelect: "none" }}
     >
-      <Rounded name={icon} className="as-ligne-ic" />
+      <Icone name={icon} className="as-ligne-ic" />
       <span style={{ flex: 1 }}>{label}</span>
       {hint && (
         <span style={{ opacity: 0.6, marginRight: 4, fontSize: "0.92em" }}>{hint}</span>
@@ -1441,7 +1440,7 @@ function SettingsSubmenuRow({
         </span>
       )}
       {/* chevron-right */}
-      <Rounded name="chevronRight" className="as-ligne-chevron" />
+      <Icone name="chevronRight" className="as-ligne-chevron" />
     </div>
   );
 }
@@ -1473,7 +1472,7 @@ function SettingsSubmenuHeader({ label, onBack }: { label: string; onBack: () =>
       }}
     >
       {/* chevron-left */}
-      <Rounded name="chevronLeft" className="as-ligne-ic" />
+      <Icone name="chevronLeft" className="as-ligne-ic" />
       <span style={{ flex: 1 }}>{label}</span>
     </div>
   );
@@ -1501,7 +1500,7 @@ function SettingsSliderRow({
   unit?: string;
   disabled?: boolean;
   onChange: (next: number) => void;
-  icon: RoundedName;
+  icon: NomIcone;
 }) {
   return (
     <div
@@ -1517,7 +1516,7 @@ function SettingsSliderRow({
         opacity: disabled ? 0.45 : 1,
       }}
     >
-      <Rounded name={icon} className="as-ligne-ic" />
+      <Icone name={icon} className="as-ligne-ic" />
       <span style={{ flexShrink: 0 }}>{label}</span>
       <Curseur min={min} max={max} value={value} disabled={disabled} label={label} onChange={onChange} className="mx-2.5 flex-1" />
       <span
@@ -7285,7 +7284,7 @@ export default function UniversalPlayer({
         setAmbientOpen(false);
         setAutomationOpen(true);
       }}
-      icon="forward"
+      icon="avance"
     />
   );
 
@@ -7507,7 +7506,6 @@ export default function UniversalPlayer({
           {...(isTouch ? { smallLayoutWhen: false } : {})}
           translations={i18n.language === "fr" ? (VIDSTACK_FR as any) : undefined}
         />
-        <EncreLecteur />
         {isTouch && (
           <TouchChrome
             playerRef={playerRef}

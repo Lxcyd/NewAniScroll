@@ -1,7 +1,7 @@
 import { useMediaState, type MediaPlayerInstance } from "@vidstack/react";
 import { useTranslation } from "react-i18next";
 import { usePlayerPrefs } from "@/lib/prefs/playerPrefs";
-import { Rounded, RoundedJump } from "./materialRounded";
+import { Icone, IconeSaut } from "./icones";
 
 /**
  * Ce que le lecteur au doigt ajoute a la barre du bas (qui, elle, reste celle de
@@ -63,13 +63,13 @@ export default function TouchChrome({
       </div>
       <div className="as-tc-mid">
         <button type="button" className="as-tc-jump" onClick={() => jump(-1)} aria-label={`−${seekStep} s`}>
-          <RoundedJump side={-1} seconds={seekStep} />
+          <IconeSaut side={-1} seconds={seekStep} />
         </button>
         <button type="button" className="as-tc-play" onClick={toggle} aria-label={t("shortcuts.actions.playPause")}>
-          <Rounded name={ended ? "replay" : paused ? "play" : "pause"} />
+          <Icone name={ended ? "replay" : paused ? "play" : "pause"} />
         </button>
         <button type="button" className="as-tc-jump" onClick={() => jump(1)} aria-label={`+${seekStep} s`}>
-          <RoundedJump side={1} seconds={seekStep} />
+          <IconeSaut side={1} seconds={seekStep} />
         </button>
       </div>
     </div>
