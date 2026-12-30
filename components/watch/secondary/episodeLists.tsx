@@ -1,19 +1,16 @@
 import Skeleton from "react-loading-skeleton";
-import { PageBackButton } from "@/components/fiche/PageCloseButton";
 import Image from "next/image";
 import { useAfterLoad } from "@/lib/ui/afterLoad";
-import { vignetteEpisode } from "@/lib/images/vignetteEpisode";
-import { formatNextEpDate } from "@/lib/anime/watchCta";
 import Link from "next/link";
 import { ChevronDownIcon } from "@heroicons/react/24/outline";
 import { useRouter } from "next/router";
 import { AniListInfoTypes } from "@/lib/types/info/AnilistInfoTypes";
 import { Episode } from "@/lib/types/api/Episode";
 import { useTranslation } from "react-i18next";
-import { seasonName } from "@/lib/i18n/mediaLabel";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useCacheSpoiler } from "@/lib/prefs/spoilerPrefs";
+import { useHideSpoilers } from "@/lib/prefs/spoilerPrefs";
 import { useSyncPrefs } from "@/lib/prefs/syncPrefs";
+import { getPlayerPrefs } from "@/lib/prefs/playerPrefs";
 import { peekLocalEntry, LOCAL_LIST_EVENT } from "@/lib/list/localList";
 import { fixApostrophes } from "@/lib/text/apostrophes";
 import {
@@ -33,21 +30,15 @@ import {
 /* Les tokens de la page d'info, en classe importable — c'est ce pour quoi
    `.tokens` a ete separe de `.root` (cf. son commentaire), et la page de
    lecture l'utilise deja pour sa rangee de recommandations. Le panneau les
-   porte donc a son tour, ce qui lui donne `--line-2` / `--txt-3`. */
-import Sheet from "@/components/mobile/Sheet";
-import { useTouchUI } from "@/lib/mobile/useTouchUI";
+   porte donc a son tour, ce qui lui donne `--line-2` / `--txt-3` et, avec eux,
+   l'ascenseur `.customScroll` de cette meme feuille. */
 import v2Styles from "@/components/anime/v2/styles.module.css";
 import { seasonSubtitle } from "@/components/anime/v2/helpers";
 import { animeHref, watchHref } from "@/lib/prefs/clickTarget";
 import { useEpisodeAlert } from "@/lib/prefs/episodeAlerts";
-import { useSession } from "next-auth/react";
-import { notify } from "@/lib/notifications/noticeStore";
-import { etatPush, proposePush } from "@/lib/notifications/push";
-import ScrollGrip from "@/components/shared/ScrollGrip";
 import ViewModeIcon from "@/components/shared/ViewModeIcon";
 import { DEFAULT_SERVER_ID } from "@/lib/servers";
 import { airedAhead, subscribeAiredAhead } from "@/lib/watch/airedAhead";
-import { getPrefetchedSeasons } from "@/lib/watch/seasonsPrefetch";
 
 type EpisodeListsProps = {
   info: AniListInfoTypes;
@@ -61,12 +52,10 @@ type EpisodeListsProps = {
    *  meme episode ne dure pas la meme chose chez deux hotes. Absent = on
    *  retombe sur les sources qui ignorent le lecteur (AniSkip, AniList). */
   server?: string | null;
-  /** Telecommande de la tele : choisir un episode ou une saison sans changer de page. */
-  onPick?: (item: Episode) => void;
-  onSeason?: (s: SeasonRow) => void;
-  /** Une liste d'exemple (components/settings/aides) : tant d'episodes vus, vue detaillee, rien de la
-      personne n'est lu. */
-  demo?: { vus: number };
+  /** Survol d'une ligne : la page prepare le flux de cet episode (extraction +
+   *  manifeste) pour que le clic soit immediat. Optionnel — la liste sert aussi
+   *  ailleurs que sur la page de lecture. */
+  onPrepareEpisode?: (episode: number) => void;
 };
 
 type SeasonRow = {
@@ -103,8 +92,6 @@ function ProchainEpisode({
 }) {
   const { t, i18n } = useTranslation();
   const { actif, bascule } = useEpisodeAlert(info?.id);
-  const { data: session } = useSession();
-  const uid: string | undefined = (session as any)?.user?.uid;
   /* Le rebours se lit a la minute : inutile de reveiller quoi que ce soit
      toutes les secondes, une demie suffit a ne jamais afficher une minute de
      retard.
@@ -154,9 +141,17 @@ function ProchainEpisode({
      4j 18h" dit s'il faut attendre, "mercredi 2 sept., 14:30" dit quand
      revenir. Le jour en TOUTES LETTRES : cette barre est la seule ligne de date
      du panneau, elle n'a pas la place a economiser d'une colonne de tableau, et
-     "mercredi" se lit sans etre decode. Le mois aussi depuis le 09/12/2026 :
-     « jeudi 10 décembre · 15:56 » (formatNextEpDate, lib/anime/watchCta.ts). */
-  const date = maintenant === null ? null : formatNextEpDate(airingAt, i18n.language);
+     "mercredi" se lit sans etre decode. */
+  const date =
+    maintenant === null
+      ? null
+      : new Date(airingAt * 1000).toLocaleString(i18n.language, {
+          weekday: "long",
+          day: "numeric",
+          month: "short",
+          hour: "2-digit",
+          minute: "2-digit",
+        });
 
   /* Meme boite que la barre des serveurs, de l'autre cote du lecteur
      (components/watch/primary/serverSelector.js) : memes `px-3 py-2`, meme
@@ -206,24 +201,20 @@ function ProchainEpisode({
         )}
       </span>
 
-      {/* Le rappel vaut pour CET episode, puis s'eteint (lib/prefs/episodeAlerts). */}
+      {/* Le rappel. Il ne promet que ce qu'il tient : rien n'est envoye, rien
+          ne s'abonne — l'identifiant est retenu sur CET appareil et la cloche
+          de la navbar le compare a la diffusion au prochain passage. Voir
+          lib/prefs/episodeAlerts.ts, l'infobulle le dit au visiteur. */}
       <button
         type="button"
-        onClick={() => {
+        onClick={() =>
           bascule({
             mediaId: info.id,
             title: info.title ?? null,
             coverImage: info.coverImage?.large ?? info.coverImage?.extraLarge ?? null,
             fromEpisode: number,
-            airingAt: airingAt * 1000,
-          });
-          if (actif) return;
-          const alerte = etatPush(uid) === "allume";
-          notify.success(t(alerte ? "anime.alertPose" : "anime.alertPoseCloche", { ep: number }), {
-            id: "rappel",
-            ...(uid && etatPush(uid) === "eteint" ? { action: { label: t("anime.alertActive"), onClick: proposePush } } : {}),
-          });
-        }}
+          })
+        }
         title={actif ? t("anime.alertOnHint") : t("anime.alertOffHint")}
         aria-label={actif ? t("anime.alertOn") : t("anime.alertOff")}
         aria-pressed={actif}
@@ -386,19 +377,14 @@ function ProgressBar({
 function Thumb({ src, blurred }: { src: string; blurred: boolean }) {
   const [loaded, setLoaded] = useState(false);
   // Sur telephone, apres le lecteur : la plaque respire jusque-la (lib/ui/afterLoad).
-  const ok = useAfterLoad(1200);
-  const touch = useTouchUI();
-  /* L'image reduite ne repond pas : l'originale, puis la plaque cesse de respirer. */
-  const [rate, setRate] = useState(0);
-  useEffect(() => setRate(0), [src]);
+  const ok = useAfterLoad();
   return (
     <>
       {/* Sous l'image, pas a la place : elle s'efface par-dessus la plaque, sans
           le vide d'une frame entre les deux. */}
-      {!loaded && <div className={`${rate > 1 ? "bg-white/[0.04]" : "as-epskel"} absolute inset-0 rounded-lg`} />}
-      {ok && rate < 2 && <Image
-        key={rate}
-        src={touch && !rate ? vignetteEpisode(src) : src}
+      {!loaded && <div className="as-epskel absolute inset-0 rounded-lg" />}
+      {ok && <Image
+        src={src}
         alt=""
         draggable={false}
         /* La taille REELLE de la vignette, pas celle de la source. Le panneau
@@ -413,7 +399,6 @@ function Thumb({ src, blurred }: { src: string; blurred: boolean }) {
            cette taille la difference ne se voit pas. */
         quality={60}
         onLoad={() => setLoaded(true)}
-        onError={() => setRate((n) => n + 1)}
         /* AUCUN filtre ici, et c'est la regle : un `filter` promeut l'image sur
            sa propre couche, que le navigateur rasterise une fois puis ETIRE
            pendant le `scale` du survol — l'image partait floue et ne redevenait
@@ -423,7 +408,7 @@ function Thumb({ src, blurred }: { src: string; blurred: boolean }) {
            perd son anticrenelage des que la couche est composee.
            (`blur-lg` est l'exception assumee : masquer un spoiler EST un
            filtre, et cette carte-la ne grandit pas plus mal qu'une autre.) */
-        className={`h-[110px] max-lg:h-full w-full rounded-lg object-cover transition-opacity duration-200 ${
+        className={`h-[110px] w-full rounded-lg object-cover transition-opacity duration-200 ${
           loaded ? "opacity-100" : "opacity-0"
         } ${blurred ? "blur-lg" : ""}`}
       />}
@@ -643,10 +628,18 @@ export default function EpisodeLists({
   track,
   dub,
   server,
-  onPick,
-  onSeason,
-  demo,
+  onPrepareEpisode,
 }: EpisodeListsProps) {
+  const onEpisodeHover = useCallback(
+    (e: React.MouseEvent) => {
+      if (!onPrepareEpisode) return;
+      const lien = (e.target as HTMLElement)?.closest?.("a[href*='num=']");
+      const href = lien?.getAttribute("href");
+      const n = href ? Number(new URLSearchParams(href.split("?")[1] || "").get("num")) : NaN;
+      if (Number.isFinite(n) && n > 0) onPrepareEpisode(n);
+    },
+    [onPrepareEpisode],
+  );
   // Watched-episode count for the "seen" bar. Source of truth must match the
   // rest of the app: the LOCAL list when sync is off / guest (the editor and
   // Hero read it there), and only fall back to AniList's mediaListEntry when
@@ -669,7 +662,7 @@ export default function EpisodeLists({
       window.removeEventListener("storage", read);
     };
   }, [info?.id]);
-  const progress = demo ? demo.vus : syncEnabled ? info.mediaListEntry?.progress : localProgress;
+  const progress = syncEnabled ? info.mediaListEntry?.progress : localProgress;
 
   /* Positions sauvegardees de CET anime (lib/watch/progress.ts), une lecture
      pour toute la liste. Elles portent aussi la duree reelle mesuree par le
@@ -698,16 +691,15 @@ export default function EpisodeLists({
     window.addEventListener(PROGRESS_EVENT, onTick);
     return () => window.removeEventListener(PROGRESS_EVENT, onTick);
   }, [info?.id]);
-  const cacheSpoiler = useCacheSpoiler();
+  const hideSpoilers = useHideSpoilers();
   const { t } = useTranslation();
   const router = useRouter();
 
   const [view, setView] = useState<View>("detailed");
   useEffect(() => {
-    if (demo) return;
     const saved = window.localStorage.getItem(VIEW_KEY) as View | null;
     if (saved && VIEWS.includes(saved)) setView(saved);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);
   function pickView(next: View) {
     setView(next);
     window.localStorage.setItem(VIEW_KEY, next);
@@ -715,8 +707,8 @@ export default function EpisodeLists({
 
   const [desc, setDesc] = useState(false);
   useEffect(() => {
-    if (!demo) setDesc(window.localStorage.getItem(ORDER_KEY) === "desc");
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    setDesc(window.localStorage.getItem(ORDER_KEY) === "desc");
+  }, []);
   function toggleOrder() {
     setDesc((d) => {
       window.localStorage.setItem(ORDER_KEY, d ? "asc" : "desc");
@@ -854,12 +846,6 @@ export default function EpisodeLists({
   useEffect(() => {
     const aniId = Number(info?.id);
     if (!Number.isFinite(aniId)) return;
-    // Deja connues de la fiche (lib/watch/seasonsPrefetch, 10/12/2026).
-    const deja = getPrefetchedSeasons(aniId);
-    if (deja) {
-      setSeasons(deja);
-      return;
-    }
     let alive = true;
     fetch(`/api/v2/seasons/${aniId}`)
       .then((r) => (r.ok ? r.json() : []))
@@ -874,11 +860,10 @@ export default function EpisodeLists({
      libelle ("Season 2 Part 2") et un sous-titre, et deux cours d'une meme
      saison partagent le meme `number` — "Saison 2" deux fois dans le natif.
      Meme rendu que le SeasonPicker de la page d'info. */
-  const touch = useTouchUI();
   const [seasonOpen, setSeasonOpen] = useState(false);
   const activeSeason = seasons.find((s) => String(s.id) === String(info?.id));
   useEffect(() => {
-    if (!seasonOpen || touch) return;
+    if (!seasonOpen) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setSeasonOpen(false);
     const onClick = () => setSeasonOpen(false);
     window.addEventListener("keydown", onKey);
@@ -887,7 +872,7 @@ export default function EpisodeLists({
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("click", onClick);
     };
-  }, [seasonOpen, touch]);
+  }, [seasonOpen]);
 
   // Titles/images live in `map` (the provider's episode metadata); a run
   // without usable art falls back to number-only rows, as before.
@@ -1054,6 +1039,12 @@ export default function EpisodeLists({
        ne justifie de ramener quelqu'un aux premiers episodes alors qu'il
        lisait les derniers. */
     if (dejaTouche.current) return;
+    /* Le reglage est lu ICI, a chaud, et non par `usePlayerPrefs` : ce hook
+       rend d'abord les valeurs par defaut puis les vraies apres son propre
+       effet — l'ancrage serait donc deja parti avant de savoir qu'il est
+       desactive. Et il n'a rien a suivre en direct : seul compte son etat a
+       l'instant ou la liste se replace. */
+    if (!getPlayerPrefs().snapToCurrentEpisode) return;
     if (ancre.current === clefAncrage) return;
     /* Une frame d'attente : l'effet part avant que la liste ait sa mise en page
        definitive (la vue vient d'etre remontee, `key={view}`), et une mesure
@@ -1163,17 +1154,7 @@ export default function EpisodeLists({
      navigation n'est pas encore resolue. */
   const playingNumber = Number(track?.playing?.number);
 
-  /** L'episode en cours ne mene nulle part ; avec `onPick`, aucun ne change de page. */
-  function clicFor(item: Episode, playing: boolean) {
-    if (!playing && !onPick) return undefined;
-    return (e: { preventDefault: () => void }) => {
-      e.preventDefault();
-      if (!playing) onPick?.(item);
-    };
-  }
   function hrefFor(item: Episode) {
-    // Pas une adresse de lecture : watchInstant prechaufferait une page qu'on n'ouvre pas.
-    if (onPick) return `/en#ep-${item.number}`;
     return `/en/anime/watch/${info.id}/${providerId}?id=${encodeURIComponent(
       item.id,
     )}&num=${item.number}${dub ? `&dub=${dub}` : ""}`;
@@ -1211,8 +1192,7 @@ export default function EpisodeLists({
       // dit, soit parce que la position sauvegardee est arrivee au bout (le
       // lecteur ecrit time = duration a la fin de l'episode).
       barWidth: watched || prog >= 99.5 ? "100%" : `${prog}%`,
-      cache: cacheSpoiler(watched),
-      title: cacheSpoiler(watched)
+      title: hideSpoilers
         ? `${t("common.episode")} ${item?.number}`
         : fixApostrophes(mapData?.title) ||
           `${t("common.episode")} ${item?.number}`,
@@ -1250,8 +1230,50 @@ export default function EpisodeLists({
     };
   }
 
-  /* Menu sur PC, panneau du bas au doigt : memes lignes. */
-  const seasonRows = seasons.map((s) => {
+  return (
+    /* `lg:h-full` + the flex chain below: the card stretches to whatever the
+       page gives this column, and the scroll area — not the card — absorbs the
+       overflow. `min-h-0` at each level because a flex item won't shrink below
+       its content otherwise, which would push the scrollbar out of view.
+       La LARGEUR marche pareil : elle etait figee ici (24rem/32rem), heritee de
+       l'epoque ou la colonne de la page etait fixe elle aussi. Depuis que cette
+       colonne est le reste (`1fr`), une largeur figee laissait le surplus en
+       marge a droite — la page avait donc l'air decentree. */
+    <div className={`${v2Styles.tokens} flex w-full shrink-0 flex-col gap-2 lg:h-full`}>
+      <div
+        className="rounded-xl border lg:flex lg:min-h-0 lg:flex-1 lg:flex-col"
+        style={{ borderColor: T.line, background: "rgba(16,18,26,0.6)" }}
+      >
+        {/* ── Header: season · range · view mode ── */}
+        <div
+          ref={headRef}
+          className="relative z-[1] flex shrink-0 items-center gap-2 px-2.5 py-2.5 transition-shadow duration-200 data-[scrolled]:shadow-[0_10px_14px_-10px_rgba(0,0,0,0.85)]"
+        >
+          {seasons.length > 1 && (
+            <div className="relative shrink-0">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSeasonOpen((o) => !o);
+                }}
+                className="bg-white/[0.04] text-[#f4f5f8] transition-colors hover:bg-white/[0.08] flex h-[26px] items-center gap-1.5 rounded-lg pl-2.5 pr-2 text-[11px] font-semibold outline-none"
+              >
+                <span className="max-w-[150px] truncate">
+                  {activeSeason?.label || `${t("anime.season")} ${activeSeason?.number ?? 1}`}
+                </span>
+                <ChevronDownIcon
+                  className="h-3 w-3 shrink-0 transition-transform"
+                  style={{ transform: seasonOpen ? "rotate(180deg)" : "none" }}
+                />
+              </button>
+              {seasonOpen && (
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  className={`${v2Styles.customScroll} absolute left-0 top-[calc(100%+6px)] z-30 max-h-[320px] min-w-[220px] overflow-y-auto rounded-xl border p-1 shadow-2xl`}
+                  style={{ background: T.bg2, borderColor: T.line2 }}
+                >
+                  {seasons.map((s) => {
                     const rowActive = String(s.id) === String(info?.id);
                     const soon = s.status === "NOT_YET_RELEASED";
                     // Meme ligne que le selecteur de la page d'info, et
@@ -1261,11 +1283,9 @@ export default function EpisodeLists({
                       <button
                         key={s.id}
                         type="button"
-                        data-lecture={rowActive || soon || onSeason ? undefined : watchHref(s.id) + (dub ? `&dub=${dub}` : "")}
                         onClick={() => {
                           setSeasonOpen(false);
                           if (rowActive) return;
-                          if (onSeason) return onSeason(s);
                           /* Une saison pas encore diffusee n'a pas d'episode 1 :
                              l'ouvrir dans le lecteur donnait une page qui
                              retombait sur les episodes de la saison en cours —
@@ -1297,7 +1317,7 @@ export default function EpisodeLists({
                       >
                         <span className="flex min-w-0 flex-col">
                           <span className="truncate text-[12.5px] font-semibold">
-                            {(s.label && seasonName(s.label)) || `${t("anime.season")} ${s.number}`}
+                            {s.label || `${t("anime.season")} ${s.number}`}
                           </span>
                           {sub && (
                             <span
@@ -1323,65 +1343,8 @@ export default function EpisodeLists({
                         )}
                       </button>
                     );
-                  });
-
-  return (
-    /* `lg:h-full` + the flex chain below: the card stretches to whatever the
-       page gives this column, and the scroll area — not the card — absorbs the
-       overflow. `min-h-0` at each level because a flex item won't shrink below
-       its content otherwise, which would push the scrollbar out of view.
-       La LARGEUR marche pareil : elle etait figee ici (24rem/32rem), heritee de
-       l'epoque ou la colonne de la page etait fixe elle aussi. Depuis que cette
-       colonne est le reste (`1fr`), une largeur figee laissait le surplus en
-       marge a droite — la page avait donc l'air decentree. */
-    <div className={`${v2Styles.tokens} flex w-full shrink-0 flex-col gap-2 lg:h-full`}>
-      <div
-        className="rounded-xl border lg:flex lg:min-h-0 lg:flex-1 lg:flex-col"
-        style={{ borderColor: T.line, background: "rgba(16,18,26,0.6)" }}
-      >
-        {/* ── Header: season · range · view mode ── */}
-        <div
-          ref={headRef}
-          className="as-eptools relative z-[1] flex shrink-0 items-center gap-2 px-2.5 py-2.5 transition-shadow duration-200 data-[scrolled]:shadow-[0_10px_14px_-10px_rgba(0,0,0,0.85)]"
-        >
-          {/* Le bouton retour (11/12/2026, Luc) : a gauche de la saison. */}
-          {!onPick && <PageBackButton fallbackHref={info?.id ? `/en/anime/${info.id}` : "/en"} />}
-          {seasons.length > 1 && (
-            <div className="relative shrink-0">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setSeasonOpen((o) => !o);
-                }}
-                className="bg-white/[0.04] text-[#f4f5f8] transition-colors hover:bg-white/[0.08] flex h-[26px] items-center gap-1.5 rounded-lg pl-2.5 pr-2 text-[11px] font-semibold outline-none"
-              >
-                <span className="max-w-[150px] truncate">
-                  {(activeSeason?.label && seasonName(activeSeason.label)) || `${t("anime.season")} ${activeSeason?.number ?? 1}`}
-                </span>
-                <ChevronDownIcon
-                  className="h-3 w-3 shrink-0 transition-transform"
-                  style={{ transform: seasonOpen ? "rotate(180deg)" : "none" }}
-                />
-              </button>
-              {seasonOpen && !touch && (
-                <div
-                  onClick={(e) => e.stopPropagation()}
-                  className={`absolute left-0 top-[calc(100%+6px)] z-30 max-h-[320px] min-w-[220px] overflow-y-auto rounded-xl border p-1 shadow-2xl`}
-                  style={{ background: T.bg2, borderColor: T.line2 }}
-                >
-                  {seasonRows}
+                  })}
                 </div>
-              )}
-              {touch && (
-                <Sheet
-                  open={seasonOpen}
-                  onClose={() => setSeasonOpen(false)}
-                  title={t("anime.season")}
-                  contentClassName="as-touch-rows px-2 pb-4"
-                >
-                  {seasonRows}
-                </Sheet>
               )}
             </div>
           )}
@@ -1429,7 +1392,7 @@ export default function EpisodeLists({
               sauter : sur une serie longue, voir les trois lignes qui
               correspondent vaut mieux que d'etre depose au milieu de mille
               autres. */}
-          <div className="as-eptools-search relative min-w-0 flex-1">
+          <div className="relative min-w-0 flex-1">
             <svg
               width="12"
               height="12"
@@ -1501,13 +1464,16 @@ export default function EpisodeLists({
           ref={listRef}
           onScroll={onListScroll}
           onPointerDown={onListPointerDown}
-          /* Le survol d'un episode est suivi par lib/watch/watchInstant (souris
-             posee 80 ms). Un `onMouseOver` d'ici partait a chaque ligne
-             TRAVERSEE : un /source par ligne (19/12/2026). */
+          /* Survol d'un episode = intention d'y aller. On prepare son flux
+             (extraction + manifeste) sans attendre le clic. Un seul
+             gestionnaire, par delegation, plutot qu'un par ligne dans chacune
+             des trois vues — et la page se charge de ne rien refaire deux
+             fois. */
+          onMouseOver={onEpisodeHover}
           /* Repere pour les lignes : c'est ce cadre, et non la fenetre, qui
              sert de reference aux observateurs qui prennent de l'avance. */
           data-eplist=""
-          className={`as-grip-host as-viewswap relative max-h-[55vh] overflow-y-auto lg:max-h-none lg:min-h-0 lg:flex-1 ${
+          className={`${v2Styles.customScroll} as-viewswap relative max-h-[60vh] overflow-y-auto lg:max-h-none lg:min-h-0 lg:flex-1 ${
             view === "grid"
               ? /* content-start : le conteneur est `flex-1` donc plus haut que
                    ses lignes ; sans ca `align-content: stretch` etire les rangees
@@ -1539,7 +1505,7 @@ export default function EpisodeLists({
                   href={hrefFor(item)}
                   title={f.title}
                   data-playing={f.playing ? "" : undefined}
-                  onClick={clicFor(item, f.playing)}
+                  onClick={f.playing ? (e) => e.preventDefault() : undefined}
                   /* Meme regle que les deux autres vues : la case en cours se
                      survole comme les autres, seul son curseur la distingue. */
                   /* Numero ecrit comme sur la vignette de la vue detaillee (voir
@@ -1578,7 +1544,7 @@ export default function EpisodeLists({
                   href={hrefFor(item)}
                   title={f.title}
                   data-playing={f.playing ? "" : undefined}
-                  onClick={clicFor(item, f.playing)}
+                  onClick={f.playing ? (e) => e.preventDefault() : undefined}
                   /* L'episode en cours bouge comme les autres : une ligne inerte
                      au milieu de lignes vivantes se lit comme un bug. Son liseré
                      de survol reste rose, en plus intense (`as-eplive`) — le
@@ -1652,7 +1618,7 @@ export default function EpisodeLists({
                   key={item.id}
                   href={hrefFor(item)}
                   data-playing={f.playing ? "" : undefined}
-                  onClick={clicFor(item, f.playing)}
+                  onClick={f.playing ? (e) => e.preventDefault() : undefined}
                   /* Pas de `scale-100` au repos : une transform, meme neutre,
                      compose l'element sur sa propre couche, et Chrome rogne
                      alors les coins arrondis sans anticrenelage — d'ou les
@@ -1662,11 +1628,11 @@ export default function EpisodeLists({
                     f.playing ? "as-eplive cursor-default" : "cursor-pointer"
                   }`}
                 >
-                  <div className="as-epvign relative h-[110px] w-[43%] shrink-0 overflow-hidden rounded-lg shadow-[4px_0px_5px_0px_rgba(0,0,0,0.3)] lg:w-[42%]">
+                  <div className="relative h-[110px] w-[43%] shrink-0 overflow-hidden rounded-lg shadow-[4px_0px_5px_0px_rgba(0,0,0,0.3)] lg:w-[42%]">
                     {hasArt && f.parsedImage && (
                       <Thumb
                         src={f.parsedImage}
-                        blurred={f.cache && !f.playing}
+                        blurred={hideSpoilers && !f.playing}
                       />
                     )}
                     {/* L'episode en cours s'assombrit sous un voile plein, la
@@ -1720,7 +1686,7 @@ export default function EpisodeLists({
                        accent, la vignette assombrie et l'icone de lecture —
                        l'eteindre en plus le faisait passer pour indisponible,
                        alors que c'est celui qu'on regarde. */
-                    className="flex h-full w-full select-none flex-col gap-1.5 overflow-hidden p-3.5 as-epcorps"
+                    className="flex h-full w-full select-none flex-col gap-1.5 overflow-hidden p-3.5"
                   >
                     {/* Un titre long passe a la ligne au lieu d'etre coupe :
                         deux lignes tiennent dans la hauteur de la vignette, et
@@ -1770,7 +1736,6 @@ export default function EpisodeLists({
             })
           )}
         </div>
-        <ScrollGrip target={listRef} />
 
         {/* Pas de compte a rebours pour un episode deja en ligne. */}
         {info?.nextAiringEpisode?.airingAt != null &&

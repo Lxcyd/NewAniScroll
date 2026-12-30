@@ -49,6 +49,8 @@ jobs:
       LOT: ${{ inputs.lot }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: dev
       - uses: actions/checkout@v5
         with:
           ref: oped-data

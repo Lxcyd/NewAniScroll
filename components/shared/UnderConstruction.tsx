@@ -7,13 +7,11 @@ import Link from "next/link";
  */
 export default function UnderConstruction({
   feature = "This section",
-  title,
   description,
   backHref = "/en",
   backLabel = "Back home",
 }: {
   feature?: string;
-  title?: string;
   description?: string;
   backHref?: string;
   backLabel?: string;
@@ -25,7 +23,7 @@ export default function UnderConstruction({
           🚧
         </div>
         <h1 className="font-outfit text-2xl font-bold text-white mb-2">
-          {title || `${feature} is under construction`}
+          {feature} is under construction
         </h1>
         <p className="font-karla text-white/70 leading-relaxed">
           {description ||

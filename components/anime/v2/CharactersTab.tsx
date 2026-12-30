@@ -1,4 +1,4 @@
-import React, { CSSProperties, useEffect, useState } from "react";
+import { CSSProperties, useEffect, useState } from "react";
 import { AniListInfoTypes } from "@/lib/types/info/AnilistInfoTypes";
 import { useTranslation } from "react-i18next";
 
@@ -34,8 +34,8 @@ export function fetchCharacters(id: number): Promise<any> {
 
 const ROLE_COLOR: Record<string, string> = {
   MAIN: "var(--accent)",
-  SUPPORTING: "var(--txt-3)",
-  BACKGROUND: "var(--txt-3)",
+  SUPPORTING: "#5e6478",
+  BACKGROUND: "#5e6478",
 };
 
 export default function CharactersTab({ info }: Props) {
@@ -115,11 +115,11 @@ export default function CharactersTab({ info }: Props) {
   }
   return (
     <div style={cStyles.grid}>
-      {edges.map((e, i) => {
+      {edges.map((e) => {
         const va = e.voiceActors?.[0];
         const role = (e.role || "").toUpperCase();
         return (
-          <div key={e.node.id} className="as-stagger" style={{ "--i": i, ...cStyles.card } as React.CSSProperties}>
+          <div key={e.node.id} style={cStyles.card}>
             <div style={cStyles.img}>
               {e.node.image?.large ? (
                 // eslint-disable-next-line @next/next/no-img-element

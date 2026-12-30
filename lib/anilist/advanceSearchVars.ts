@@ -21,9 +21,8 @@ export type AniAdvanceSearch = {
   season?: string;
   seasonYear?: number;
   perPage?: number;
-  /** Adulte inclus : `isAdult` n'est PAS envoye (AniList rend alors les deux ;
-   *  `true` ne rendrait QUE l'adulte, et `null` ne rend plus RIEN, mesure le
-   *  26/12/2026). Absent : `isAdult: false`. */
+  /** Adulte inclus : `isAdult: null` (AniList rend alors les deux ; `true`
+   *  ne rendrait QUE l'adulte). Absent : la requete garde son `false`. */
   adult?: boolean;
 };
 
@@ -67,6 +66,6 @@ export function advanceSearchVars({
     ...(perPage && { perPage: perPage }),
     ...(sort && { sort: sort }),
     ...(page && { page: page }),
-    ...(!adult && { isAdult: false }),
+    ...(adult && { isAdult: null }),
   };
 }

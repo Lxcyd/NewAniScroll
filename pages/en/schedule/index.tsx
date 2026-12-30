@@ -4,7 +4,7 @@ import Image from "next/image";
 // `m` + LazyMotion(domAnimation): only initial/whileInView are used here — see
 // the home page for why this beats `motion`.
 import { cubicBezier, m, LazyMotion, domAnimation } from "framer-motion";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { CalendarIcon } from "@heroicons/react/24/solid";
 import { ClockIcon } from "@heroicons/react/24/outline";
@@ -16,15 +16,11 @@ import {
   transformSchedule
 } from "@/lib/utils/schedulesUtils";
 
-import { useColle } from "@/lib/mobile/useColle";
 import { scheduleQuery } from "@/lib/graphql/query";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
 import { animeHref, useClickTarget } from "@/lib/prefs/clickTarget";
 import { previewAnchor } from "@/lib/preview/anchor";
-import { estCourt, useSansCourts } from "@/lib/prefs/programmePrefs";
 import { useTranslation } from "react-i18next";
-import { useSwipeTabs } from "@/lib/mobile/useSwipeTabs";
-import { isTouchUI } from "@/lib/mobile/useTouchUI";
 
 /* Map an English weekday (the logical key used for sections / filtering)
    to its translated label. */
@@ -53,8 +49,6 @@ const day = [
   "Saturday"
 ];
 
-const DAYS = ["All", ...day];
-
 const isAired = (timestamp: number | null) => {
   if (!timestamp) return false;
   const currentTime = new Date().getTime() / 1000;
@@ -79,8 +73,6 @@ function slimSchedule(byDay: Record<string, any[]>): Record<string, any[]> {
           ? {
               id: m.id ?? null,
               type: m.type ?? null,
-              format: m.format ?? null,
-              duration: m.duration ?? null,
               title: m.title
                 ? {
                     romaji: m.title.romaji ?? null,
@@ -101,9 +93,6 @@ function slimSchedule(byDay: Record<string, any[]>): Record<string, any[]> {
   }
   return out;
 }
-
-/* v2 : format et duree, pour « Cacher les formats courts ». */
-const CLE_PROGRAMME = "new_schedule:v2";
 
 const safeParse = (raw: string): any => {
   try {
@@ -147,7 +136,7 @@ export async function getServerSideProps(ctx: any) {
   // Check if the data is already in Redis. A dead/unreachable Redis must be
   // treated as a cache miss (fall through to AniList), never crash SSR.
   if (redis) {
-    cachedData = await redis.get(CLE_PROGRAMME).catch(() => null);
+    cachedData = await redis.get("new_schedule").catch(() => null);
   }
 
   // Treat an empty cached object as a miss too — an older deploy may have
@@ -248,7 +237,7 @@ export async function getServerSideProps(ctx: any) {
       // Best-effort cache write — a failing Redis must not crash SSR.
       await redis
         .set(
-          CLE_PROGRAMME,
+          "new_schedule",
           JSON.stringify(slim),
           "EX",
           timeUntilMidnightJapan
@@ -265,12 +254,7 @@ export async function getServerSideProps(ctx: any) {
   // setSchedule(scheduleByDay);
 }
 
-export default function Schedule({ schedule: toute }: any) {
-  const sansCourts = useSansCourts();
-  const schedule = useMemo(
-    () => (sansCourts ? Object.fromEntries(Object.entries(toute).map(([d, l]) => [d, l.filter((s) => !estCourt(s.media))])) : toute),
-    [toute, sansCourts],
-  );
+export default function Schedule({ schedule }: any) {
   const titlePref = useTitlePref();
   const clickTarget = useClickTarget();
   const { t, i18n } = useTranslation();
@@ -342,17 +326,6 @@ export default function Schedule({ schedule: toute }: any) {
     }
   }, [filterDay]);
 
-  /* Au doigt : glisser d'un jour a l'autre (docs/mobile/GESTES.md). Plus bas que
-     la barre des jours, le nouveau jour commence a son debut. */
-  const bodyRef = useRef<HTMLDivElement>(null);
-  const barreRef = useRef<HTMLDivElement>(null);
-  useColle(barreRef);
-  const pickDay = (d) => {
-    setFilterDay(d);
-    if (isTouchUI() && window.scrollY > 0) window.scrollTo(0, 0);
-  };
-  useSwipeTabs(bodyRef, DAYS, filterDay, pickDay);
-
   return (
     <LazyMotion features={domAnimation}>
       <Head>
@@ -395,16 +368,15 @@ export default function Schedule({ schedule: toute }: any) {
       </Head>
       <Navbar scrollP={10} toTop={true} />
       <div className="w-screen">
-        <div className="flex flex-col mx-auto my-10 w-full mt-[4.5rem] lg:mt-24 max-w-screen-2xl gap-10">
-          <div ref={barreRef} className="as-sched-bar flex flex-col lg:flex-row gap-2 justify-between px-5">
+        <div className="flex flex-col mx-auto my-10 w-full mt-16 lg:mt-24 max-w-screen-2xl gap-10">
+          <div className="flex flex-col lg:flex-row gap-2 justify-between px-5">
             <ul
               ref={scrollContainerRef}
-              className="flex overflow-x-scroll items-center gap-5 font-karla text-2xl font-semibold"
+              className="flex overflow-x-scroll cust-scroll items-center gap-5 font-karla text-2xl font-semibold"
             >
               <button
                 type="button"
-                onClick={() => pickDay("All")}
-                aria-pressed={filterDay === "All"}
+                onClick={() => setFilterDay("All")}
                 className={`hover:text-action transition-[color] duration-200 ease-out cursor-pointer ${
                   filterDay === "All" ? "text-action" : ""
                 }`}
@@ -418,10 +390,9 @@ export default function Schedule({ schedule: toute }: any) {
                   type="button"
                   onClick={() => {
                     setLoading(true);
-                    pickDay(i);
+                    setFilterDay(i);
                     setLoading(false);
                   }}
-                  aria-pressed={filterDay === i}
                   className={`py-2 lg:py-0 outline-none hover:text-action transition-colors duration-200 ease-out cursor-pointer ${
                     filterDay === i ? "text-action" : ""
                   }`}
@@ -430,20 +401,14 @@ export default function Schedule({ schedule: toute }: any) {
                 </button>
               ))}
             </ul>
-            <div className="as-sched-view flex gap-3">
+            <div className="flex gap-3">
               <ClockIcon
-                role="button"
-                aria-label={t("schedule.byTime")}
-                aria-pressed={layout === 1}
                 className={`w-6 h-6 cursor-pointer ${
                   layout === 1 ? "text-action" : "text-white"
                 }`}
                 onClick={() => setLayout(1)}
               />
               <CalendarIcon
-                role="button"
-                aria-label={t("schedule.byDay")}
-                aria-pressed={layout === 2}
                 className={`w-6 h-6 cursor-pointer ${
                   layout === 2 ? "text-action" : "text-white"
                 }`}
@@ -452,7 +417,6 @@ export default function Schedule({ schedule: toute }: any) {
             </div>
           </div>
 
-          <div ref={bodyRef} className="flex flex-col gap-10">
           {layout === 1 ? (
             !loading ? (
               Object.entries(
@@ -502,9 +466,8 @@ export default function Schedule({ schedule: toute }: any) {
                           const m = s.media;
                           if (!m || !m.id) return null;
                           const cover =
-                            /* 230 px de large : la vignette en fait 50. */
-                            m.coverImage?.large ||
                             m.coverImage?.extraLarge ||
+                            m.coverImage?.large ||
                             "/logo.png";
                           const mediaType = (m.type || "ANIME").toLowerCase();
                           return (
@@ -586,9 +549,8 @@ export default function Schedule({ schedule: toute }: any) {
                       const m = s.media;
                       if (!m || !m.id) return null;
                       const cover =
-                        /* 230 px de large : la vignette en fait 50. */
-                        m.coverImage?.large ||
                         m.coverImage?.extraLarge ||
+                        m.coverImage?.large ||
                         "/logo.png";
 
                       return (
@@ -660,7 +622,6 @@ export default function Schedule({ schedule: toute }: any) {
           ) : (
             <ScheduleSkeleton />
           )}
-          </div>
         </div>
       </div>
     </LazyMotion>

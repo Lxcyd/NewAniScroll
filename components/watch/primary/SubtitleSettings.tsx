@@ -1,6 +1,3 @@
-import { Curseur } from "@/components/shared/Curseur";
-import { useTouchUI } from "@/lib/mobile/useTouchUI";
-import Sheet from "@/components/mobile/Sheet";
 import { useEffect, useState } from "react";
 // @ts-ignore — react-dom types not installed but createPortal is exported
 import { createPortal } from "react-dom";
@@ -145,26 +142,46 @@ export default function SubtitleSettings({
     };
   }, []);
 
-  const touch = useTouchUI();
-  if (!open && !touch) return null;
+  if (!open) return null;
 
   const update = (patch: Partial<Settings>) => setS((p) => ({ ...p, ...patch }));
 
-  const content = (
+  const panel = (
+    <div
+      className="fixed inset-0 z-[100] max-lg:z-[10000] flex items-center justify-center bg-black/70 p-4"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-md rounded-card bg-as-card p-5 ring-1 ring-white/10"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="mb-4 flex items-center justify-between">
+          <h3 className="font-outfit text-lg font-bold text-white">{t("player.subtitles")}</h3>
+          <button
+            onClick={onClose}
+            className="rounded-md p-1 text-white/60 hover:bg-white/10 hover:text-white"
+            aria-label={t("player.close")}
+          >
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor">
+              <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" />
+            </svg>
+          </button>
+        </div>
+
         <div className="space-y-4 font-karla text-sm text-white/85">
           {/* Size */}
           <div>
             <label className="mb-1.5 flex justify-between text-xs uppercase tracking-wider text-white/50">
               {t("player.size")} <span className="font-mono normal-case text-white/80">{s.size}%</span>
             </label>
-            <Curseur
+            <input
+              type="range"
               min={50}
               max={250}
               step={5}
               value={s.size}
-              label={t("player.size")}
-              onChange={(v) => update({ size: v })}
-              className="w-full"
+              onChange={(e) => update({ size: +e.target.value })}
+              className="w-full accent-as-accent"
             />
           </div>
 
@@ -173,14 +190,14 @@ export default function SubtitleSettings({
             <label className="mb-1.5 flex justify-between text-xs uppercase tracking-wider text-white/50">
               {t("player.position")} <span className="font-mono normal-case text-white/80">{s.position}%</span>
             </label>
-            <Curseur
+            <input
+              type="range"
               min={50}
               max={100}
               step={1}
               value={s.position}
-              label={t("player.position")}
-              onChange={(v) => update({ position: v })}
-              className="w-full"
+              onChange={(e) => update({ position: +e.target.value })}
+              className="w-full accent-as-accent"
             />
             <div className="mt-0.5 flex justify-between text-[10px] text-white/40">
               <span>middle</span>
@@ -193,14 +210,14 @@ export default function SubtitleSettings({
             <label className="mb-1.5 flex justify-between text-xs uppercase tracking-wider text-white/50">
               {t("player.lineHeight")} <span className="font-mono normal-case text-white/80">{s.lineHeight}%</span>
             </label>
-            <Curseur
+            <input
+              type="range"
               min={100}
               max={250}
               step={5}
               value={s.lineHeight}
-              label={t("player.lineHeight")}
-              onChange={(v) => update({ lineHeight: v })}
-              className="w-full"
+              onChange={(e) => update({ lineHeight: +e.target.value })}
+              className="w-full accent-as-accent"
             />
             <div className="mt-0.5 flex justify-between text-[10px] text-white/40">
               <span>tight</span>
@@ -251,15 +268,15 @@ export default function SubtitleSettings({
                 onChange={(e) => update({ bgColor: e.target.value })}
                 className="h-8 w-14 cursor-pointer rounded border-0 bg-transparent"
               />
-              <Curseur
+              <input
+                type="range"
                 min={0}
                 max={1}
                 step={0.05}
                 value={s.bgAlpha}
-                label={t("player.bgColor")}
-                texte={`${Math.round(s.bgAlpha * 100)} %`}
-                onChange={(v) => update({ bgAlpha: v })}
-                className="w-24"
+                onChange={(e) => update({ bgAlpha: +e.target.value })}
+                className="w-24 accent-as-accent"
+                title={`Opacity ${Math.round(s.bgAlpha * 100)}%`}
               />
             </div>
           </div>
@@ -315,38 +332,6 @@ export default function SubtitleSettings({
             </button>
           </div>
         </div>
-  );
-
-  if (touch)
-    return (
-      <Sheet open={open} onClose={onClose} title={t("player.subtitles")} contentClassName="px-5 pb-5 pt-1">
-        {content}
-      </Sheet>
-    );
-
-  const panel = (
-    <div
-      className="fixed inset-0 z-[100] max-lg:z-[10000] flex items-center justify-center bg-black/70 p-4"
-      onClick={onClose}
-    >
-      <div
-        className="w-full max-w-md rounded-card bg-as-card p-5 ring-1 ring-white/10"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="mb-4 flex items-center justify-between">
-          <h3 className="font-outfit text-lg font-bold text-white">{t("player.subtitles")}</h3>
-          <button
-            onClick={onClose}
-            className="rounded-md p-1 text-white/60 hover:bg-white/10 hover:text-white"
-            aria-label={t("player.close")}
-          >
-            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor">
-              <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" />
-            </svg>
-          </button>
-        </div>
-
-        {content}
       </div>
     </div>
   );

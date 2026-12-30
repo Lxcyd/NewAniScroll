@@ -3,7 +3,6 @@ import type { NextApiRequest, NextApiResponse } from "next";
 import { requireUser } from "@/lib/auth/session";
 import { touchLastSeen } from "@/lib/auth/users";
 import { checkThrottle, memoryThrottle, refundThrottle } from "@/lib/auth/throttle";
-import { lisBoite } from "@/lib/db/boite";
 import { withoutSeals } from "@/lib/badges/serverClean";
 import {
   getAllData,
@@ -16,8 +15,6 @@ import {
  * The cloud backup itself.
  *
  *   GET  → { data: [{ kind, payload, rev, updatedAt }, …] }
- *         et, avec `?boite=<date>`, `boite` : ce qui a bouge dans les notifications depuis
- *         (lib/notifications/boite.ts) ; null s'il n'y a pas de base, absent si elle tarde.
  *   POST → { entries: { <kind>: payload } } — pushes only the categories the
  *          client actually changed, and answers with the new revisions.
  *
@@ -29,13 +26,6 @@ import {
    chacune est bornée à MAX_PAYLOAD_BYTES par putData, mais leur somme pouvait
    dépasser le 1 Mo par défaut de Next, et tout l'envoi tombait en 413. */
 export const config = { api: { bodyParser: { sizeLimit: "4mb" } } };
-
-/** Les notifications ne retardent ni ne font echouer la sauvegarde. */
-const boiteOuRien = (id: string, depuis: number) =>
-  Promise.race([
-    lisBoite(id, depuis).catch((e) => (console.error("[boite]", e?.message), undefined)),
-    new Promise<undefined>((ok) => setTimeout(() => ok(undefined), 2500)),
-  ]);
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   const user = await requireUser(req, res);
@@ -70,13 +60,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (req.method === "GET") {
     waitUntil(touchLastSeen(user.id));
     /* Le sceau des badges reste au serveur (lib/badges/seal.ts). */
-    const depuis = Number(req.query.boite);
-    const [tout, boite] = await Promise.all([
-      getAllData(user.id),
-      req.query.boite === undefined || !Number.isFinite(depuis) ? undefined : boiteOuRien(user.id, depuis),
-    ]);
-    const data = tout.map((d) => (d.kind === "badges" ? { ...d, payload: withoutSeals(d.payload) } : d));
-    return res.status(200).json({ data, boite });
+    const data = (await getAllData(user.id)).map((d) =>
+      d.kind === "badges" ? { ...d, payload: withoutSeals(d.payload) } : d,
+    );
+    return res.status(200).json({ data });
   }
 
   if (req.method === "POST") {
