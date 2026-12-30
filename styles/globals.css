@@ -883,13 +883,20 @@ a {
 .as-premiere.as-apparait {
   animation: as-apparait 0.5s cubic-bezier(0.4, 0, 0.6, 1);
 }
-/* LA BANNIERE DE LA FICHE NE BOUGE PAS (15/12/2026, Luc) : l'image descend
-   exactement de ce que la page monte (elle parait fixe), le contenu passe
-   dessus, et un voile noir l'assombrit. Pilote par le defilement de la PAGE
+/* LA BANNIERE DE LA FICHE NE BOUGE PAS (15/12/2026, Luc) : l'image COLLE au haut
+   de l'ecran, le contenu passe dessus, et un voile noir l'assombrit.
+   `sticky`, jamais un `transform` qui rattrape le defilement (30/12/2026, Luc :
+   « elle bouge, puis revient a sa place, en boucle ») : l'animation et le
+   defilement ne tombaient pas toujours sur la meme image affichee. Il lui faut
+   un <body> qui ne soit pas un conteneur, d'ou la regle `:has`, et des ancetres
+   sans `overflow` autre que `clip`. Voile pilote par le defilement de la PAGE
    (`root` : la pop-up fait defiler la fenetre elle aussi ; `nearest` prendrait
    <body>, conteneur de defilement inerte a cause de son overflow-x). Le Hero
    decoupe le calque a sa boite (components/anime/v2/Hero.tsx). Pas de garde
    reduced-motion : rien ne bouge a l'ecran, c'est l'inverse d'un mouvement. */
+.as-hero-fixe {
+  position: relative;
+}
 .as-hero-voile {
   position: absolute;
   inset: 0;
@@ -898,15 +905,15 @@ a {
   pointer-events: none;
 }
 @supports (animation-timeline: scroll()) {
-  .as-hero-fixe {
-    animation: as-hero-fixe linear both;
-    animation-timeline: scroll(root block);
-    animation-range: 0 2000px;
+  div.as-hero-fixe {
+    position: sticky;
+    top: 0;
     will-change: transform;
   }
-  @keyframes as-hero-fixe {
-    from { transform: translateY(0); }
-    to { transform: translateY(2000px); }
+  /* `!important` : une fenetre ouverte pose `overflow` en style direct sur <body>. */
+  body:has(.as-hero-fixe) {
+    overflow-x: clip !important;
+    overflow-y: visible !important;
   }
   .as-hero-voile {
     animation: as-hero-voile linear both;
@@ -961,19 +968,22 @@ a {
   background: #0c0d10;
 }
 @media (max-width: 1023px) {
-  .as-hero-accueil,
+  /* Une playlist ouverte garde la sienne fixe au doigt aussi (playlists.css). */
+  div.as-hero-fixe.as-hero-accueil:not(.as-pl-haut) {
+    position: relative;
+  }
   .as-hero-accueil .as-hero-voile {
     animation: none;
   }
 }
 @supports (animation-timeline: scroll()) {
   @media (min-width: 1024px) {
-    :is(#__next, .as-page)[data-fige] .as-hero-fixe.as-hero-accueil {
-      animation: none;
+    :is(#__next, .as-page)[data-fige] div.as-hero-fixe {
+      position: relative;
       transform: translateY(calc(min(var(--as-fige-y), 2000) * 1px));
     }
     /* La meme courbe que as-hero-voile : 0,88 a 360 px, 1 a 600 px. */
-    :is(#__next, .as-page)[data-fige] .as-hero-accueil .as-hero-voile {
+    :is(#__next, .as-page)[data-fige] .as-hero-voile {
       animation: none;
       opacity: min(var(--as-fige-y) * 0.88 / 360, 0.7 + var(--as-fige-y) * 0.0005, 1);
     }

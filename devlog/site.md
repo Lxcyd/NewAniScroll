@@ -6,6 +6,12 @@ ani.zip, Fribb).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 30/12/2026 (8) - Les images fixes ne tremblent plus
+
+Accueil, fiche et playlists sur PC : l'image restait en place par une animation (`translateY` = défilement) qui n'arrivait pas toujours sur la
+même image affichée que le défilement ; elle sautait puis revenait. Elle est maintenant en `position: sticky`, comme au doigt. Pour ça, `<body>`
+et la racine de la fiche passent de `overflow-x: hidden` à `clip` : `hidden` en faisait des conteneurs où rien ne colle.
+
 ## 30/12/2026 (7) - Accueil : les meilleurs de la saison en classement
 
 Choisi par Luc dans l'artefact « Amis et meilleurs de la saison » : une bannière par rang (n° 1 à 9), l'image de l'anime choisi derrière

@@ -17,7 +17,7 @@
  * voile au compositeur.
  *
  * Exactitude : la banniere du Hero part du haut de la page et reste en place
- * sur 2000 px (as-hero-fixe) ; au-dela, le voile est noir plein depuis
+ * (as-hero-fixe) ; au-dela, le voile est noir plein depuis
  * longtemps, le calque n'est plus que la couleur du fond. Sans
  * animation-timeline (Firefox), la banniere defile avec la page : le calque
  * n'est pas affiche (globals.css).

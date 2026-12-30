@@ -838,8 +838,8 @@ const hStyles: Record<string, CSSProperties> = {
     maskImage: "linear-gradient(to bottom, #000 calc(100% - 400px), transparent)",
     WebkitMaskImage: "linear-gradient(to bottom, #000 calc(100% - 400px), transparent)",
   },
+  /* `position` : `as-hero-fixe` (globals.css), un style direct la decollerait. */
   banner: {
-    position: "relative",
     width: "100%",
     height: HERO_BANNER_H,
     overflow: "hidden",
