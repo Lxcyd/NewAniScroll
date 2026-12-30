@@ -25,6 +25,9 @@ from match.ber import MATCH_BITS, Occurrence, _runs, occurrences, smooth
 MIN_COVERAGE = 0.95
 MAX_GAP_S = 1.0
 MAX_DRIFT_FRAMES = 1
+# Presque : servi si la forme d'onde le confirme sur toute la chanson.
+NEAR_COVERAGE = 0.85
+NEAR_GAP_S = 2.0
 # Candidats notes (pour le diagnostic) a partir de cette couverture.
 REPORT_COVERAGE = 0.5
 
@@ -64,6 +67,46 @@ MID_TAIL_S = 300.0
 MIN_IMAGE = 0.80      # part d'images de l'episode qui sont celles de la reference
 
 
+# Partie propre d'une reference AVEC scene, prouvee par l'autre langue : la
+# chanson est commune a la VF et a la VOSTFR, les voix changent. Your Name OP1 :
+# 14 s de voix en tete ; Silent Voice OP1 : la scene reprend 10 s avant la fin.
+CLEAN_MIN_S = 45.0
+# Autre plage propre de cette duree hors de celle retenue : les voix sont AU
+# MILIEU de la chanson, on couperait le generique en deux. Abstention.
+CLEAN_OTHER_S = 5.0
+# L'empreinte situe un bord a quelques dixiemes pres (Your Name : 0,4 s trop tot,
+# sur la derniere syllabe) : on rentre d'autant dans la chanson.
+CLEAN_GUARD_S = 0.5
+
+
+def clean_span(curves: list[np.ndarray]) -> tuple[float | None, float | None] | None:
+    """(debut, fin) en secondes de reference ou la chanson est seule dans TOUTES
+    les langues ; None a un bord : la chanson y va jusqu'au bout. Rend None
+    (abstention) si rien n'est prouve : une seule langue, plage trop courte, ou
+    aucune difference entre elles (la « VF » a peut-etre le son japonais)."""
+    if len(curves) < 2:
+        return None
+    n = min(len(c) for c in curves)
+    worst = np.max([smooth(c[:n]) for c in curves], axis=0)
+    gap = MAX_GAP_S / FRAME_S
+    if not any(b - a >= gap for a, b in _runs(worst > MATCH_BITS)):
+        return None
+    zones: list[list[int]] = []
+    for a, b in _runs(worst <= TAIL_CLEAN_BITS):
+        if zones and a - zones[-1][1] <= gap:
+            zones[-1][1] = int(b)
+        else:
+            zones.append([int(a), int(b)])
+    if not zones:
+        return None
+    a, b = max(zones, key=lambda z: z[1] - z[0])
+    if (b - a) * FRAME_S < CLEAN_MIN_S:
+        return None
+    if any((z[1] - z[0]) * FRAME_S >= CLEAN_OTHER_S for z in zones if z != [a, b]):
+        return None
+    return (None if a <= gap else a * FRAME_S + CLEAN_GUARD_S), (None if n - b <= gap else b * FRAME_S - CLEAN_GUARD_S)
+
+
 @dataclass
 class Candidate:
     ref: str
@@ -75,6 +118,25 @@ class Candidate:
     reasons: list[str] = field(default_factory=list)
     edge_zones: list[str] = field(default_factory=list)
     tail_from: float = 0.0    # fin seule : secondes depuis `start`
+    placed: tuple[float, float] | None = None  # (t0, vitesse), cf. audio_edges.confirm
+    clean: tuple[float | None, float | None] | None = None  # cf. clean_span
+
+    def use_clean(self, span: tuple[float | None, float | None]) -> None:
+        self.clean, self.reasons, self.edge_zones, self.tail_from = span, [], [], 0.0
+
+    def to_confirm(self) -> bool:
+        """Presque reconnu : la forme d'onde peut trancher (audio_edges.confirm)."""
+        o, r = self.occ, set(self.reasons)
+        return (bool(r) and r <= {"couverture", "trou", "derive"} and not self.dirty
+                and o.coverage >= NEAR_COVERAGE and o.longest_gap_s <= NEAR_GAP_S)
+
+    def use_placed(self, placed: tuple[float, float]) -> None:
+        self.placed, self.reasons, self.edge_zones, self.tail_from = placed, [], [], 0.0
+
+    @property
+    def unproven(self) -> bool:
+        """Reference avec scene dont rien ne dit ou la chanson est seule."""
+        return self.dirty and self.clean is None
 
     @property
     def start(self) -> float:
@@ -181,6 +243,7 @@ class Candidate:
                 "gap": round(o.longest_gap_s, 2), "n_gaps": o.n_gaps, "median_bits": o.median_bits,
                 "drift": o.drift_frames, "img": None if self.img is None else round(self.img, 3),
                 "edge_zones": self.edge_zones, "tail_from": round(self.tail_from, 2),
+                "clean": None if self.clean is None else [None if x is None else round(x, 2) for x in self.clean],
                 "reasons": self.reasons}
 
 
@@ -214,6 +277,19 @@ def overlap(a: Candidate, b: Candidate, ep_dur: float) -> float:
     return max(0.0, hi - lo) / max(1e-6, min(a.end(ep_dur) - a.start, b.end(ep_dur) - b.start))
 
 
+SAME_SONG = "meme_chanson_op_et_ed"
+
+
+def same_song(a: Candidate, b: Candidate) -> bool:
+    """Deux types differents, chacun reconnu en entier au meme endroit, de meme
+    longueur a 10 % pres (pas un extrait pris dans l'autre)."""
+    return a.kind != b.kind and abs(a.ref_dur - b.ref_dur) <= 0.1 * max(a.ref_dur, b.ref_dur) and not any(x.tail_from or x.unproven or x.reasons for x in (a, b))
+
+
+def by_place(c: Candidate, ep_dur: float) -> str:
+    return "op" if (c.start + c.end(ep_dur)) / 2 < ep_dur / 2 else "ed"
+
+
 def pick(served: list[Candidate], ep_dur: float) -> tuple[dict[str, Candidate], list[str]]:
     """Retenus -> au plus un OP et un ED, etiquetes par le theme reconnu.
     Deux references qui se chevauchent (ED1 / ED1v3) : la meilleure gagne.
@@ -231,16 +307,24 @@ def pick(served: list[Candidate], ep_dur: float) -> tuple[dict[str, Candidate], 
        est seule (Railgun S ep11 : 66 s de dialogue) : abstention."""
     best: list[Candidate] = []
     notes: list[str] = []
-    order = lambda c: (c.dirty, bool(c.tail_from), -(c.img or 0) - c.occ.coverage, c.occ.median_bits)
+    order = lambda c: (c.unproven, c.dirty, bool(c.tail_from), -(c.img or 0) - c.occ.coverage, c.occ.median_bits)
     for c in sorted(served, key=order):
-        if (c.tail_from or c.dirty) and any(b.kind == c.kind or overlap(c, b, ep_dur) > 0 for b in best):
+        if (c.tail_from or c.unproven) and any(b.kind == c.kind or overlap(c, b, ep_dur) > 0 for b in best):
             continue
-        if c.dirty and not c.tail_from:
+        if c.unproven and not c.tail_from:
             c.reasons.append("reference_avec_dialogue")
             notes.append(f"reference_avec_dialogue_{c.kind}")
             continue
-        if all(overlap(c, b, ep_dur) < 0.5 for b in best):
+        rivals = [b for b in best if overlap(c, b, ep_dur) >= 0.5]
+        if not rivals:
             best.append(c)
+        elif len(rivals) == 1 and same_song(c, rivals[0]):
+            # La MEME chanson est declaree OP et ED (One Piece 460-516 : OP13 et
+            # ED20) : le son ne dit pas laquelle, la place dans l'episode si.
+            b = rivals[0]
+            if c.kind == by_place(b, ep_dur) and not any(x is not b and x.kind == c.kind for x in best):
+                best[best.index(b)] = c
+                notes.append(SAME_SONG)
     # L'etiquette vient du THEME (OP ou ED selon AnimeThemes), pas de sa place :
     # un OP rejoue en fin d'episode reste l'OP (Luc, 30/09/2026, Railgun S ep1).
     slots: dict[str, list[Candidate]] = {}

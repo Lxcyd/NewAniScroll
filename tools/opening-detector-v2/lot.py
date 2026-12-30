@@ -67,6 +67,8 @@ os.environ.setdefault("OPED_DIRECT", "1")
 os.environ.setdefault("OPED_RATE_FILE", str(HERE / "out" / "debit.txt"))
 
 import archive  # noqa: E402
+import decide  # noqa: E402
+import revoir  # noqa: E402
 import run  # noqa: E402
 from eval import sentinels  # noqa: E402
 from fetch import hls_cache, stats  # noqa: E402
@@ -189,7 +191,8 @@ COMPACT = False  # --compact (lot sur GitHub, 02/12/2026)
 # de queue, `env`, `img`...) n'est que du diagnostic.
 _KEEP_HIT = {"start", "end", "serve", "source", "ref", "kind", "ref_dur", "coverage", "audio_exact",
              "music", "confirmed_by_video", "from_end_start", "from_end_end", "votes",
-             "align_status", "low_confidence", "tail_only", "dirty_ref"}
+             "align_status", "low_confidence", "tail_only", "dirty_ref", "film_end"}
+_KEEP_VRAI = {"clean_zone", "placed"}  # seulement quand ils disent quelque chose
 
 
 def compact(rec: dict) -> dict:
@@ -209,7 +212,7 @@ def compact(rec: dict) -> dict:
         e = dict(e)
         for s in ("op", "ed"):
             if isinstance(e.get(s), dict):
-                e[s] = {k: v for k, v in e[s].items() if k in _KEEP_HIT}
+                e[s] = {k: v for k, v in e[s].items() if k in _KEEP_HIT or k in _KEEP_VRAI and v}
         if "candidates" in e:
             e["candidates"] = [{k: c.get(k) for k in ("start", "end", "kind", "reasons")}
                                for c in e["candidates"] or []]
@@ -385,9 +388,11 @@ def reste(entry: dict, season: dict, ep: int, rec: dict | None, abandons: bool =
             out["todo"].append(h)
             continue
         if e and "detect_error" not in e:
+            if revoir.a_revoir(entry, ep, h, e):
+                out["todo"].append(h)
             continue
         if not e and h in absent:
-            if jamais_cherche(season, rec, h):
+            if jamais_cherche(season, rec, h) or revoir.absence_a_revoir(entry, rec, h, vu_le(rec, h)):
                 out["todo"].append(h)
             continue
         why = (e or {}).get("detect_error", "")
@@ -416,7 +421,8 @@ def normalise(entry: dict, season: dict, rec: dict | None) -> tuple[dict, dict]:
     absent = dict((rec or {}).get("absent", {}))
     poss = hosts_of(entry, season)
     for h in list(absent):
-        if h in poss and h not in ph and jamais_cherche(season, rec, h):
+        if h in poss and h not in ph and (jamais_cherche(season, rec, h)
+                                          or revoir.absence_a_revoir(entry, rec, h, vu_le(rec, h))):
             del absent[h]  # cf. `reste` : une ligne reecrite ne doit pas la rajeunir
     for h, e in list(ph.items()):
         why = e.get("detect_error")
@@ -443,6 +449,7 @@ def anime_count(entry: dict, recs: dict, abandons: bool = False) -> dict:
     c = dict.fromkeys(("total", "ecoutes", "sans_lecteur", "a_faire", "attente", "abandonnes", "lecteurs_restants"), 0)
     if "sans_reference" in recs:
         return c
+    revoir.note_vains(entry["mal_id"], recs)
     for season, ep in episodes_of(entry):
         rec = recs.get((ep, season["lang"]))
         r = reste(entry, season, ep, rec, abandons)
@@ -819,9 +826,21 @@ def killed(exc: Exception) -> dict:
     return {"detect_error": f"processus_tue: {str(exc)[:180]}"}
 
 
-def detect(mal: int, lang: str, ep: int, stream: dict, refs, plan: dict | None = None) -> dict:
+def autres_flux(entry: dict, season: dict, ep: int) -> list[dict]:
+    """run.other_streams : l'episode dans l'autre langue, avec les decalages de
+    saison du lot. Jamais AniZone : ses mesures sont comptees par jour."""
+    hosts = [h for h in hosts_of(entry, season) if h != "anizone" and h not in laisses()]
+    return resolve(entry, season, ep, hosts, False, {}) if hosts else []
+
+
+run.other_resolve = autres_flux
+
+
+def detect(mal: int, lang: str, ep: int, stream: dict, refs, plan: dict | None = None,
+           anime: dict | None = None) -> dict:
+    hls_cache.hold(stream["url"])
     try:
-        return run.detect_host(mal, lang, ep, stream, refs, plan)
+        return run.detect_host(mal, lang, ep, stream, refs, plan, anime)
     except ProcessKilled as exc:
         return killed(exc)
     except Exception as exc:
@@ -980,12 +999,19 @@ class Lot:
         pending = [h for h in self.pending(entry, season, ep, prev) if not self.hosts.paused(h)]
         if not pending and hosts_of(entry, season):
             return None
+        # Reprises : l'ancien resultat reste dans `ph` et n'en sort que remplace
+        # par un meilleur (revoir.fusion) ; une panne ou une absence le laisse.
+        vieux = {h: ph[h] for h in pending if reussi(ph.get(h))}
+        film = revoir.un_seul_episode(entry)
         for h in list(pending):
             k = (mal, ep, lang, h)
             self.vus[k] = self.vus.get(k, 0) + 1
             if self.hosts.dead_for(h, mal):
                 why = str(self.hosts.last_error.get(h, ""))[-120:]  # la fin : le code HTTP y est
-                ph[h] = self.failed(prev, h, {"detect_error": f"anime_en_panne: {BREAKER_FAILS} echecs d'affilee sur cet anime — {why}"})
+                if h in vieux:
+                    ph[h] = revoir.rate(vieux[h], self.run_id, f"anime_en_panne: {why}")
+                else:
+                    ph[h] = self.failed(prev, h, {"detect_error": f"anime_en_panne: {BREAKER_FAILS} echecs d'affilee sur cet anime — {why}"})
                 if h in exige:
                     ph[h]["panneau"] = exige[h]
                 self.vus[k] = RETRY_PASSES + 1
@@ -1016,6 +1042,11 @@ class Lot:
                 # pannes ; le motif reste ecrit dans `absent`.
                 if transient and "unreachable or decoy" in why:
                     transient = False
+                if h in vieux:
+                    rec["per_host"][h] = revoir.rate(vieux[h], self.run_id, why, definitif=not transient)
+                    if transient:
+                        self.note(h, f"resolution: {why}", entry, season, ep)
+                    continue
                 if transient and "pas encore dans anizone_ep" in why:
                     rec["per_host"][h] = signe(h, {"detect_error": ATTENTE + why})
                 elif transient:
@@ -1027,7 +1058,11 @@ class Lot:
             def keep(h: str, e: dict) -> None:
                 if attempt:
                     e["retried"] = attempt
-                rec["per_host"][h] = signe(h, self.failed(prev, h, e) if "detect_error" in e else e)
+                if h in vieux:
+                    x = revoir.rate(vieux[h], self.run_id, e["detect_error"]) if "detect_error" in e else revoir.fusion(vieux[h], e)
+                else:
+                    x = self.failed(prev, h, e) if "detect_error" in e else e
+                rec["per_host"][h] = signe(h, x)
                 rec["absent"].pop(h, None)
                 self.note(h, e.get("detect_error"), entry, season, ep)
                 if "detect_error" not in e and not e.get("copie_de"):
@@ -1041,7 +1076,9 @@ class Lot:
             if twin and not self.a.no_twin:
                 rest = []
                 for s_ in streams:
-                    e = twin_copy(s_, twin, OTHER_LANG[lang])
+                    # Une reprise ne recopie pas un resultat lui-meme a revoir.
+                    e = None if s_["host"] in vieux and not revoir.a_jour((twin.get("per_host") or {}).get(s_["host"])) \
+                        else twin_copy(s_, twin, OTHER_LANG[lang])
                     if e is None:
                         rest.append(s_)
                         continue
@@ -1052,20 +1089,24 @@ class Lot:
                 streams = rest
 
             # Un guide deja en main (reprise : un lecteur de cet episode a reussi).
-            plan = next((p for p in (run.plan_from(e) for e in rec["per_host"].values()) if p), None)
+            surs = lambda: [e for h, e in rec["per_host"].items() if reussi(e) and (h not in vieux or e is not vieux[h])]
+            plan = next((p for p in (run.plan_from(e) for e in surs()) if p), None)
             streams.sort(key=lambda s: GUIDE_ORDER.index(s["host"]) if s["host"] in GUIDE_ORDER else 99)
             # Les lecteurs passent un par un tant qu'aucun n'a abouti : le
             # premier qui aboutit dit aux autres ou ecouter.
             guided = False
-            while streams and not guided and not any("detect_error" not in e for e in rec["per_host"].values()):
+            # Reprise d'une serie : chacun reecoute la ou IL avait entendu ses
+            # themes. Un film repart de zero (son outro peut etre hors des fenetres).
+            guide = lambda h: (run.plan_from(vieux[h]) if h in vieux and not film else None) or plan
+            while streams and not guided and not surs() and (film or streams[0]["host"] not in vieux):
                 s = streams.pop(0)
-                e = detect(mal, lang, ep, s, refs, None)
+                e = detect(mal, lang, ep, s, refs, None, entry)
                 keep(s["host"], e)
                 plan = run.plan_from(e)
                 guided = "detect_error" not in e
             if streams:
                 pool = ThreadPoolExecutor(max_workers=1 if self.a.serial_hosts else len(streams))
-                futs = {s["host"]: pool.submit(detect, mal, lang, ep, s, refs, plan) for s in streams}
+                futs = {s["host"]: pool.submit(detect, mal, lang, ep, s, refs, guide(s["host"]), entry) for s in streams}
                 t_end = time.time() + HOST_TIMEOUT_S
                 for h, f in futs.items():
                     try:
@@ -1171,6 +1212,7 @@ class Lot:
                 else:
                     append(path, rec)
                 recs[(ep, season["lang"])] = rec
+                revoir.note_vains(mal, recs)
                 self.tally(rec)
                 log(f"{title[:26]:<26} ep{ep:<4} {season['lang']:<6} {run.summary(rec)}"
                     + (f"  [reprise]" if prev else ""))
@@ -1293,8 +1335,10 @@ class Lot:
         halt = lambda: self.should_stop() or self.pause_reason or self.killed_burst
         jouables = [e for e in todo if e["mal_id"] in compte]
 
-        def balayage(muets: bool) -> None:
+        def balayage(muets: bool, films: bool = False) -> None:
             for entry in jouables:
+                if films and not revoir.un_seul_episode(entry):
+                    continue
                 if halt():
                     return
                 mal = entry["mal_id"]
@@ -1329,6 +1373,7 @@ class Lot:
         # travail, on attend sa fin et on y revient.
         if not HOSTS_SEULS:
             balayage(muets=True)
+            balayage(muets=False, films=True)
         balayage(muets=False)
         while not halt() and any(e["mal_id"] not in self.refs_ko and self.blocked(e, known[e["mal_id"]]) for e in jouables):
             t = self.hosts.next_resume()
