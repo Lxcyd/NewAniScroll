@@ -1,17 +1,13 @@
 import "@/lib/fonts";
 import "../styles/globals.css";
-import "../styles/scrollbar.css";
 import "react-loading-skeleton/dist/skeleton.css";
-/* Tout le CSS propre au telephone, dans son fichier (cf. docs/mobile/README.md) :
+/* Tout le CSS propre au telephone, dans son fichier (cf. docs/MOBILE-PLAN.md) :
    chaque regle y est sous une media query mobile, le PC ne le lit pas. */
 import "../styles/mobile.css";
 import Head from "next/head";
-import * as boite from "@/lib/notifications/boite";
-import { useAppui } from "@/lib/notifications/appui";
-import { useVersionNeuve } from "@/lib/navigation/versionNeuve";
 import dynamic from "next/dynamic";
 import Router, { useRouter } from "next/router";
-import RouteProgress from "@/components/shared/RouteProgress";
+import NextNProgress from "nextjs-progressbar";
 import { SessionProvider, signOut, useSession } from "next-auth/react";
 import { publishSession } from "@/lib/auth/clientSession";
 import { SkeletonTheme } from "react-loading-skeleton";
@@ -23,14 +19,6 @@ import { unixTimestampToRelativeTime } from "@/lib/utils/getTimes";
 import { asCssVars, BRAND } from "@/lib/theme";
 import { applyAccent, getAccent } from "@/lib/prefs/accentColor";
 import NoticeStack from "@/components/shared/NoticeStack";
-import TeleGate from "@/components/tele/TeleGate";
-import MobileRuntime from "@/components/mobile/MobileRuntime";
-import PagesGardees from "@/components/mobile/PagesGardees";
-import { videVieuxCache } from "@/lib/mobile/cacheNeuf";
-import { protegeStockage } from "@/lib/mobile/stockage";
-import { redemandeMorceaux } from "@/lib/ui/morceaux";
-import { veilleAffiches } from "@/lib/images/affichesManquantes";
-import BarreOnglets from "@/components/shared/mobile/BarreOnglets";
 import { useAchievement } from "@/lib/badges/achievementStore";
 import EpisodeTransitionOverlay from "@/components/shared/episodeTransitionOverlay";
 import { notify } from "@/lib/notifications/noticeStore";
@@ -44,20 +32,9 @@ import type { AppProps } from "next/app";
 import type { i18n as I18n } from "i18next";
 import { installAnilistWriteGuard } from "@/lib/anilist/writeGuard";
 import { installPopupLinks, onSheetWanted } from "@/lib/fiche/popupLinks";
-import { AfterLoad, apresChargement, useAfterLoadAll } from "@/lib/ui/afterLoad";
-import { quandLibre } from "@/lib/ui/priorite";
-import { AttentePC } from "@/components/notifications/Attente";
-import { usePanneau } from "@/lib/notifications/panneau";
-import { oublieListes } from "@/lib/home/homeStore";
-import { oublieCopie } from "@/lib/profile/copieProfil";
+import { AfterLoad } from "@/lib/ui/afterLoad";
 import { installPageTransitions } from "@/lib/ui/pageTransition";
 import { installImageFade } from "@/lib/ui/imageFade";
-
-/* Pas la barre « Installer » que Chrome affiche de lui-meme a l'arrivee. Le bouton des reglages est
-   parti (26/12/2026) ; l'installation reste dans le menu du navigateur. */
-if (typeof window !== "undefined") window.addEventListener("beforeinstallprompt", (e) => e.preventDefault());
-
-redemandeMorceaux();
 
 /* Hors de aniscroll.com, aucune mutation ne part vers AniList (localhost,
    dev, previews) — posé avant tout effet, au chargement du module. */
@@ -86,36 +63,6 @@ const AnilistHealthBanner = dynamic(
   () => import("../components/shared/AnilistHealthBanner"),
   { ssr: false },
 );
-/* Notifications site ferme : reveille l'abonnement, montre la carte, suit l'appui. */
-const PushRuntime = dynamic(() => import("@/components/notifications/PushRuntime"), {
-  ssr: false,
-});
-/** L'appui sur une alerte du systeme, des l'hydratation. */
-const Appui = () => (useAppui(), useVersionNeuve(), null);
-/* `<Link>` precharge les pages visibles : une trentaine de fichiers, qui passaient devant les affiches
-   du menu qu'on vient d'ouvrir. Une page demandee (`priority`) n'attend pas. */
-if (typeof window !== "undefined")
-  Router.ready(() => {
-    const r = Router.router!;
-    const charge = r.prefetch.bind(r);
-    r.prefetch = async (url, as, o) => {
-      if (!o?.priority) await quandLibre();
-      return charge(url, as, o);
-    };
-  });
-/* Le panneau des notifications sur PC : hors des pages, il reste quand on navigue. */
-const PanneauPC = dynamic(() => import("@/components/notifications/PanneauPC"), { ssr: false, loading: () => <PanneauAttendu /> });
-function PanneauAttendu() {
-  const { t } = useTranslation();
-  const { quoi } = usePanneau();
-  /* Vu seulement si on l'a deja ouvert (`data-panneau-la`). */
-  return typeof document === "undefined" ? null : <AttentePC quoi={quoi} titre={String(t(quoi === "reglages" ? "settings.title" : "notifications.title"))} />;
-}
-/** Apres la page, ou des qu'on s'approche de la cloche. */
-function PanneauGate() {
-  const { voulu } = usePanneau();
-  return useAfterLoadAll() || voulu ? <PanneauPC /> : null;
-}
 const HoverPreviewProvider = dynamic(
   () => import("@/components/shared/HoverPreview/HoverPreviewProvider"),
   { ssr: false },
@@ -152,12 +99,13 @@ function FicheSheetGate() {
   useEffect(() => {
     const stop = installPopupLinks();
     onSheetWanted(() => setOn(true));
-    let vivant = true;
-    void apresChargement().then(() => vivant && setOn(true));
+    const ric = (window as any).requestIdleCallback;
+    const h = ric ? ric(() => setOn(true), { timeout: 4000 }) : window.setTimeout(() => setOn(true), 2500);
     return () => {
-      vivant = false;
       stop();
       onSheetWanted(null);
+      if (ric) (window as any).cancelIdleCallback?.(h);
+      else window.clearTimeout(h);
     };
   }, []);
   return on ? <FicheSheet /> : null;
@@ -188,11 +136,6 @@ function SessionBridge() {
     // Révoquée côté serveur (mot de passe changé ailleurs, 29/11/2026).
     if ((data as any)?.user?.revoked) void signOut({ redirect: false });
     publishSession(status, data);
-    if (status === "unauthenticated") {
-      oublieListes();
-      // Sans reseau, la session est illisible : ce n'est pas une deconnexion.
-      if (navigator.onLine !== false) oublieCopie();
-    }
   }, [status, data]);
   return null;
 }
@@ -325,21 +268,6 @@ function SyncBootstrap() {
  * Chargé en différé : le module n'entre pas dans le bundle initial, et rien de
  * tout ceci ne tourne avant que la page soit rendue.
  */
-/** Vrai quand la synchro a depose les donnees du compte ; faux apres 20 s sans elles. */
-function badgesDuCompte(): Promise<boolean> {
-  if ((window as any).__aniscrollCloudPulled) return Promise.resolve(true);
-  return new Promise((ok) => {
-    const fini = (v: boolean) => () => {
-      clearTimeout(t);
-      window.removeEventListener("aniscroll:cloudPullDone", oui);
-      ok(v);
-    };
-    const oui = fini(true);
-    const t = setTimeout(fini(false), 20_000);
-    window.addEventListener("aniscroll:cloudPullDone", oui);
-  });
-}
-
 function BadgesBootstrap() {
   const { data: session, status } = useSession();
   const createdAt = (session as any)?.user?.createdAt as number | undefined;
@@ -353,7 +281,14 @@ function BadgesBootstrap() {
     (async () => {
       /* Attendre que le navigateur souffle : l'import (~16 Ko gz) et la
          première évaluation complète tombaient en pleine hydratation. */
-      await apresChargement();
+      await new Promise<void>((resolve) => {
+        const w = window as any;
+        if (typeof w.requestIdleCallback === "function") {
+          w.requestIdleCallback(() => resolve(), { timeout: 4000 });
+        } else {
+          setTimeout(resolve, 1500);
+        }
+      });
       if (cancelled) return;
       const badges = await import("@/lib/badges/evaluate");
       if (cancelled) return;
@@ -362,23 +297,10 @@ function BadgesBootstrap() {
          compté depuis une date inventée. */
       badges.setAccountCreatedAt(createdAt ?? null);
       badges.setSignedIn(status === "authenticated");
-      /* Les gestes qui n'appartiennent a aucune page (sequence de touches,
-         console, changements de langue en rafale). Deux ecouteurs et un
-         intervalle qui s'eteint : rien qui tourne en continu. */
-      const { startGestures } = await import("@/lib/badges/gestures");
-      const stopGestures = startGestures();
-      stop = stopGestures;
-      /* CONNECTE : les badges du compte d'abord (24/12/2026, Luc : « AniList lie »
-         regagne a chaque connexion). La deconnexion vide la collection de
-         l'appareil ; evaluer avant que le compte l'ait rendue, c'est annoncer
-         comme neuf ce qu'il possede deja. Sans reponse (panne, conflit), on evalue
-         quand meme, mais les ETATS ci-dessous attendent la prochaine page. */
-      const complet = status !== "authenticated" || (await badgesDuCompte());
-      if (cancelled) return stopGestures();
       /* « Compte lie » se LIT sur la session : il n'y a aucun geste a
          intercepter, et le lire ici le rend retroactif pour tous ceux qui
          avaient deja lie leur compte avant que les badges existent. */
-      if (complet && (anilistLinked || hasAvatar)) {
+      if (anilistLinked || hasAvatar) {
         const { recordFlag } = await import("@/lib/badges/facts");
         if (anilistLinked) recordFlag("anilistLinked");
         /* Idem pour « Avatar » : la photo de profil est un ETAT, pas un geste.
@@ -387,6 +309,11 @@ function BadgesBootstrap() {
         if (hasAvatar) recordFlag("avatar");
       }
       const stopEval = badges.start();
+      /* Les gestes qui n'appartiennent a aucune page (sequence de touches,
+         console, changements de langue en rafale). Deux ecouteurs et un
+         intervalle qui s'eteint : rien qui tourne en continu. */
+      const { startGestures } = await import("@/lib/badges/gestures");
+      const stopGestures = startGestures();
       stop = () => { stopEval(); stopGestures(); };
     })();
     return () => {
@@ -428,35 +355,14 @@ function HoverPreviewGate() {
     /* Et l'ecran tactile, depuis l'apercu a l'appui long (HoverPreviewProvider,
        `touchMode`). Le chunk n'est charge qu'ici, apres l'hydratation. */
     const touch = window.matchMedia("(hover: none) and (pointer: coarse)");
-    let vivant = true;
     const apply = () => {
-      if (mq.matches) setPointer(true);
-      // Au doigt, l'apercu demande un appui long : l'image de la page d'abord.
-      else if (touch.matches) void apresChargement().then(() => vivant && setPointer(true));
+      if (mq.matches || touch.matches) setPointer(true);
     };
     apply();
     mq.addEventListener?.("change", apply);
-    return () => {
-      vivant = false;
-      mq.removeEventListener?.("change", apply);
-    };
+    return () => mq.removeEventListener?.("change", apply);
   }, []);
   return pointer ? <HoverPreviewProvider /> : null;
-}
-
-/** Les ids des series terminees, pour la reprise a 0 (lib/list/finies). */
-function FiniesBootstrap() {
-  const { data: session, status } = useSession();
-  const nom = (session as any)?.user?.name as string | undefined;
-  useEffect(() => {
-    if (status === "loading") return;
-    const maj = () => void import("@/lib/list/finies").then((m) => m.majFinies(nom)).catch(() => {});
-    maj();
-    const evts = ["aniscroll:localList:change", "aniscroll:userlist", "aniscroll:cloudPullDone"];
-    evts.forEach((e) => window.addEventListener(e, maj));
-    return () => evts.forEach((e) => window.removeEventListener(e, maj));
-  }, [nom, status]);
-  return null;
 }
 
 function CloudSyncBootstrap() {
@@ -486,7 +392,6 @@ function CloudSyncBootstrap() {
          rien a oublier, et le chunk (cloudSync + listes, file, historique,
          badges) n'est pas telecharge — c'est le cas de tout visiteur anonyme.
          La cle est recopiee de REV_KEY (lib/list/cloudSync.ts). */
-      boite.deviens(uid ?? null);
       if (!uid) {
         try {
           if (!localStorage.getItem("aniscroll:cloudRev")) return;
@@ -511,8 +416,6 @@ function CloudSyncBootstrap() {
       } catch {
         // A failed pull must not stop the pushes: the device stays the source
         // of truth and will re-pull on the next load.
-      } finally {
-        boite.synchroFinie();
       }
       if (!cancelled) stop = cloud.start();
       /* Le fil d'activité AniList (03/11/2026) : en arrière-plan, sans bloquer
@@ -646,9 +549,6 @@ export default function App({
     return null;
   });
 
-  useEffect(() => veilleAffiches(), []);
-  useEffect(videVieuxCache, []);
-  useEffect(protegeStockage, []);
   /* Le fondu enchaine entre deux pages (lib/ui/pageTransition). Sur l'instance
      REELLE du routeur (`Router.router`) : celle de useRouter est une copie
      publique, sans `sub`. */
@@ -693,8 +593,7 @@ export default function App({
   useEffect(() => {
     // Import differe : serverPerf tire lib/servers, inutile au premier rendu
     // de chaque page — ce travail part deja sur temps mort.
-    apresChargement()
-      .then(() => import("@/lib/watch/serverPerf"))
+    import("@/lib/watch/serverPerf")
       .then((m) => m.chargerPriorPartage())
       .catch(() => {});
   }, []);
@@ -704,7 +603,7 @@ export default function App({
      remplace apres l'hydratation). L'effet se relancait, avec une memoire de
      dedoublonnage remise a zero, et renvoyait la meme visite : mesure le
      23/10/2026, deux POST /w/track identiques sur /en/anime/popular, recent,
-     manga... — chaque visite d'une page statique comptee deux fois. */
+     my-list, manga... — chaque visite d'une page statique comptee deux fois. */
   const lastTrackedPath = useRef<string | null>(null);
 
   // Lightweight pageview analytics — fires on every route change. The
@@ -922,8 +821,6 @@ export default function App({
        * qui n'existe que localement doit alors disparaître. */
       if (!getSyncPrefs().directionChosen) {
         await fullSyncFromAniList({ merge: true }).catch(() => {});
-        // Sans AniList aussi, la mise en pause promise par le reglage se fait ici.
-        await runAutoPauseSweep().catch(() => {});
         return;
       }
       await fullSyncFromAniList().catch(() => {});
@@ -960,10 +857,17 @@ export default function App({
       document.removeEventListener("visibilitychange", onBack);
     };
 
-    let vivant = true;
-    void apresChargement().then(() => (vivant ? run() : undefined));
+    const ric = (window as any).requestIdleCallback;
+    if (typeof ric === "function") {
+      const id = ric(() => void run(), { timeout: 4000 });
+      return () => {
+        (window as any).cancelIdleCallback?.(id);
+        stopRetry();
+      };
+    }
+    const tid = setTimeout(() => void run(), 2000);
     return () => {
-      vivant = false;
+      clearTimeout(tid);
       stopRetry();
     };
   }, []);
@@ -1007,7 +911,7 @@ export default function App({
           sures (encoche, barre d'accueil) et `env(safe-area-inset-*)` vaut 0.
           Les pages qui posent leur propre balise viewport ont la meme valeur. */}
       <Head>
-        <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
       </Head>
       {/* Le SDK Google Cast n'est plus charge ici, sur TOUTES les pages : le
           lecteur (UniversalPlayer) l'injecte lui-meme a son montage, seul
@@ -1032,9 +936,6 @@ export default function App({
           <WatchPageProvider>
             <SkeletonTheme baseColor="#232329" highlightColor="#2a2a32">
                 <NoticeStack />
-                <MobileRuntime />
-                {/* La telecommande de la tele : hors de <Component>, elle suit d'une page a l'autre. */}
-                <TeleGate />
                 {/* Holds fullscreen (and shows the pink loading bar) while the
                     player navigates to another episode. Must live OUTSIDE
                     <Component> so it survives the navigation. */}
@@ -1044,14 +945,10 @@ export default function App({
                 <AfterLoad>
                   <ChangeLogs />
                   <AnilistHealthBanner />
-                  <PushRuntime />
                 </AfterLoad>
-                <PanneauGate />
-                <Appui />
                 <SessionBridge />
                 <SyncBootstrap />
                 <CloudSyncBootstrap />
-                <FiniesBootstrap />
                 <BadgesBootstrap />
                 {/* La notification d'achievement. Comme <NoticeStack/>, elle
                     vit HORS de <Component> : un badge peut tomber pendant une
@@ -1078,7 +975,13 @@ export default function App({
                     d'empilement que l'animation en fill créait : la page reste
                     une couche sous les notifications et fenêtres d'ici. */}
                 <div className="isolate z-50 w-full">
-                  <RouteProgress color={BRAND.primary} />
+                  <NextNProgress
+                    color={BRAND.primary}
+                    startPosition={0.3}
+                    stopDelayMs={200}
+                    height={3}
+                    showOnShallow={true}
+                  />
 
                   <SearchPaletteMount />
                   {/* Dans CE conteneur, pas a cote : il cree un contexte
@@ -1089,7 +992,7 @@ export default function App({
                     <RouteSkeleton />
                   </AfterLoad>
                   <FicheSheetGate />
-                  <PagesGardees Component={Component} pageProps={pageProps} router={router} />
+                  <Component {...pageProps} />
                   {/* Vercel Web Analytics — free, beacon-based, doesn't count
                       against the Hobby function quota and gives us per-page
                       visitor stats on the Vercel dashboard. Replaces / lives
@@ -1103,7 +1006,6 @@ export default function App({
                       balise envoyee en fin de page : aucun CPU Fluid. */}
                   {process.env.NEXT_PUBLIC_VERCEL_ENV === "production" && <SpeedInsights />}
                 </div>
-                <BarreOnglets />
               </SkeletonTheme>
           </WatchPageProvider>
         </SearchProvider>

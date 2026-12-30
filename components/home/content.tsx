@@ -1,5 +1,5 @@
 import Link from "next/link";
-import React, { startTransition, useState, useRef, useEffect, useLayoutEffect, Fragment } from "react";
+import React, { useState, useRef, useEffect, Fragment } from "react";
 import Image from "next/image";
 import {
   ChevronRightIcon,
@@ -20,11 +20,10 @@ const HistoryOptions = dynamic(() => import("./historyOptions"), { ssr: false })
 import { useEdgeFade } from "@/lib/ui/edgeFade";
 import { notify } from "@/lib/notifications/noticeStore";
 import { truncateImgUrl } from "@/lib/utils/imageUtils";
-import { cardSrcSet, coverUrl } from "@/lib/images/cover";
-import { useAfterLoad, useAfterLoadAll } from "@/lib/ui/afterLoad";
-import { dejaVenu, vue } from "@/lib/home/homeStore";
+import { coverUrl } from "@/lib/images/cover";
+import { useAfterLoad } from "@/lib/ui/afterLoad";
 import { useSheetCovering } from "@/lib/fiche/popupLinks";
-import { formatCountdownCompact, formatCountdownCourt } from "@/lib/utils/getTimes";
+import { formatCountdownCompact } from "@/lib/utils/getTimes";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
 import { animeHref, useClickTarget } from "@/lib/prefs/clickTarget";
 import { previewAnchor } from "@/lib/preview/anchor";
@@ -60,9 +59,6 @@ type UserDataTypes = {
   userProfileId: string;
   watchId: string;
 };
-
-// Le serveur ne connait pas useLayoutEffect (avertissement de React).
-const useAvantPeinture = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 /** Cartes visibles d'une rangée si sa mesure échoue (bureau : ~7). */
 const VISIBLE_CARDS = 8;
@@ -107,7 +103,7 @@ export default function Content({
 }: ContentProps) {
   const titlePref = useTitlePref();
   const clickTarget = useClickTarget();
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const ref = useRef<HTMLDivElement>(null!);
 
   // Native drag-to-scroll. We rolled our own (instead of
@@ -223,20 +219,8 @@ export default function Content({
      droite partent, en priorité BASSE. Les visibles gardent le chargement
      différé du navigateur : les faire partir toutes ensemble (15 au lieu de ~7)
      partageait le débit et une rangée atteinte vite arrivait vide. `visibleN`
-     est mesuré sur la rangée (~7 sur ordinateur, 2-3 sur téléphone).
-     19/12/2026 : la page d'abord (`load` + repos), et seulement la rangée qu'on
-     a presque sous les yeux. A 1 200 px, trois rangées partaient d'un coup à
-     l'ouverture (75 affiches, 4,6 Mo), sans que personne n'ait défilé. */
-  const [revenu] = useState(dejaVenu);
-  const charge = useAfterLoadAll();
-  const [visibleN, setVisibleN] = useState<number | null>(() => (revenu ? vue.visibles[ids] ?? null : null));
-  useEffect(() => {
-    if (visibleN != null) vue.visibles[ids] = visibleN;
-  }, [ids, visibleN]);
-  // De retour : la rangée là où on l'avait laissée (lib/home/homeStore.ts).
-  useAvantPeinture(() => {
-    if (revenu && ref.current && vue.rangees[ids]) ref.current.scrollLeft = vue.rangees[ids];
-  }, [ids, revenu]);
+     est mesuré sur la rangée (~7 sur ordinateur, 2-3 sur téléphone). */
+  const [visibleN, setVisibleN] = useState<number | null>(null);
   useEffect(() => {
     const el = ref.current;
     if (!el || visibleN != null) return;
@@ -249,19 +233,18 @@ export default function Content({
     const io = new IntersectionObserver(
       (entries) => {
         if (!entries.some((e) => e.isIntersecting)) return;
-        const n = mesure();
-        startTransition(() => setVisibleN(n));
+        setVisibleN(mesure());
         io.disconnect();
       },
-      { rootMargin: "200px 0px" },
+      { rootMargin: "1200px 0px" },
     );
     io.observe(el);
     return () => io.disconnect();
   }, [visibleN]);
   /** Chargement et priorité de la carte n°`idx` de la rangée. */
   const imgLoad = (idx: number) =>
-    visibleN == null || idx < visibleN || !charge
-      ? ({ loading: revenu && visibleN != null ? "eager" : "lazy", fetchPriority: "auto" } as const)
+    visibleN == null || idx < visibleN
+      ? ({ loading: "lazy", fetchPriority: "auto" } as const)
       : ({ loading: "eager", fetchPriority: "low" } as const);
 
   useEffect(() => {
@@ -298,7 +281,6 @@ export default function Content({
   };
 
   const handleScroll = (e: any) => {
-    vue.rangees[ids] = e.target.scrollLeft;
     const scrollLeft = e.target.scrollLeft > 31;
     const scrollRight =
       e.target.scrollLeft < e.target.scrollWidth - e.target.clientWidth;
@@ -386,15 +368,98 @@ export default function Content({
     }
   };
 
-  const removeItem = (id: string, aniId: string) => {
-    const courant = JSON.parse(localStorage.getItem("artplayer_settings") || "{}") || {};
-    const garde = Object.fromEntries(
-      Object.entries(courant).filter(([k, v]: [string, any]) => !(id && k === String(id)) && !(aniId && v?.aniId === aniId)),
-    );
-    localStorage.setItem("artplayer_settings", JSON.stringify(garde));
-    touchHistory();
-    setRemoved(id || aniId);
-    if (userName) notify.success(t("home.episodeRemoved"));
+  const removeItem = async (id: string, aniId: string) => {
+    if (userName) {
+      if (id) {
+        // remove from local storage
+        const artplayerSettings =
+          JSON.parse(localStorage.getItem("artplayer_settings") || "{}") || {};
+        if (artplayerSettings[id]) {
+          delete artplayerSettings[id];
+          localStorage.setItem(
+            "artplayer_settings",
+            JSON.stringify(artplayerSettings)
+          );
+          touchHistory();
+        }
+      }
+      if (aniId) {
+        const currentData =
+          JSON.parse(localStorage.getItem("artplayer_settings") || "{}") || {};
+
+        const updatedData: { [key: string]: any } = {};
+
+        for (const key in currentData) {
+          const item = currentData[key];
+          if (item.aniId !== aniId) {
+            updatedData[key] = item;
+          }
+        }
+
+        localStorage.setItem("artplayer_settings", JSON.stringify(updatedData));
+        touchHistory();
+      }
+
+      // update client
+      setRemoved(id || aniId);
+
+      /* OPTIMISTE (20/11/2026) : la carte disparait tout de suite, la base
+         suit en arriere-plan. Avant, la carte attendait le DELETE — et une
+         panne reseau la laissait en place sans un mot. */
+      fetch(`/api/user/update/episode`, {
+        method: "DELETE",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          name: userName,
+          id,
+          aniId,
+        }),
+      })
+        .then((res) => res.json())
+        .then((data) => {
+          if (data?.message === "Episode deleted") {
+            notify.success(t("home.episodeRemoved"));
+          }
+        })
+        .catch(() => {});
+    } else {
+      if (id) {
+        // remove from local storage
+        const artplayerSettings =
+          JSON.parse(localStorage.getItem("artplayer_settings") || "{}") || {};
+        if (artplayerSettings[id]) {
+          delete artplayerSettings[id];
+          localStorage.setItem(
+            "artplayer_settings",
+            JSON.stringify(artplayerSettings)
+          );
+          touchHistory();
+        }
+        setRemoved(id);
+      }
+      if (aniId) {
+        const currentData =
+          JSON.parse(localStorage.getItem("artplayer_settings") || "{}") || {};
+
+        // Create a new object to store the updated data
+        const updatedData: { [key: string]: any } = {};
+
+        // Iterate through the current data and copy items with different aniId to the updated object
+        for (const key in currentData) {
+          const item = currentData[key];
+          if (item.aniId !== aniId) {
+            updatedData[key] = item;
+          }
+        }
+
+        // Update localStorage with the filtered data
+        localStorage.setItem("artplayer_settings", JSON.stringify(updatedData));
+        touchHistory();
+        setRemoved(aniId);
+      }
+    }
   };
 
   // Don't render anything for an empty Recently Watched section — the
@@ -423,7 +488,7 @@ export default function Content({
       <div className="relative flex items-center lg:gap-2">
         <div
           onClick={slideLeft}
-          className={`flex items-center mb-5 cursor-pointer hover:text-action absolute left-0 z-40 h-full hover:opacity-100 ${
+          className={`flex items-center mb-5 cursor-pointer hover:text-action absolute left-0 bg-gradient-to-r from-[#0c0d10] z-40 h-full hover:opacity-100 ${
             scrollLeft ? "lg:visible" : "invisible"
           }`}
         >
@@ -482,7 +547,7 @@ export default function Content({
                       onDragStart={(e) => e.preventDefault()}
                     >
                       {ids === "onGoing" && (
-                        <div className="as-encours h-[190px] lg:h-[265px] w-[135px] lg:w-[185px] bg-gradient-to-b from-transparent to-black/90 absolute z-40 rounded-md whitespace-normal font-karla group">
+                        <div className="h-[190px] lg:h-[265px] w-[135px] lg:w-[185px] bg-gradient-to-b from-transparent to-black/90 absolute z-40 rounded-md whitespace-normal font-karla group">
                           <div className="flex flex-col items-center h-full justify-end text-center pb-5">
                             <h1 className="line-clamp-1 w-[70%] text-[10px]">
                               {pickTitle(anime.title, titlePref)}
@@ -494,10 +559,12 @@ export default function Content({
                             {checkProgress(progress) && (
                               <div
                                 onClick={() => handleAlert(String(anime.id))}
-                                /* Au doigt, ce calque n'existe pas (styles/mobile.css,
-                                   .as-encours) : il prenait le geste et la rangee ne
-                                   defilait plus ; le retard s'y ecrit dans la carte. */
-                                className="as-retard group-hover:visible invisible absolute top-0 bg-black bg-opacity-20 w-full h-full z-20 text-center"
+                                /* Tactile : pas de survol pour reveler le retard ;
+                                   il reste affiche tant qu'il n'a pas ete vu (le
+                                   meme appui qui efface la pastille l'efface). */
+                                className={`group-hover:visible invisible absolute top-0 bg-black bg-opacity-20 w-full h-full z-20 text-center ${
+                                  !clicked?.hasOwnProperty(anime.id) ? "[@media(hover:none)]:visible" : ""
+                                }`}
                               >
                                 <h1 className="text-[12px] lg:text-sm pt-28 lg:pt-44 font-bold opacity-100">
                                   {checkProgress(progress)}
@@ -505,28 +572,16 @@ export default function Content({
                               </div>
                             )}
                             {anime.nextAiringEpisode && (
-                              <>
-                                {/* Telephone : deux lignes entieres, jamais coupees ailleurs. */}
-                                <p className="flex flex-col whitespace-nowrap text-[13px] leading-[17px] lg:hidden">
-                                  <span>{t("home.episodeNum", { num: anime.nextAiringEpisode.episode })}</span>
-                                  <b>{t("home.dansTemps", { temps: formatCountdownCourt(anime?.nextAiringEpisode?.timeUntilAiring, i18n.language) })}</b>
-                                </p>
-                                <div className="hidden gap-1 text-base lg:flex">
-                                  <h1>
-                                    Episode {anime.nextAiringEpisode.episode} in
-                                  </h1>
-                                  <h1 className="font-bold">
-                                    {formatCountdownCompact(
-                                      anime?.nextAiringEpisode?.timeUntilAiring
-                                    )}
-                                  </h1>
-                                </div>
-                              </>
-                            )}
-                            {behind(progress) > 0 && !clicked?.hasOwnProperty(anime.id) && (
-                              <p className="mt-0.5 whitespace-nowrap text-[11px] leading-[14px] text-white/75 lg:hidden">
-                                {t("home.retard", { count: behind(progress) })}
-                              </p>
+                              <div className="flex gap-1 text-[13px] lg:text-base">
+                                <h1>
+                                  Episode {anime.nextAiringEpisode.episode} in
+                                </h1>
+                                <h1 className="font-bold">
+                                  {formatCountdownCompact(
+                                    anime?.nextAiringEpisode?.timeUntilAiring
+                                  )}
+                                </h1>
+                              </div>
                             )}
                           </div>
                         </div>
@@ -536,19 +591,13 @@ export default function Content({
                           <div className="absolute bg-gradient-to-b from-black/30 to-transparent from-5% to-30% top-0 z-30 w-full h-full rounded" />
                         )}
                         {image && imgsOk && (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
+                          <Image
                             draggable={false}
-                            decoding="async"
                             src={image}
-                            srcSet={cardSrcSet(anime.coverImage)}
-                            onError={(e) => e.currentTarget.removeAttribute("srcset")}
                             alt={pickTitle(anime.title, titlePref)}
                             width={500}
                             height={300}
-                            loading={imgLoad(idx).loading}
-                            // @ts-expect-error fetchPriority not in lib.dom yet
-                            fetchpriority={imgLoad(idx).fetchPriority}
+                            {...imgLoad(idx)}
                             className="z-20 h-[190px] w-[135px] lg:h-[265px] lg:w-[185px] object-cover rounded-md brightness-90"
                           />
                         )}
@@ -560,10 +609,10 @@ export default function Content({
                             alt="episode-badge"
                             width={200}
                             height={100}
-                            className="as-ep-ruban w-24 lg:w-32 absolute top-1 -right-[12px] lg:-right-[17px] z-40"
+                            className="w-24 lg:w-32 absolute top-1 -right-[12px] lg:-right-[17px] z-40"
                           />
-                          <p className="as-ep-tag absolute z-40 text-center w-[86px] lg:w-[110px] top-1 -right-2 lg:top-[5.5px] lg:-right-2 font-karla text-sm lg:text-base">
-                            {t("home.episodeN")}{" "}
+                          <p className="absolute z-40 text-center w-[86px] lg:w-[110px] top-1 -right-2 lg:top-[5.5px] lg:-right-2 font-karla text-sm lg:text-base">
+                            Episode{" "}
                             <span className="text-white">
                               {anime?.currentEpisode || anime?.episodeNumber}
                             </span>
@@ -632,7 +681,7 @@ export default function Content({
                       key={i.watchId}
                       className="flex flex-col gap-2 shrink-0 cursor-pointer relative group/item"
                     >
-                      <div className="as-hist-actions absolute flex flex-col gap-1 z-40 top-1 right-1 transition-[transform,opacity,visibility] duration-200 ease-out opacity-0 group-hover/item:opacity-100 scale-90 group-hover/item:scale-100 group-hover/item:visible invisible ">
+                      <div className="absolute flex flex-col gap-1 z-40 top-1 right-1 transition-[transform,opacity,visibility] duration-200 ease-out opacity-0 group-hover/item:opacity-100 scale-90 group-hover/item:scale-100 group-hover/item:visible invisible ">
                         <HistoryOptions
                           remove={removeItem}
                           watchId={i.watchId}
@@ -642,9 +691,6 @@ export default function Content({
                           <button
                             type="button"
                             className="flex flex-col items-center group/next relative"
-                            data-lecture={`/en/anime/watch/${i.aniId}/${i.provider}?id=${encodeURIComponent(
-                              i?.nextId || ""
-                            )}&num=${i?.nextNumber}${i?.dub ? `&dub=${i?.dub}` : ""}`}
                             onClick={() => {
                               router.push(
                                 `/en/anime/watch/${i.aniId}/${
@@ -682,7 +728,7 @@ export default function Content({
                             title={i?.title || i?.aniTitle}
                           >
                             {i?.title === i.aniTitle
-                              ? t("home.episodeNum", { num: i.episode })
+                              ? `Episode ${i.episode}`
                               : i?.title || i?.aniTitle}
                           </h1>
                         </div>
@@ -781,7 +827,7 @@ export default function Content({
           height={30}
           width={30}
           xmlns="http://www.w3.org/2000/svg"
-          className={`hidden md:block mb-5 cursor-pointer hover:text-action absolute right-0 z-40 h-full hover:opacity-100 ${
+          className={`hidden md:block mb-5 cursor-pointer hover:text-action absolute right-0 bg-gradient-to-l from-[#0c0d10] z-40 h-full hover:opacity-100 hover:bg-gradient-to-l ${
             scrollRight ? "visible" : "hidden"
           }`}
         >
@@ -794,14 +840,7 @@ export default function Content({
 }
 
 
-/** Episodes sortis et pas encore vus. */
-function behind(entry?: { progress: any; media: any }): number {
-  const next = entry?.media?.nextAiringEpisode?.episode;
-  return next ? Math.max(0, next - (entry?.progress || 0) - 1) : 0;
-}
-
-function checkProgress(entry?: { progress: any; media: any }) {
-  if (!entry) return; // carte ajoutee par completeEnCours, hors de la liste
+function checkProgress(entry: { progress: any; media: any }) {
   const { progress, media } = entry;
   const { episodes, nextAiringEpisode } = media;
 

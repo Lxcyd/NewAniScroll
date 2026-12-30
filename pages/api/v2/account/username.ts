@@ -1,7 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { setUsername, toPublicUser } from "@/lib/auth/users";
 import { validateUsername } from "@/lib/auth/username";
-import { requireConfirmed } from "@/lib/auth/session";
+import { requireUser } from "@/lib/auth/session";
 import { getUsersClient } from "@/lib/db/turso-users";
 
 /**
@@ -17,7 +17,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (!getUsersClient()) return res.status(503).json({ error: "accounts-unavailable" });
 
   if (req.method === "PUT") {
-    const user = (await requireConfirmed(req, res))?.user;
+    const user = await requireUser(req, res);
     if (!user) return;
 
     const username = String(req.body?.username || "").trim();

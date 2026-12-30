@@ -13,7 +13,6 @@
  *   node tools/anime-sama/copie.mjs --mesure=10            echantillon : couts et resultats
  *   node tools/anime-sama/copie.mjs --slugs=frieren,…      fiches donnees
  *   node tools/anime-sama/copie.mjs --toutes [--json=F]    tout le catalogue
- *   node tools/anime-sama/copie.mjs --panneaux=slug/saison1/vf,…  ces panneaux-la seulement
  *   options : --sans-vie (ne pas controler les liens), --concurrence=4,
  *             --ecrire (table Turso `as_panneau`, seulement ce qui change)
  *
@@ -24,9 +23,6 @@
 import fs from "node:fs";
 import { createHash } from "node:crypto";
 import { createClient } from "@libsql/client";
-import { cleLien, dureePage, ecrisLiens } from "../sondes/duree.mjs";
-import { ouvreDoutes } from "../sondes/credible.mjs";
-import { sortSiDejaFait } from "../veille-lecteurs/deja-fait.mjs";
 
 const JOURS_VIE = 14;
 
@@ -34,15 +30,8 @@ const args = Object.fromEntries(process.argv.slice(2).map((a) => {
   const [k, v] = a.replace(/^--/, "").split("=");
   return [k, v ?? "1"];
 }));
-if (args.toutes) await sortSiDejaFait("anime-sama-parite.yml");
-/* --panneaux : les episodes du jour (tools/veille-lecteurs/retards.mjs). On ne lit
-   que ces saisons x langues ; les autres lignes de la fiche ne sont pas touchees. */
-const SEULS = args.panneaux ? new Set(args.panneaux.split(",")) : null;
-if (SEULS) args.slugs = [...new Set([...SEULS].map((x) => x.split("/")[0]))].join(",");
 const WORKER = process.env.PROXY_BASE || "https://proxy.aniscroll.com";
-// Domaine tournant (.to -> .tv le 12/12/2026). Reference officielle : https://anime-sama.pw/
-// A changer partout d'un coup : git grep "anime-sama\.tv"
-const AS = "https://anime-sama.tv";
+const AS = "https://anime-sama.to";
 const CONC = Number(args.concurrence || 12); // fiches en cours a la fois
 // Liens hors temoins controles par nuit (le reste attend son tour).
 let budgetVie = Number(args["budget-vie"] || 4000);
@@ -297,11 +286,6 @@ async function direct(url) {
   }
 }
 const flux = (t) => /master\.m3u8|sources\s*:/.test(t);
-/* La page lue pour savoir si le lien vit porte aussi la duree de la video
-   (19/12/2026) : relevee au passage, reliee aux episodes par
-   tools/sondes/durees-copies.mjs. */
-const dureesLues = new Map();
-const noteDuree = (url, html) => { const s = dureePage(html); if (s) dureesLues.set(cleLien(url), s); };
 
 /* ── Le TEMOIN : un 404 n'est une mort que si un lien vivant repond encore ──
    Lecon du 30/10/2026 (bis) : apres la rafale, ansembed a BLOQUE l'IP du PC et
@@ -392,14 +376,14 @@ async function vieUneFois(pseudoOuUrl) {
   try {
     if (bloque) return "inconnu:bloque";
     let r = await direct(url);
-    if (r.status === 200 && flux(r.texte)) { noteDuree(url, r.texte); return "vivant"; }
+    if (r.status === 200 && flux(r.texte)) return "vivant";
     // Encore en cours d'encodage chez eux (Shugo Chara, 30/10) : ni jouable, ni mort.
     if (r.status === 200 && /<title>\s*Video Processing/i.test(r.texte)) return "traitement";
     if (r.status === 404) {
       await dors(2000);
       r = await direct(url);
       if (r.status === 404) return (await mortConfirmee("direct")) ? "mort" : "bloque";
-      if (r.status === 200 && flux(r.texte)) { noteDuree(url, r.texte); return "vivant"; }
+      if (r.status === 200 && flux(r.texte)) return "vivant";
     }
     /* Toute autre reponse (delai depasse, 403, 429, 5xx) : la mesure du 30/10
        montre qu'ansembed RALENTIT puis se tait apres ~150 requetes par IP en
@@ -422,8 +406,7 @@ async function copierFiche(slug, domaines, carte = null, connus = new Map()) {
   f.panneaux = [];
   const langues = carte && !carte.vf ? ["vostfr"] : LANGUES;
   // Toutes les saisons x langues en parallele (le plafond global regle le debit).
-  const combinaisons = f.saisons.flatMap((s) => langues.map((langue) => ({ s, langue })))
-    .filter(({ s, langue }) => !SEULS || SEULS.has(`${slug}/${s.dossier}/${langue}`));
+  const combinaisons = f.saisons.flatMap((s) => langues.map((langue) => ({ s, langue })));
   const lus = await Promise.all(combinaisons.map(({ s, langue }) => panneau(slug, s.dossier, langue)));
   const videsParSaison = new Map();
   combinaisons.forEach(({ s, langue }, k) => {
@@ -445,7 +428,6 @@ async function copierFiche(slug, domaines, carte = null, connus = new Map()) {
      (Diabolik Lovers saison1, 31/10/2026) : une ligne a 0 episode, pour que
      l'alignement sache qu'une saison tient cette place. */
   for (const [dossier, s] of videsParSaison) {
-    if (SEULS) break; // toutes les langues n'ont pas ete lues : rien a conclure
     if (!f.panneaux.some((p) => p.dossier === dossier)) {
       f.panneaux.push({ dossier, libelle: s.libelle, langue: "vostfr", nbEp: 0, episodes: [] });
     }
@@ -469,10 +451,9 @@ async function copierFiche(slug, domaines, carte = null, connus = new Map()) {
           const age = c ? maintenant0 - c.vu : Infinity;
           const sur = c && (c.etat === "vivant" || c.etat === "mort");
           const temoin = temoins.has(e) && u === e.liens[0];
-          const doute = dLiens?.aRevoir(u);
-          const aRevoir = doute || (temoin ? age > 2 * 864e5 || !sur : age > JOURS_VIE * 864e5 || !sur);
-          if (aRevoir && (temoin || doute || budgetVie > 0)) {
-            if (!temoin && !doute) budgetVie--;
+          const aRevoir = temoin ? age > 2 * 864e5 || !sur : age > JOURS_VIE * 864e5 || !sur;
+          if (aRevoir && (temoin || budgetVie > 0)) {
+            if (!temoin) budgetVie--;
             aControler.push({ e, u });
           } else {
             (e.etats ||= {})[u] = c?.etat || "non-controle";
@@ -491,15 +472,6 @@ async function copierFiche(slug, domaines, carte = null, connus = new Map()) {
         (e.etats ||= {})[u] = c.etat;
         (e.vus ||= {})[u] = c.vu;
         return;
-      }
-      /* Il etait vivant : une premiere mort, ou une vague de morts, ne change rien (credible.mjs). */
-      if (c?.etat === "vivant" && dLiens) {
-        if (etats[k] === "vivant") dLiens.marche(u);
-        else if (etats[k] === "mort" && !dLiens.chute(u, slug)) {
-          (e.etats ||= {})[u] = c.etat;
-          (e.vus ||= {})[u] = c.vu;
-          return;
-        }
       }
       (e.etats ||= {})[u] = etats[k];
       (e.vus ||= {})[u] = maintenant;
@@ -559,7 +531,6 @@ function noterChangement(cle, avant, apres) {
 /** Une ligne par panneau ; n'ecrit que si le CONTENU a change (empreinte sans les dates). */
 async function ecrire(fiches, empreintes, vivantsAvant) {
   if (!db) return 0;
-  await ecrisLiens(db, dureesLues);
   const ops = [];
   for (const f of fiches) {
     for (const p of f.panneaux || []) {
@@ -580,13 +551,6 @@ async function ecrire(fiches, empreintes, vivantsAvant) {
       const contenu = JSON.stringify([f.anilist, p.libelle, p.nbEp, Object.entries(liens).map(([ep, l]) => [ep, l.map((x) => [x[0], x[1]])]), ...(aSendvid ? [sendvid] : [])]);
       const empreinte = createHash("sha1").update(contenu).digest("hex").slice(0, 16);
       const cle = `${f.slug}/${p.dossier}/${p.langue}`;
-      /* Une page lue vide, ou amputee de plus de la moitie, ne remplace pas une ligne qui avait
-         des lecteurs : c'est leur format ou leur adresse qui change (25/12/2026). */
-      const vAvant = vivantsAvant.get(cle) || 0;
-      if (vAvant && dPanneaux) {
-        if (Object.keys(liens).length * 2 >= vAvant) dPanneaux.marche(cle);
-        else if (!dPanneaux.chute(cle, f.slug)) continue;
-      }
       /* Meme contenu ET aucun lien recontrole pendant ce passage : rien a
          ecrire. Un lien recontrole doit l'etre, sinon sa date de controle ne
          bougerait jamais et la rotation le reverifierait chaque nuit. */
@@ -610,9 +574,6 @@ async function ecrire(fiches, empreintes, vivantsAvant) {
 const t0 = Date.now();
 const DEBUT = t0;
 const connus = await lireConnus();
-/* Ce qui marchait et ne marche plus passe par la (tools/sondes/credible.mjs). */
-const dLiens = db && (await ouvreDoutes(db, "copie-ansembed"));
-const dPanneaux = db && (await ouvreDoutes(db, "pages-anime-sama"));
 // La table des lecteurs vit sur les pages d'episodes : on la lit sur une saison connue.
 const { texte: pageRef } = await viaWorker(`${AS}/catalogue/frieren/saison1/vostfr/`);
 const { domaines, depuisLeurTable } = domainesVidmoly(pageRef);
@@ -725,7 +686,6 @@ async function traiter(slug) {
   }
 }
 await parLots(slugs, traiter);
-const doutes = dLiens ? [await dLiens.ferme(), await dPanneaux.ferme()] : [];
 const duree = Math.round((Date.now() - t0) / 1000);
 console.log(`
 bilan ${JSON.stringify(bilan)}`);
@@ -749,8 +709,7 @@ const recap = [
   `| Liens en traitement chez eux (pas encore jouables) | ${bilan.traitement} |`,
   `| Liens inconnus (refus, a revoir) | ${bilan.inconnus} |`,
   `| Liens pas controles cette nuit | ${bilan.nonControles} |`,
-  `| Lignes ecrites | ${ecrites} |`,
-  ...doutes.map((d, i) => `| ${["Liens", "Panneaux"][i]} en doute, gardes (retires apres un second echec) | ${d.chutes}${d.suspect ? " — SUSPECT, rien retire" : ""} (${d.retires}) |`), "",
+  `| Lignes ecrites | ${ecrites} |`, "",
   ...(db ? [
     `Depuis le passage precedent : +${changements.plus} episode(s) jouable(s), −${changements.moins}.`, "",
     ...liste("Nouvelles saisons jouables", changements.nouveaux),

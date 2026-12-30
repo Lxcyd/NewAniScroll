@@ -21,7 +21,7 @@ import { join } from "node:path";
 
 const [url, out] = process.argv.slice(2);
 const CHROME = process.env.CHROME_PATH ||
-  (process.platform === "win32" ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "/usr/bin/google-chrome-stable");
+  "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const PORT = Number(process.env.CDP_PORT || 9363);
 const profil = mkdtempSync(join(tmpdir(), "aniscroll-cdp-"));
 const chrome = spawn(CHROME, [

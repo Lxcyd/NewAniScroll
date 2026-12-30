@@ -1,5 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { useMountedOnce } from "@/lib/hooks/useMountedOnce";
+import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { useTranslation } from "react-i18next";
 
@@ -20,7 +19,7 @@ const ChangelogModal = dynamic(() => import("./ChangelogModal"), { ssr: false })
  * the bundle slim while still producing a readable layout for typical
  * Keep-a-Changelog content.
  */
-export default function ChangelogButton({ trigger }: { trigger?: (open: () => void) => ReactNode } = {}) {
+export default function ChangelogButton() {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [content, setContent] = useState<string | null>(null);
@@ -70,8 +69,6 @@ export default function ChangelogButton({ trigger }: { trigger?: (open: () => vo
     return () => { cancelled = true; };
   }, [open, content, lang]);
 
-  const everOpened = useMountedOnce(open);
-
   // Close on Escape.
   useEffect(() => {
     if (!open) return;
@@ -84,7 +81,7 @@ export default function ChangelogButton({ trigger }: { trigger?: (open: () => vo
 
   return (
     <>
-      {trigger ? trigger(() => setOpen(true)) : <button
+      <button
         type="button"
         onClick={() => setOpen(true)}
         title={t("nav.changelog")}
@@ -111,16 +108,15 @@ export default function ChangelogButton({ trigger }: { trigger?: (open: () => vo
           <line x1="8" y1="13" x2="16" y2="13" />
           <line x1="8" y1="17" x2="13" y2="17" />
         </svg>
-      </button>}
+      </button>
 
       {/* The modal is portaled to <body> so its `position: fixed` is
           anchored to the viewport — not to the navbar's transformed
           stacking context, which would push it off-screen.
           We also lock the background scroll while the modal is open so
           mousewheel events anywhere on screen scroll the changelog. */}
-      {(open || everOpened) && typeof document !== "undefined" && (
+      {open && typeof document !== "undefined" && (
         <ChangelogModal
-          open={open}
           onClose={() => setOpen(false)}
           loading={loading}
           content={content}

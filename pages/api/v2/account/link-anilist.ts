@@ -1,5 +1,5 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import { requireConfirmed } from "@/lib/auth/session";
+import { requireUser } from "@/lib/auth/session";
 import { detachAniList, toPublicUser } from "@/lib/auth/users";
 
 /**
@@ -13,7 +13,7 @@ import { detachAniList, toPublicUser } from "@/lib/auth/users";
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== "DELETE") return res.status(405).json({ error: "method" });
 
-  const user = (await requireConfirmed(req, res))?.user;
+  const user = await requireUser(req, res);
   if (!user) return;
 
   try {

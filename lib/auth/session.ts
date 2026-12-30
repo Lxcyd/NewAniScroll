@@ -11,7 +11,6 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "../../pages/api/auth/[...nextauth]";
 import { findById, type UserRecord } from "./users";
 import { staleSession } from "./sessionVersion";
-import { CONFIRME_MS } from "./sessions";
 
 /** The fields our callbacks put on session.user. */
 export type SessionUser = {
@@ -26,18 +25,13 @@ export type SessionUser = {
   /** AniList access token — kept for the existing AniList calls. */
   token?: string;
   anilistId?: number | null;
-  /** Cette connexion (lib/auth/sessions.ts), et quand le mot de passe y a ete donne. */
-  sid?: string;
-  confirmeLe?: number;
 };
-
-export type SessionOuverte = { user: UserRecord; sid?: string; /** Mot de passe donne il y a moins d'une heure. */ confirme: boolean };
 
 /* 29/11/2026 : la même lecture `users` qu'avant, plus la version comparée. */
 async function readSessionUser(
   req: NextApiRequest,
   res: NextApiResponse
-): Promise<{ user: UserRecord | null; expired: boolean; sid?: string; confirme?: boolean }> {
+): Promise<{ user: UserRecord | null; expired: boolean }> {
   const session = (await getServerSession(req, res, authOptions)) as any;
   const uid = session?.user?.uid;
   if (!uid || typeof uid !== "string") {
@@ -46,7 +40,7 @@ async function readSessionUser(
   const user = await findById(uid);
   if (!user || user.status === "disabled") return { user: null, expired: false };
   if (staleSession(session.user, user)) return { user: null, expired: true };
-  return { user, expired: false, sid: session.user.sid, confirme: Date.now() - Number(session.user.confirmeLe || 0) < CONFIRME_MS };
+  return { user, expired: false };
 }
 
 export async function getSessionUser(
@@ -61,26 +55,10 @@ export async function requireUser(
   req: NextApiRequest,
   res: NextApiResponse
 ): Promise<UserRecord | null> {
-  return (await requireSession(req, res))?.user ?? null;
-}
-
-/** Actions sensibles : mot de passe donne ici il y a moins d'une heure, sinon 403 et la fenetre
- *  s'ouvre cote page (components/auth/Confirme.tsx). */
-export async function requireConfirmed(req: NextApiRequest, res: NextApiResponse): Promise<SessionOuverte | null> {
-  const s = await requireSession(req, res);
-  if (!s || s.confirme) return s;
-  res.status(403).json({ error: "confirmationRequise", par: s.user.passwordHash ? "password" : "anilist" });
-  return null;
-}
-
-export async function requireSession(
-  req: NextApiRequest,
-  res: NextApiResponse
-): Promise<SessionOuverte | null> {
-  const { user, expired, sid, confirme } = await readSessionUser(req, res);
+  const { user, expired } = await readSessionUser(req, res);
   if (!user) {
     res.status(401).json({ error: "unauthenticated", ...(expired && { reason: "session_expired" }) });
     return null;
   }
-  return { user, sid, confirme: !!confirme };
+  return user;
 }

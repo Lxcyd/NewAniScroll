@@ -15,7 +15,7 @@ import { useTranslation } from "react-i18next";
 import { notify } from "@/lib/notifications/noticeStore";
 import { markJustSignedUp, snapshotAll } from "@/lib/list/cloudSync";
 import UsernameField from "./UsernameField";
-import AdaptiveDialog from "@/components/mobile/AdaptiveDialog";
+import { usePresence } from "@/lib/hooks/usePresence";
 import PasswordField from "./PasswordField";
 
 type View = "signin" | "signup" | "forgot";
@@ -63,6 +63,9 @@ export default function AuthModal({
   useEffect(() => {
     if (open) setView(initialView);
   }, [open, initialView]);
+
+  const presence = usePresence(open);
+  if (!presence.mounted) return null;
 
   const close = () => {
     if (busy) return;
@@ -147,13 +150,15 @@ export default function AuthModal({
       : email.trim();
 
   return (
-    <AdaptiveDialog
-      open={open}
-      label={t(`auth.${view}Title`)}
-      dismissible={!busy}
-      onClose={close}
-      panelClassName="as-dialog w-full max-w-md rounded-xl bg-secondary ring-1 ring-white/10 p-6"
+    <div
+      data-state={presence.state}
+      className="as-overlay fixed inset-0 z-[100] max-lg:z-[10000] flex items-center justify-center bg-black/70 px-4"
+      onClick={close}
     >
+      <div
+        className="as-dialog w-full max-w-md rounded-xl bg-secondary ring-1 ring-white/10 p-6"
+        onClick={(e) => e.stopPropagation()}
+      >
         <h3 className="text-lg font-semibold mb-1">
           {t(`auth.${view}Title`)}
         </h3>
@@ -278,6 +283,7 @@ export default function AuthModal({
             </button>
           )}
         </div>
-    </AdaptiveDialog>
+      </div>
+    </div>
   );
 }

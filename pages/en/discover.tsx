@@ -67,8 +67,7 @@ export default function Discover() {
 
   // ── Viewport height drives card height (re-measured on resize) ──
   useEffect(() => {
-    // Sur telephone, la barre du bas prend sa part : la carte suit son cadre.
-    const measure = () => setCardHeight(containerRef.current?.clientHeight || window.innerHeight);
+    const measure = () => setCardHeight(window.innerHeight);
     measure();
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
@@ -321,7 +320,7 @@ export default function Discover() {
 
       <Navbar scrollP={20} withNav={true} />
 
-      <div ref={containerRef} className={`as-bleed as-bord-a-bord ${styles.app}`}>
+      <div ref={containerRef} className={styles.app}>
         <div className={styles.mainScroll}>
           {animes.map((anime, index) => {
             const distance = Math.abs(index - currentIndex);
@@ -363,7 +362,7 @@ export default function Discover() {
           <>
             <button
               type="button"
-              className={`as-no-live-blur ${styles.forYouBtn}`}
+              className={styles.forYouBtn}
               onClick={() => setShowForYou(true)}
               title={t("recommend.title")}
               aria-label={t("recommend.title")}
@@ -372,7 +371,7 @@ export default function Discover() {
             </button>
             <button
               type="button"
-              className={`as-no-live-blur ${styles.swsetOpenBtn}`}
+              className={styles.swsetOpenBtn}
               onClick={() => setShowSettings(true)}
               title={t("discover.swipeSettings")}
               aria-label={t("discover.swipeSettings")}

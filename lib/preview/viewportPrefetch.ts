@@ -1,9 +1,8 @@
-import { quandLibre } from "@/lib/ui/priorite";
 import { PREVIEW_ATTR } from "./anchor";
 import { fetchPreview } from "./previewStore";
 
 /**
- * Fetch preview payloads (NOT the banners since 19/12/2026, see fetchPreview)
+ * Fetch preview payloads — and through previewStore, the banners themselves —
  * for the cards currently on screen, before anyone hovers them.
  *
  * The black band a card shows for its first moments is a download that only
@@ -61,7 +60,7 @@ export function startViewportPrefetch(): () => void {
     while (!stopped && inFlight < MAX_CONCURRENT && queue.length) {
       const id = queue.shift()!;
       inFlight++;
-      void fetchPreview(id, false).finally(() => {
+      void fetchPreview(id).finally(() => {
         inFlight--;
         schedule();
       });
@@ -71,7 +70,7 @@ export function startViewportPrefetch(): () => void {
   const schedule = () => {
     if (scheduled || stopped || !queue.length) return;
     scheduled = true;
-    onIdle(() => void quandLibre().then(pump));
+    onIdle(pump);
   };
 
   const io = new IntersectionObserver(

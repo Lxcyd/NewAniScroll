@@ -19,14 +19,8 @@ import dynamic from "next/dynamic";
 import { notify } from "@/lib/notifications/noticeStore";
 import { guestTag, useGuestIdentity } from "@/lib/prefs/guestIdentity";
 import { pickAvatar } from "@/lib/auth/avatar";
-import { useUneSeule } from "@/lib/ui/uneSeule";
-import ReglagesCommuns from "./ReglagesCommuns";
 import DangerConfirmModal from "@/components/shared/DangerConfirmModal";
 import EmailCodeField from "./EmailCodeField";
-import { BTN, BTN_ROUGE, Ligne } from "@/components/settings/Lignes";
-import ProfilVisible from "@/components/settings/ProfilVisible";
-import AppareilsConnectes from "./AppareilsConnectes";
-import { appelConfirme, exige } from "./Confirme";
 
 const AuthModal = dynamic(() => import("./AuthModal"), { ssr: false });
 const UsernameField = dynamic(() => import("./UsernameField"), { ssr: false });
@@ -34,6 +28,29 @@ const PasswordField = dynamic(() => import("./PasswordField"), { ssr: false });
 
 const INPUT =
   "w-full rounded-lg bg-white/5 ring-1 ring-white/10 px-3 py-2.5 text-sm outline-none focus:ring-action/50";
+const BTN =
+  "shrink-0 px-3 py-1.5 rounded-lg bg-white/10 ring-1 ring-white/10 text-sm hover:bg-white/15 disabled:opacity-50";
+
+function Row({
+  title,
+  desc,
+  children,
+}: {
+  title: string;
+  desc?: string;
+  children?: React.ReactNode;
+}) {
+  return (
+    <div className="py-4 flex items-start gap-4">
+      <div className="min-w-0 flex-1">
+        <div className="text-sm font-medium">{title}</div>
+        {desc && <div className="text-white/50 text-xs mt-0.5">{desc}</div>}
+      </div>
+      <div className="shrink-0 flex items-center gap-2">{children}</div>
+    </div>
+  );
+}
+
 /* ------------------------------------------------------------------ */
 /* Signed out                                                          */
 /* ------------------------------------------------------------------ */
@@ -42,7 +59,6 @@ function GuestPanel() {
   const { t } = useTranslation();
   const identity = useGuestIdentity();
   const [authOpen, setAuthOpen] = useState(false);
-  useUneSeule(authOpen, () => setAuthOpen(false));
 
   // Null until the effect has read localStorage — rendering the generated name
   // during SSR would mismatch on hydration.
@@ -112,18 +128,14 @@ function AccountPanel({
   const [newName, setNewName] = useState(user.username || "");
   const [nameOk, setNameOk] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
-  const [changingEmail, setChangingEmail] = useState(false);
-  const [newEmail, setNewEmail] = useState("");
-  const [emailSent, setEmailSent] = useState("");
+  const [currentPassword, setCurrentPassword] = useState("");
   const [password, setPassword] = useState("");
   const [authOpen, setAuthOpen] = useState(false);
-  useUneSeule(authOpen, () => setAuthOpen(false));
+  /* Deletion asks for the password inline. It used to go through
+     window.prompt(), which shows the password in clear text in a dialog the
+     browser doesn't treat as a credential field. */
   const [deleting, setDeleting] = useState(false);
-  useUneSeule(deleting, () => {
-    if (busy) return;
-    setDeleting(false);
-    setDeleteCode("");
-  });
+  const [deletePassword, setDeletePassword] = useState("");
   /* Codes mailed by /api/v2/account/challenge. Only accounts with an address
      are challenged — an AniList-only one has no mailbox to prove. */
   const [passwordCode, setPasswordCode] = useState("");
@@ -144,12 +156,10 @@ function AccountPanel({
   async function call(url: string, init: RequestInit): Promise<any | null> {
     setBusy(true);
     try {
-      /* Le mot de passe est demande par la fenetre commune, si le serveur l'exige. */
-      const res = await appelConfirme(url, {
+      const res = await fetch(url, {
         headers: { "Content-Type": "application/json" },
         ...init,
       });
-      if (!res) return null;
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         notify.error(t(`auth.errors.${data.code || data.error}`, t("auth.errors.generic")));
@@ -180,12 +190,13 @@ function AccountPanel({
   const changePassword = async () => {
     const data = await call("/api/v2/account/me", {
       method: "PATCH",
-      body: JSON.stringify({ password, code: passwordCode }),
+      body: JSON.stringify({ currentPassword, password, code: passwordCode }),
     });
     if (!data) return;
     // Les autres sessions viennent de tomber ; celle-ci suit (29/11/2026).
     if (data.svProof) await update?.({ svProof: data.svProof });
     setChangingPassword(false);
+    setCurrentPassword("");
     setPassword("");
     setPasswordCode("");
     notify.success(t("auth.passwordChanged"));
@@ -210,14 +221,6 @@ function AccountPanel({
     notify.success(t("auth.verifySent"));
   };
 
-  const changeEmail = async () => {
-    const data = await call("/api/v2/account/email", { method: "POST", body: JSON.stringify({ email: newEmail }) });
-    if (!data) return;
-    setEmailSent(data.email);
-    setChangingEmail(false);
-    setNewEmail("");
-  };
-
   const unlinkAniList = async () => {
     const data = await call("/api/v2/account/link-anilist", { method: "DELETE" });
     if (!data) return;
@@ -226,10 +229,24 @@ function AccountPanel({
     notify.success(t("auth.anilistUnlinked"));
   };
 
+  const exportData = async () => {
+    const res = await fetch("/api/v2/account/me?export=1");
+    if (!res.ok) return notify.error(t("auth.errors.generic"));
+    const blob = new Blob([JSON.stringify(await res.json(), null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `aniscroll-${user.tag}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   const remove = async () => {
     const data = await call("/api/v2/account/me", {
       method: "DELETE",
-      body: JSON.stringify({ code: deleteCode }),
+      body: JSON.stringify({ currentPassword: deletePassword, code: deleteCode }),
     });
     if (!data) return;
     // Sign out through NextAuth so the cookie goes with the account.
@@ -276,11 +293,11 @@ function AccountPanel({
 
       <div className="rounded-xl bg-white/5 ring-1 ring-white/10 px-4 divide-y divide-white/5">
         {/* Pseudo */}
-        <Ligne titre={t("auth.usernameLabel")} desc={user.username || t("auth.noUsername")}>
+        <Row title={t("auth.usernameLabel")} desc={user.username || t("auth.noUsername")}>
           <button type="button" className={BTN} onClick={() => setRenaming((v) => !v)}>
             {t("auth.change")}
           </button>
-        </Ligne>
+        </Row>
         {renaming && (
           <div className="py-4 flex flex-col gap-2">
             <UsernameField value={newName} onChange={setNewName} onValidity={setNameOk} />
@@ -296,8 +313,8 @@ function AccountPanel({
         )}
 
         {/* E-mail + verification */}
-        <Ligne
-          titre={t("auth.emailLabel")}
+        <Row
+          title={t("auth.emailLabel")}
           desc={
             user.email
               ? user.emailVerified
@@ -318,32 +335,11 @@ function AccountPanel({
               {verifyCooldown > 0 ? `${verifyCooldown}s` : t("auth.resend")}
             </button>
           )}
-          {!anilistOnly && (
-            <button type="button" className={BTN} onClick={() => setChangingEmail((v) => !v)}>
-              {t("auth.change")}
-            </button>
-          )}
-        </Ligne>
-        {emailSent && <p role="status" className="py-3 text-sm text-emerald-300">{t("auth.emailLien", { email: emailSent })}</p>}
-        {changingEmail && (
-          <form
-            className="flex flex-col gap-2 py-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!busy && newEmail.trim()) void changeEmail();
-            }}
-          >
-            <input type="email" autoComplete="email" autoFocus value={newEmail} onChange={(e) => setNewEmail(e.target.value)} placeholder={String(t("auth.newEmail"))} className={INPUT} />
-            <p className="text-xs text-white/50">{t("auth.newEmailHint")}</p>
-            <button type="submit" disabled={busy || !newEmail.trim()} className="self-start rounded-lg bg-action px-4 py-2 text-sm text-white disabled:opacity-50">
-              {t("auth.forgotAction")}
-            </button>
-          </form>
-        )}
+        </Row>
 
         {/* Password */}
-        <Ligne
-          titre={t("auth.passwordLabel")}
+        <Row
+          title={t("auth.passwordLabel")}
           desc={anilistOnly ? t("auth.noPassword") : undefined}
         >
           <button
@@ -353,9 +349,16 @@ function AccountPanel({
           >
             {t("auth.change")}
           </button>
-        </Ligne>
+        </Row>
         {changingPassword && (
           <div className="py-4 flex flex-col gap-2">
+            {!anilistOnly && (
+              <PasswordField
+                value={currentPassword}
+                onChange={setCurrentPassword}
+                placeholder={t("auth.currentPassword")}
+              />
+            )}
             <PasswordField
               value={password}
               onChange={setPassword}
@@ -386,8 +389,8 @@ function AccountPanel({
         )}
 
         {/* AniList link */}
-        <Ligne
-          titre="AniList"
+        <Row
+          title="AniList"
           desc={user.anilistId ? t("auth.anilistLinked") : t("auth.anilistNotLinked")}
         >
           {user.anilistId ? (
@@ -400,42 +403,43 @@ function AccountPanel({
             <button
               type="button"
               className={BTN}
-              onClick={async () => (await exige(String(t("auth.errors.generic")))) && signIn("AniListProvider")}
+              onClick={() => signIn("AniListProvider")}
             >
               {t("auth.link")}
             </button>
           )}
-        </Ligne>
+        </Row>
 
         {/* An AniList-only session can add the AniScroll half on top. */}
         {anilistOnly && (
-          <Ligne titre={t("auth.upgradeTitle")} desc={t("auth.upgradeDesc")}>
-            <button type="button" className={BTN} onClick={async () => (await exige(String(t("auth.errors.generic")))) && setAuthOpen(true)}>
+          <Row title={t("auth.upgradeTitle")} desc={t("auth.upgradeDesc")}>
+            <button type="button" className={BTN} onClick={() => setAuthOpen(true)}>
               {t("auth.createAccount")}
             </button>
-          </Ligne>
+          </Row>
         )}
 
-        <ReglagesCommuns />
-        <ProfilVisible />
+        <Row title={t("auth.exportTitle")} desc={t("auth.exportDesc")}>
+          <button type="button" className={BTN} onClick={exportData}>
+            {t("auth.export")}
+          </button>
+        </Row>
 
-        <Ligne titre={t("auth.deleteTitle")} desc={t("auth.deleteDesc")}>
+        <Row title={t("auth.deleteTitle")} desc={t("auth.deleteDesc")}>
           <button
             type="button"
             disabled={busy}
-            onClick={async () => (await exige(String(t("auth.errors.generic")))) && setDeleting(true)}
-            className={BTN_ROUGE}
+            onClick={() => setDeleting(true)}
+            className="shrink-0 px-3 py-1.5 rounded-lg bg-red-500/15 ring-1 ring-red-500/30 text-sm text-red-300 hover:bg-red-500/25 disabled:opacity-50"
           >
             {t("auth.delete")}
           </button>
-        </Ligne>
+        </Row>
       </div>
 
-      <AppareilsConnectes uid={user.uid} />
-
-      {/* The password was asked just before (exige); the mailed code is asked
-          here, then the same hold-to-confirm gesture as every other
-          destructive action. */}
+      {/* Deleting asks for the password in a real credential field — it used
+          to go through window.prompt() — and confirms with the same
+          hold-to-confirm gesture as every other destructive action. */}
       <DangerConfirmModal
         open={deleting}
         title={t("auth.deleteTitle")}
@@ -445,11 +449,20 @@ function AccountPanel({
         confirmDisabled={!!user.email && deleteCode.length !== 6}
         onCancel={() => {
           setDeleting(false);
+          setDeletePassword("");
           setDeleteCode("");
         }}
         busy={busy}
       >
         <div className="flex flex-col gap-3">
+          {!anilistOnly && (
+            <PasswordField
+              value={deletePassword}
+              onChange={setDeletePassword}
+              placeholder={t("auth.currentPassword")}
+              autoFocus
+            />
+          )}
           {user.email && (
             <EmailCodeField
               action="delete"
@@ -562,32 +575,6 @@ export default function AccountSection() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router.query.verify]);
 
-  /* Le lien envoye a la nouvelle adresse (pages/api/v2/account/email.ts). Il ne vaut que dans une
-     session de ce compte : sans elle, on garde le jeton et on attend la connexion. */
-  const [jetonEmail, setJetonEmail] = useState<string | null>(null);
-  const [emailChange, setEmailChange] = useState<"ok" | "invalid" | null>(null);
-  useEffect(() => {
-    const e = router.query.email;
-    if (typeof e !== "string" || !e) return;
-    setJetonEmail(e);
-    const { email: _drop, ...rest } = router.query;
-    void router.replace({ pathname: router.pathname, query: rest, hash: "account" }, undefined, { shallow: true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [router.query.email]);
-  useEffect(() => {
-    if (!jetonEmail || !sessionUser?.uid) return;
-    setJetonEmail(null);
-    void fetch("/api/v2/account/email", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: jetonEmail }) })
-      .then((r) => {
-        setEmailChange(r.ok ? "ok" : "invalid");
-        if (!r.ok) return;
-        setRefresh((n) => n + 1);
-        void update?.();
-      })
-      .catch(() => setEmailChange("invalid"));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [jetonEmail, sessionUser?.uid]);
-
   /* The other device — the one that asked for the mail — still holds a JWT
      minted before the address was confirmed. The panel reads the database so
      it shows the truth, but the session's own claim would stay stale until
@@ -600,15 +587,9 @@ export default function AccountSection() {
   }, [fresh?.emailVerifiedAt, sessionUser?.emailVerified]);
 
   return (
-    <section id="account" className="pb-9 pt-2 scroll-mt-24 max-xl:scroll-mt-24">
+    <section id="account" className="py-10 scroll-mt-24">
       <h2 className="text-xl font-semibold mb-1">{t("auth.sectionTitle")}</h2>
       <p className="text-white/60 text-sm mb-4">{t("auth.sectionDesc")}</p>
-
-      {(emailChange || (jetonEmail && !sessionUser?.uid)) && (
-        <div role="status" className={`mb-4 rounded-xl px-4 py-3 text-sm font-medium ring-1 ${emailChange === "invalid" ? "bg-red-500/10 text-red-200 ring-red-500/30" : "bg-green-500/10 text-green-200 ring-green-500/30"}`}>
-          {t(emailChange === "ok" ? "auth.emailChange" : emailChange ? "auth.verifyInvalid" : "auth.emailConnexion")}
-        </div>
-      )}
 
       {verified && (
         <div
@@ -636,8 +617,6 @@ export default function AccountSection() {
       ) : (
         <GuestPanel />
       )}
-      {/* Une session sans compte AniScroll n'a que cette ligne. */}
-      {!user?.uid && !!session?.user && <div className="mt-4 rounded-xl bg-white/5 px-4 ring-1 ring-white/10 empty:hidden"><ProfilVisible /></div>}
     </section>
   );
 }

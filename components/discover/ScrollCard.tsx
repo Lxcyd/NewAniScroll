@@ -1,8 +1,4 @@
-import { genreLabel } from "@/lib/i18n/genreLabel";
-import { seasonLabel as saison } from "@/lib/i18n/mediaLabel";
 import { memo } from "react";
-import { useTouchUI } from "@/lib/mobile/useTouchUI";
-import FondDoux from "./FondDoux";
 import { useTranslation } from "react-i18next";
 import { ArrowUturnLeftIcon, InformationCircleIcon, PlayIcon } from "@heroicons/react/24/solid";
 import Link from "next/link";
@@ -99,14 +95,13 @@ function ScrollCard({
   chargerImages = true,
 }: Props) {
   const { t } = useTranslation();
-  const touch = useTouchUI();
   const title =
     anime.title?.english || anime.title?.romaji || anime.title?.native || "Anime";
   const cover = anime.coverImage?.extraLarge || anime.coverImage?.large || "";
   const banner = anime.bannerImage || cover;
   const seasonLabel =
     anime.season && anime.seasonYear
-      ? `${saison(t, anime.season)} ${anime.seasonYear}`
+      ? `${anime.season.charAt(0) + anime.season.slice(1).toLowerCase()} ${anime.seasonYear}`
       : anime.seasonYear
       ? String(anime.seasonYear)
       : "";
@@ -145,14 +140,10 @@ function ScrollCard({
       }`}
       style={{ transform: `translateY(${translateY}px)`, height: `${cardHeight}px` }}
     >
-      {touch ? (
-        <FondDoux className={styles.bgImage} src={chargerImages ? banner : null} />
-      ) : (
-        <div
-          className={styles.bgImage}
-          style={chargerImages ? { backgroundImage: `url('${banner}')` } : undefined}
-        />
-      )}
+      <div
+        className={styles.bgImage}
+        style={chargerImages ? { backgroundImage: `url('${banner}')` } : undefined}
+      />
       <div className={styles.gradientOverlay} />
 
       {/* Swipe feathers (active card only) — gradient built from status colour */}
@@ -175,7 +166,7 @@ function ScrollCard({
       {swipedStatus && onUndo && (
         <button
           type="button"
-          className={`as-no-live-blur ${styles.undoBadge}`}
+          className={styles.undoBadge}
           onClick={() => onUndo(anime)}
           style={{
             color: STATUS_COLOR[swipedStatus],
@@ -228,7 +219,7 @@ function ScrollCard({
           )}
 
           {anime.genres?.length ? (
-            <p className={styles.genres}>{anime.genres.slice(0, 4).map((g) => genreLabel(t, g)).join(" • ")}</p>
+            <p className={styles.genres}>{anime.genres.slice(0, 4).join(" • ")}</p>
           ) : null}
 
           <div className={styles.stats}>
@@ -248,16 +239,8 @@ function ScrollCard({
             </div>
           )}
 
-          {/* Regarder puis Info, comme partout (26/12/2026, Luc). */}
+          {/* Action row: Info + Watch */}
           <div className={styles.actions}>
-            <Link
-              href={watchHref(anime.id)}
-              className={styles.actionWatch}
-              onClick={(e) => e.stopPropagation()}
-            >
-              <PlayIcon style={{ width: 17, height: 17 }} />
-              {t("discover.watch")}
-            </Link>
             <Link
               href={`/en/anime/${anime.id}`}
               className={styles.actionInfo}
@@ -265,6 +248,14 @@ function ScrollCard({
             >
               <InformationCircleIcon style={{ width: 17, height: 17 }} />
               {t("discover.info")}
+            </Link>
+            <Link
+              href={watchHref(anime.id)}
+              className={styles.actionWatch}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <PlayIcon style={{ width: 17, height: 17 }} />
+              {t("discover.watch")}
             </Link>
           </div>
         </div>

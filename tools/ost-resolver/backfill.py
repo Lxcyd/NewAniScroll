@@ -84,12 +84,8 @@ def page_animes(page: int, taille: int = 100) -> list[dict]:
     return out
 
 
-def traiter(anime: dict, deja: set[str] | None = None) -> dict:
-    """Resout un anime ; rend (compte par verdict, lignes).
-
-    Les lignes sont ecrites d'un bloc par l'appelant, une fois l'anime FINI : la
-    CI saute tout anime qui a deja un theme en base (`animes_faits`), un anime
-    importe a moitie ne serait donc jamais complete."""
+def traiter(anime: dict, sortie, deja: set[str] | None = None) -> dict:
+    """Resout un anime, ecrit ses lignes, retourne le compte par verdict."""
     themes = fetch_themes(anime["name"])
     themes = [t for t in themes if t.get("anilist_id") == anime["anilist_id"]]
     if deja:
@@ -97,7 +93,7 @@ def traiter(anime: dict, deja: set[str] | None = None) -> dict:
         # deja traitee doit rester a faire.
         themes = [t for t in themes
                   if f"{t.get('anilist_id')}|{t.get('slot')}" not in deja]
-    compte, lignes = {}, []
+    compte = {}
 
     for t in themes:
         t["artist_source"] = "animethemes" if t["artists"] else None
@@ -111,10 +107,11 @@ def traiter(anime: dict, deja: set[str] | None = None) -> dict:
         r["artist_source"] = t["artist_source"]
         r.update({k: t.get(k) for k in
                   ("anime", "anilist_id", "slot", "title", "artists")})
-        lignes.append(json.dumps(r, ensure_ascii=False) + "\n")
+        sortie.write(json.dumps(r, ensure_ascii=False) + "\n")
+        sortie.flush()          # un plantage ne doit pas coûter le lot entier
         compte[r["verdict"]] = compte.get(r["verdict"], 0) + 1
 
-    return compte, lignes
+    return compte
 
 
 def main() -> int:
@@ -129,10 +126,7 @@ def main() -> int:
                          "(tools/oped/dump-resolved-ids.mjs). En CI c'est LA "
                          "source d'etat : le runner est jete, pas la table.")
     ap.add_argument("--out", metavar="FICHIER", help="JSONL de sortie")
-    ap.add_argument("--max-minutes", type=float, default=0,
-                    help="ne plus commencer d'anime apres ce delai (0 = sans limite)")
     args = ap.parse_args()
-    fin = time.time() + args.max_minutes * 60 if args.max_minutes else float("inf")
 
     global SORTIE
     if args.out:
@@ -171,7 +165,7 @@ def main() -> int:
     page = etat["page"]
 
     with open(SORTIE, "a", encoding="utf-8") as sortie:
-        while traites < args.limit and time.time() < fin:
+        while traites < args.limit:
             animes = page_animes(page)
             if not animes:
                 print(f"\nCatalogue termine (page {page} vide).")
@@ -180,20 +174,15 @@ def main() -> int:
             for a in animes:
                 if traites >= args.limit:
                     break
-                if time.time() >= fin:
-                    print("Temps ecoule : la suite au prochain passage.")
-                    break
                 if a["anilist_id"] in faits or a["anilist_id"] in animes_faits:
                     continue
 
                 try:
-                    compte, lignes = traiter(a, deja)
+                    compte = traiter(a, sortie, deja)
                 except Exception as e:
                     print(f"  [ERREUR] {a['name']}: {e}")
                     continue
 
-                sortie.writelines(lignes)
-                sortie.flush()          # un plantage ne doit pas coûter le lot entier
                 faits.add(a["anilist_id"])
                 traites += 1
                 for k, v in compte.items():

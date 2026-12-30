@@ -20,7 +20,6 @@
  * apres la page de lecture disait encore « Pas encore sorti » pour l'episode
  * qu'on venait de regarder, la memoire de l'onglet etant perdue au chargement.
  */
-import { chargeDispo } from "./dispo";
 
 const connus = new Map<string, number>(); // aniId → plus grand episode prouve
 const abonnes = new Set<() => void>();
@@ -100,8 +99,10 @@ export function checkAiredAhead(aniId: number, n: number): void {
   demandes.add(k);
   void Promise.all(
     (["sub", "dub"] as const).map((sub) =>
-      // La requete de la page de lecture et des survols, partagee.
-      chargeDispo(aniId, n, sub).then((d) => !!d?.ok.length),
+      fetch(`/api/v2/availability?aniId=${aniId}&episode=${n}&sub=${sub}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => Array.isArray(d?.servers) && d.servers.length > 0)
+        .catch(() => false),
     ),
   ).then((oui) => {
     if (oui.some(Boolean)) prouve(aniId, n);

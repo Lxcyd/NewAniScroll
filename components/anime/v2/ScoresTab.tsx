@@ -1,8 +1,4 @@
-import { useTouchUI } from "@/lib/mobile/useTouchUI";
-import { pushLayer } from "@/lib/mobile/backStack";
 import { CSSProperties, useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import v2 from "./styles.module.css";
 import { AniListInfoTypes } from "@/lib/types/info/AnilistInfoTypes";
 import type { SeasonEntry } from "@/lib/anilist/seasonChain";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
@@ -285,12 +281,6 @@ export default function ScoresTab({ info, seasonList }: Props) {
           ? 15
           : 20;
 
-  // Au doigt, le geste retour referme aussi.
-  const touch = useTouchUI();
-  useEffect(() => {
-    if (fullscreen && touch) return pushLayer(() => setFullscreen(false));
-  }, [fullscreen, touch]);
-
   // Close fullscreen on Escape.
   useEffect(() => {
     if (!fullscreen) return;
@@ -495,7 +485,6 @@ export default function ScoresTab({ info, seasonList }: Props) {
           )}
           <button
             type="button"
-            className="as-touch-44"
             style={s.fsBtn}
             onClick={() => setFullscreen((v) => !v)}
             title={fullscreen ? t("common.close") : t("anime.fullscreen")}
@@ -533,16 +522,11 @@ export default function ScoresTab({ info, seasonList }: Props) {
     </>
   );
 
-  // Porte dans <body>, comme le graphe des relations : rendu dans l'onglet, un
-  // ancetre (transform / contexte d'empilement) piegeait le `fixed` et le
-  // z-index, et l'affiche, le logo, les recommandations passaient par-dessus.
-  // Hors de la fiche, les variables (--txt-*, --line...) viennent de `.fiche`.
   if (fullscreen) {
-    return createPortal(
-      <div className={v2.fiche} style={s.fsOverlay}>
-        <div className="as-fs-inner" style={s.fsInner}>{body}</div>
-      </div>,
-      document.body,
+    return (
+      <div style={s.fsOverlay}>
+        <div style={s.fsInner}>{body}</div>
+      </div>
     );
   }
 
@@ -610,41 +594,12 @@ function PanZoom({
   // so movement is unrestricted in every direction). We mutate the transform
   // imperatively during the drag for a smooth, state-churn-free pan, then commit
   // the final offset to state on release.
-  /** Pincement : deux doigts zooment autour de leur milieu. */
-  const pts = useRef(new Map<number, { x: number; y: number }>());
-  const pinch = useRef<{ d: number; bx: number; by: number; x: number; y: number; k: number } | null>(null);
-  const pinchAt = () => {
-    const [a, b] = Array.from(pts.current.values());
-    const r = boxRef.current!.getBoundingClientRect();
-    return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, x: (a.x + b.x) / 2 - r.left, y: (a.y + b.y) / 2 - r.top };
-  };
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0 && e.pointerType === "mouse") return;
-    if (e.pointerType === "touch") {
-      pts.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (pts.current.size === 2) {
-        const g = pinchAt();
-        const live = new DOMMatrixReadOnly(getComputedStyle(innerRef.current!).transform);
-        pinch.current = { d: g.d, bx: g.x - live.e, by: g.y - live.f, x: live.e, y: live.f, k: 1 };
-        drag.current.active = false;
-        return;
-      }
-      if (pts.current.size > 2) return;
-    }
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     drag.current = { active: true, sx: e.clientX, sy: e.clientY, ox: tf.x, oy: tf.y };
   };
   const onPointerMove = (e: React.PointerEvent) => {
-    if (pts.current.has(e.pointerId)) pts.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    const p = pinch.current;
-    if (p && pts.current.size >= 2 && innerRef.current) {
-      const g = pinchAt();
-      p.k = Math.min(6 / tf.scale, Math.max(0.3 / tf.scale, g.d / p.d));
-      p.x = g.x - p.bx * p.k;
-      p.y = g.y - p.by * p.k;
-      innerRef.current.style.transform = `translate(${p.x}px, ${p.y}px) scale(${p.k})`;
-      return;
-    }
     if (!drag.current.active) return;
     const inner = innerRef.current;
     if (!inner) return;
@@ -655,13 +610,6 @@ function PanZoom({
     inner.style.transform = `translate(${nx}px, ${ny}px)`;
   };
   const endDrag = (e: React.PointerEvent) => {
-    pts.current.delete(e.pointerId);
-    const p = pinch.current;
-    if (p) {
-      pinch.current = null;
-      setTf((prev) => ({ x: p.x, y: p.y, scale: prev.scale * p.k }));
-      return;
-    }
     if (!drag.current.active) return;
     drag.current.active = false;
     const nx = drag.current.ox + (e.clientX - drag.current.sx);
@@ -682,7 +630,6 @@ function PanZoom({
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={endDrag}
-      onPointerCancel={endDrag}
       onPointerLeave={endDrag}
       onDoubleClick={centre}
     >
@@ -757,7 +704,7 @@ function DragScroller({
   return (
     <div
       ref={boxRef}
-      className="as-scroller"
+      className="score-pan-scroller"
       style={
         centreContent
           ? { ...s.inlineScroller, ...s.inlineScrollerCentred }
@@ -986,12 +933,9 @@ const s: Record<string, CSSProperties> = {
   },
   fsOverlay: {
     position: "fixed",
-    inset: "0 var(--as-dock, 0px) 0 0",
+    inset: 0,
     zIndex: 10000,
-    background: "var(--bg-0)",
-    color: "var(--txt-0)",
-    fontFamily: '"Inter", system-ui, sans-serif',
-    boxSizing: "border-box",
+    background: "var(--surface-bg, #0e0e16)",
     display: "flex",
     flexDirection: "column",
   },

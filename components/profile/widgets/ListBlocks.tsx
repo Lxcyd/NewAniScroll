@@ -30,9 +30,8 @@ import {
   STATUS_COLOR,
   type StatusKey,
 } from "@/lib/profile/insights";
-import { lastAired } from "@/lib/profile/aired";
 import type { ProfileEntry } from "@/lib/profile/types";
-import { Bar, EmptyBlock, useGrowing, useRowsEntrance } from "./common";
+import { Bar, EmptyBlock, useRowsEntrance } from "./common";
 
 /**
  * Les widgets alimentés par la LISTE du profil.
@@ -110,12 +109,7 @@ const SHELF_MAX = 60;
  * seul endroit du site qui en a besoin, et une dépendance de plus pour quarante
  * lignes de fusion de listes serait un mauvais échange.
  */
-function useShelfTransition(
-  shown: ProfileEntry[],
-  resetKey = 0,
-  /** La liste ENTIÈRE, dont `shown` est le début rendu (useGrowing). */
-  all: ProfileEntry[] = shown,
-) {
+function useShelfTransition(shown: ProfileEntry[], resetKey = 0) {
   const [cards, setCards] = useState<ShelfCard[]>(() =>
     shown.map((e) => ({ e, state: "enter" as const })),
   );
@@ -133,12 +127,7 @@ function useShelfTransition(
     setCards(shown.map((e) => ({ e, state: "in" as const })));
   }
 
-  /* Une carte que le défilement vient de faire rendre était déjà dans la liste :
-     elle est posée telle quelle, sans se déplier. */
-  const known = useRef<Set<number> | null>(null);
   useEffect(() => {
-    const before = known.current;
-    known.current = new Set(all.map((e) => e.mediaId));
     setCards((prev) => {
       const nextIds = new Set(shown.map((e) => e.mediaId));
       const held = new Map(
@@ -146,7 +135,7 @@ function useShelfTransition(
       );
       const merged: ShelfCard[] = shown.map((e) => {
         const old = held.get(e.mediaId);
-        return old ? { ...old, e } : { e, state: before?.has(e.mediaId) ? "in" : "enter" };
+        return old ? { ...old, e } : { e, state: "enter" };
       });
       // Les partantes — celles qui viennent de sortir de la liste comme celles
       // dont l'animation court encore — reprennent leur ancienne place.
@@ -162,7 +151,7 @@ function useShelfTransition(
       // Rien n'a bougé : ne pas remplacer l'état, sinon cet effet se rappelle.
       return same ? prev : merged;
     });
-  }, [shown, all]);
+  }, [shown]);
 
   // Le dépliage : une frame après leur montage, les arrivantes passent à `in`
   // et la transition CSS a enfin deux états entre lesquels aller. Deux rAF, pas
@@ -352,9 +341,6 @@ export function FavoritesBlock({
   unrated = false,
   /** Réglable : la bande-annonce au survol. */
   trailer = true,
-  /** Réglable : la bande défile seule, en boucle, et n'est plus qu'un
-   *  affichage (ni lien, ni glissé, ni flèches, ni bande-annonce). */
-  autoScroll = false,
   /** En mode réorganisation, les flèches céderaient la place à la roue et au
    *  moins qui occupent ce coin — et le contenu est inerte de toute façon. */
   editing = false,
@@ -364,7 +350,6 @@ export function FavoritesBlock({
   scores?: [number, number];
   unrated?: boolean;
   trailer?: boolean;
-  autoScroll?: boolean;
   editing?: boolean;
 }) {
   const { t } = useTranslation();
@@ -438,9 +423,7 @@ export function FavoritesBlock({
     };
   }, [source, ref]);
 
-  const { limit, more, end } = useGrowing(ref, autoScroll ? 0 : live.length);
-  const drawn = useMemo(() => (more ? live.slice(0, limit) : live), [live, limit, more]);
-  const cards = useShelfTransition(drawn, resetKey, live);
+  const cards = useShelfTransition(live, resetKey);
   useShelfReflow(ref, cards, resetKey, fade !== "idle");
 
   /* Les bords estompés, communs à tous les carrousels du site (cf.
@@ -508,11 +491,6 @@ export function FavoritesBlock({
     return () => ro.disconnect();
   }, [ref, syncFades, cards]);
 
-  // La boucle part du début : une bande glissée avant garderait son décalage.
-  useEffect(() => {
-    if (autoScroll && ref.current) ref.current.scrollLeft = 0;
-  }, [autoScroll, ref]);
-
   if (!cards.length)
     return (
       <EmptyBlock
@@ -533,35 +511,6 @@ export function FavoritesBlock({
     if (el) glideScrollBy(el, dir * el.clientWidth * 0.8);
   };
 
-  /* LE DÉFILEMENT AUTOMATIQUE (09/12/2026, Luc) : la bande devient une boucle.
-     La liste est répétée jusqu'à une douzaine d'affiches (sinon, courte, elle
-     laisserait du vide à droite avant de reboucler), puis posée DEUX FOIS : la
-     piste glisse de -50 %, soit exactement une copie, et repart sans saut. La
-     vitesse suit la longueur : ~3 s par affiche. C'est la MÊME bande (`ref`) :
-     la mesure de largeur des cartes continue de s'y faire. */
-  const loopBase: ProfileEntry[] = [];
-  if (autoScroll && live.length) {
-    while (loopBase.length < 12) loopBase.push(...live);
-  }
-  const loopCard = (e: ProfileEntry, key: string, hidden: boolean) => (
-    <div key={key} aria-hidden={hidden || undefined} className="as-fav-card is-in grid h-full shrink-0 gap-1.5">
-      <div
-        className="as-fav-poster relative h-full overflow-hidden rounded-xl as-clip-bg [--clip-bg:var(--surface-card,#1a1a24)]"
-        style={{ aspectRatio: "2 / 3" }}
-      >
-        {e.cover ? <Image src={e.cover} alt="" fill sizes="240px" className="object-cover" /> : null}
-        {e.score ? (
-          <span className="absolute right-1.5 top-1.5 rounded-md bg-black/75 px-1.5 py-0.5 font-karla text-[11px] font-bold text-as-score">
-            ★ {e.score}
-          </span>
-        ) : null}
-      </div>
-      <p className="as-fav-title line-clamp-2 w-0 min-w-full font-semibold leading-[1.15] text-white">
-        {pickTitle(e.title, titlePref)}
-      </p>
-    </div>
-  );
-
   return (
     <div className="relative h-full">
       {/* LES FLÈCHES DU CARROUSEL DE RECOMMANDATIONS, dans l'en-tête du bloc.
@@ -574,8 +523,6 @@ export function FavoritesBlock({
           roue, posée dans le coin de la carte. Le contenu est inerte en édition
           (WidgetGrid) : les flèches reprennent la main (`!pointer-events-auto`)
           et arrêtent le pointeur, sinon cliquer dessus attraperait la carte. */}
-        {/* Pas de flèches sur une bande qui défile seule : rien à parcourir. */}
-        {autoScroll ? null : (
         <div
           className={`absolute ${editing ? "-top-[32px]" : "-top-[38px]"} right-0 z-10 flex gap-1.5`}
         >
@@ -594,7 +541,6 @@ export function FavoritesBlock({
             </button>
           ))}
         </div>
-        )}
 
       <div
         ref={ref}
@@ -605,9 +551,7 @@ export function FavoritesBlock({
            pixel pour déborder dans le rembourrage de la carte, et écrits en
            classes séparées ils invitaient à en changer une sans les autres —
            ce qui est précisément l'erreur qui a laissé une bande vide en bas. */
-        className={`as-fav-row as-fade-x as-noscroll flex select-none overflow-x-auto overflow-y-hidden ${
-          autoScroll ? "as-fav-auto" : "cursor-grab"
-        }`}
+        className="as-fav-row as-fade-x as-noscroll flex cursor-grab select-none overflow-x-auto overflow-y-hidden"
         /* Le fondu d'une liste à l'autre (cf. `fade` plus haut). */
         /* Un fondu, rien d'autre : pas de glissement (Luc, 25/10/2026). */
         style={{
@@ -615,15 +559,7 @@ export function FavoritesBlock({
           transition: fade === "from" ? "none" : `opacity ${FADE_MS}ms ease`,
         }}
       >
-        {autoScroll ? (
-          <div
-            className="as-fav-marquee flex h-full shrink-0"
-            style={{ animationDuration: `${loopBase.length * 3}s` }}
-          >
-            {loopBase.map((e, i) => loopCard(e, `a:${i}:${e.mediaId}`, false))}
-            {loopBase.map((e, i) => loopCard(e, `b:${i}:${e.mediaId}`, true))}
-          </div>
-        ) : cards.map(({ e, state }, i) => (
+        {cards.map(({ e, state }, i) => (
           <Link
             /* LA CLE EST L'ANIME, ET RIEN D'AUTRE. Une cle qui portait aussi le
                filtre remontait TOUTES les cartes a chaque reglage : les
@@ -696,7 +632,6 @@ export function FavoritesBlock({
             </p>
           </Link>
         ))}
-        {more ? <span ref={end} aria-hidden className="w-px shrink-0" /> : null}
       </div>
     </div>
   );
@@ -793,10 +728,6 @@ export function StatusesBlock({
   lists?: string[];
 }) {
   const { t } = useTranslation();
-  /* `lists` est souvent un tableau neuf au contenu identique : on compare le
-     contenu, sinon chaque rendu du profil remesurait les lignes (mise en page
-     forcee, ~200 ms sur un telephone, en plein defilement). */
-  const listsKey = lists.join("\n");
   const rows = useMemo(() => {
     const want = new Set(lists);
     const status = statusCounts(entries)
@@ -806,8 +737,7 @@ export function StatusesBlock({
       .filter((r) => want.has(`${CUSTOM_PREFIX}${r.key}`))
       .map((r) => ({ ...r, custom: true }));
     return [...status, ...mine];
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [entries, listsKey]);
+  }, [entries, lists]);
   const custom = lists.length > 0 && lists.every((l) => l.startsWith(CUSTOM_PREFIX));
 
   /* COCHER / DÉCOCHER S'ANIME (25/10/2026, Luc) : la ligne cochée apparaît en
@@ -2359,10 +2289,8 @@ export function SeasonBlock({
     return () => clearInterval(id);
   }, []);
   const countdown = (at: number) => {
-    /* « Sortie » à l'heure pile, pas une minute avant : même instant que
-       `lastAired`, sinon la carte dirait encore « À jour » à côté. */
-    if (at <= now) return t("profile.blocks.season.now");
-    const s = Math.max(60, Math.round((at - now) / 1000));
+    const s = Math.max(0, Math.round((at - now) / 1000));
+    if (s < 60) return t("profile.blocks.season.now");
     const d = Math.floor(s / 86400);
     const h = Math.floor((s % 86400) / 3600);
     const m = Math.floor((s % 3600) / 60);
@@ -2407,10 +2335,6 @@ export function SeasonBlock({
      d'avant, la nouvelle, une `transform` de l'une vers l'autre relâchée à
      l'image suivante. Les cartes qui arrivent apparaissent en fondu. */
   const gridRef = useRef<HTMLDivElement>(null);
-  const { limit, more, end } = useGrowing(gridRef, items.length);
-  /* Les titres de la mesure précédente, rendus ou non : une carte que le
-     défilement a fait rendre depuis n'est pas une nouvelle venue. */
-  const listed = useRef(new Set<string>());
   type Box = { left: number; top: number; width: number; height: number };
   const boxes = useRef(new Map<string, Box>());
   const mountedAt = useRef(0);
@@ -2420,8 +2344,6 @@ export function SeasonBlock({
   useIsoLayoutEffect(() => {
     const grid = gridRef.current;
     if (!grid) return;
-    const before = listed.current;
-    listed.current = new Set(items.map((e) => String(e.mediaId)));
     /* LA TOUTE PREMIÈRE LECTURE ATTEND LA PEINTURE (26/11/2026, passe vitesse,
        comme StatusesBlock et la vitrine) : au montage rien ne glisse ni ne
        fond, on ne fait que noter les boîtes — et les lire ici forçait la mise
@@ -2482,7 +2404,7 @@ export function SeasonBlock({
         if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5 || Math.abs(sx - 1) > 0.01 || Math.abs(sy - 1) > 0.01) {
           moves.push([card, `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`]);
         }
-      } else if (!first && !before.has(k)) {
+      } else if (!first) {
         card.classList.add("as-fade-in");
       }
     }
@@ -2528,7 +2450,7 @@ export function SeasonBlock({
             : `repeat(auto-fill, minmax(${small ? "11rem" : large ? "26rem" : "15rem"}, 1fr))`,
       }}
     >
-      {(more ? items.slice(0, limit) : items).map((e, idx) => {
+      {items.map((e, idx) => {
         const live = isAiring(e);
         /* L'intertitre d'un groupe, posé devant sa première carte, sur toute
            la largeur de la grille. */
@@ -2556,21 +2478,18 @@ export function SeasonBlock({
         /* Sans total (série en cours, One Piece) : la borne est le dernier
            épisode SORTI, suivi d'un « + » — la barre et le reste à voir se
            lisent sur ce qu'on peut regarder aujourd'hui (25/10/2026, Luc). */
-        const out = lastAired(e, now);
-        const aired = !e.total && out && out >= e.progress ? out : null;
+        const aired = !e.total && e.aired && e.aired >= e.progress ? e.aired : null;
         const end = e.total || aired;
         const pct = end ? Math.min(100, (e.progress / end) * 100) : 0;
         /* Le reste à voir se compte sur ce qui est SORTI (08/11/2026, Luc) :
            ép. 6 / 12 avec 8 sortis = 2 restants, pas 6. */
+        const out = e.nextEpisode ? e.nextEpisode - 1 : e.aired || null;
         const reach = end ? Math.min(end, out ?? end) : null;
         const left = reach ? Math.max(0, reach - e.progress) : null;
         const again = (e.status || "").toUpperCase() === "REPEATING";
         /* « À JOUR » (25/10/2026, Luc) : en diffusion, et tout ce qui est sorti
            est vu — le prochain épisode est le seul à attendre. */
-        const upToDate = !again && live && e.progress >= (out ?? 0);
-        /* L'épisode annoncé est déjà VU (copie de la liste d'avant sa sortie) :
-           plus rien à annoncer, le suivant n'est pas encore connu. */
-        const showNext = live && !!now && e.progress < (e.nextEpisode || 0);
+        const upToDate = !again && live && e.progress >= (e.nextEpisode || 0) - 1;
         const cornerTag = again
           ? { text: t("profile.blocks.season.rewatch"), color: STATUS_COLOR.REPEATING }
           : upToDate
@@ -2605,7 +2524,7 @@ export function SeasonBlock({
                   sombre en bas. Les petites cartes n'ont pas la place (affiche
                   de 32 px) : le compte à rebours y passe dans la ligne de
                   progression. */}
-              {showNext && !small ? (
+              {live && !small && now ? (
                 <span
                   className={`absolute inset-x-0 bottom-0 flex flex-col items-center bg-gradient-to-t from-black/90 via-black/60 to-transparent text-center font-karla leading-tight text-white ${
                     large ? "pt-6 text-[13px]" : "pt-4 text-[10px]"
@@ -2672,7 +2591,7 @@ export function SeasonBlock({
                         ? t("profile.blocks.season.progressAiring", { progress: e.progress, aired })
                         : t("profile.blocks.season.progressOpen", { progress: e.progress })}
                   </span>
-                  {showNext && small ? (
+                  {live && small && now ? (
                     <>
                       {" · "}
                       <span className="font-bold" style={{ color: AIRING_GREEN }}>
@@ -2692,7 +2611,6 @@ export function SeasonBlock({
           </Fragment>
         );
       })}
-      {more ? <span ref={end} aria-hidden className="col-span-full h-px" /> : null}
     </div>
   );
 }

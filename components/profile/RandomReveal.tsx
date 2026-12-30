@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import Sheet from "@/components/mobile/Sheet";
-import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
 import { prettyFormat } from "@/components/anime/v2/helpers";
@@ -34,8 +32,7 @@ export default function RandomReveal({
 }) {
   const { t } = useTranslation();
   const open = !!entry;
-  const touch = useTouchUI();
-  const { shown, closing } = useSheetPresence(open, touch ? 720 : 220);
+  const { shown, closing } = useSheetPresence(open);
   /* Pendant la sortie, `entry` est déjà null : on garde le dernier affiché. */
   const last = useRef<{ entry: ProfileEntry; title: string; statusName: string; color: string; progress: string } | null>(null);
   if (entry) last.current = { entry, title, statusName, color, progress };
@@ -45,16 +42,16 @@ export default function RandomReveal({
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   useEffect(() => {
-    if (!open || touch) return;
+    if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onCloseRef.current();
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [open, touch]);
+  }, [open]);
 
-  useScrollLock(shown && !touch);
+  useScrollLock(shown);
 
   const v = last.current;
-  if (!shown || !mounted || !v) return touch ? <Sheet open={false} onClose={onClose}>{null}</Sheet> : null;
+  if (!shown || !mounted || !v) return null;
   const e = v.entry;
   const sub = [e.format && prettyFormat(e.format), e.year, e.studio].filter(Boolean).join(" · ");
   /* L'adresse d'AniList TELLE QUELLE (20/11, Luc : « parfois l'image ne
@@ -62,8 +59,9 @@ export default function RandomReveal({
      dossier /medium/, et le réécrire en /large/ donnait un 404 (Tokyo Ghoul). */
   const cover = e.cover || null;
 
-  const inner = (
-      <>
+  return createPortal(
+    <div className={`as-sfp-overlay as-rr-overlay${closing ? " is-closing" : ""}`} onMouseDown={(ev) => ev.target === ev.currentTarget && onClose()}>
+      <div className="as-rr" role="dialog" aria-modal="true" aria-label={t("listMenu.randomPick", { title: v.title })}>
         {cover ? <div className="as-rr-bg" style={{ backgroundImage: `url(${JSON.stringify(cover)})` }} aria-hidden /> : null}
         <button type="button" className="as-sfp-x as-rr-x" onClick={onClose} aria-label={t("listMenu.close")}>
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
@@ -118,18 +116,6 @@ export default function RandomReveal({
             </div>
           </div>
         </div>
-      </>
-  );
-  if (touch)
-    return (
-      <Sheet open={open} onClose={onClose} bareHeader handle={false} label={t("listMenu.randomPick", { title: v.title })} contentClassName="as-rr as-in-sheet">
-        {inner}
-      </Sheet>
-    );
-  return createPortal(
-    <div className={`as-sfp-overlay as-rr-overlay${closing ? " is-closing" : ""}`} onMouseDown={(ev) => ev.target === ev.currentTarget && onClose()}>
-      <div className="as-rr" role="dialog" aria-modal="true" aria-label={t("listMenu.randomPick", { title: v.title })}>
-        {inner}
       </div>
     </div>,
     document.body,

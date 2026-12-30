@@ -61,6 +61,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: dev
 
       - uses: actions/setup-node@v5
         with:
@@ -112,6 +114,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: dev
 
       - uses: actions/setup-node@v5
         with:

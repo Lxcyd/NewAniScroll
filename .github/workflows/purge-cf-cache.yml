@@ -67,6 +67,8 @@ jobs:
       # foulee). Avec le cache par niveaux, une page chauffee d'ici sert a tous
       # les points de presence Cloudflare.
       - uses: actions/checkout@v5
+        with:
+          ref: dev
       - uses: actions/setup-node@v5
         with:
           node-version: "20"

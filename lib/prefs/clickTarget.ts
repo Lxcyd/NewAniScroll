@@ -15,7 +15,7 @@
 
 import { useEffect, useState } from "react";
 import { peekLocalEntry } from "@/lib/list/localList";
-import { watchPath } from "@/lib/notifications/liens";
+import { DEFAULT_SERVER_ID } from "@/lib/servers";
 
 export type ClickTarget = "info" | "watch";
 
@@ -78,7 +78,7 @@ function resumeEpisode(id: number | string): number {
  * lit pas) ; on y met le meme nom, faute de slug de titre sous la main.
  */
 export function watchHref(id: number | string, ep: number = 1): string {
-  return watchPath(id, ep);
+  return `/en/anime/watch/${id}/${DEFAULT_SERVER_ID}?id=${DEFAULT_SERVER_ID}-${id}-${ep}&num=${ep}`;
 }
 
 /** The href an anime card/poster should link to, honouring the preference. */
