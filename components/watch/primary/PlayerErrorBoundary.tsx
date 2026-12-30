@@ -31,9 +31,11 @@ type Props = {
   /** Source/server identity. Reserved for callers that also use it as `key`. */
   resetKey?: string | number;
   fallback?: React.ReactNode;
+  /** Affiche quand la reprise sur place n'a pas suffi (deux plantages en une seconde). */
+  panne?: (relance: () => void) => React.ReactNode;
 };
 
-type State = { hasError: boolean };
+type State = { hasError: boolean; panne: boolean };
 
 export default class PlayerErrorBoundary extends React.Component<Props, State> {
   // Throttle in-place recovery so a genuinely broken render can't busy-loop.
@@ -41,7 +43,7 @@ export default class PlayerErrorBoundary extends React.Component<Props, State> {
 
   constructor(props: Props) {
     super(props);
-    this.state = { hasError: false };
+    this.state = { hasError: false, panne: false };
   }
 
   static getDerivedStateFromError(): Partial<State> {
@@ -62,14 +64,20 @@ export default class PlayerErrorBoundary extends React.Component<Props, State> {
         Promise.resolve().then(() => {
           if (this.state.hasError) this.setState({ hasError: false });
         });
-      }
+      } else this.setState({ panne: true });
     }
   }
+
+  private relance = () => {
+    this.recoveredAt = 0;
+    this.setState({ hasError: false, panne: false });
+  };
 
   render() {
     if (this.state.hasError) {
       // One-commit fallback. Returning the existing fallback (or null) here, NOT
       // a re-keyed copy of the player, is what avoids the remount/reset.
+      if (this.state.panne && this.props.panne) return this.props.panne(this.relance);
       return this.props.fallback ?? null;
     }
     return this.props.children;

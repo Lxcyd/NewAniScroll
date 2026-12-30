@@ -23,7 +23,9 @@ import {
 } from "@vidstack/react";
 import { ICONES_LECTEUR, Icone, type NomIcone } from "./icones";
 import { boucle } from "@/lib/player/boucle";
+import Attente, { Roue } from "./Attente";
 import HoverPreview from "./HoverPreview";
+import Indication, { type IndicationClavier } from "./Indication";
 import StoryboardLayout from "./StoryboardLayout";
 import type { Storyboard } from "@/lib/watch/planche";
 import SubtitleSettings from "./SubtitleSettings";
@@ -570,6 +572,30 @@ const memoWrite = (path: string, lit: boolean) => {
     /* stockage refuse (navigation privee, quota) — on mesurera a nouveau. */
   }
 };
+
+/** Duree d'affichage d'une indication de touche. */
+const INDICATION_MS = 800;
+
+const suiviPivot = new WeakMap<HTMLVideoElement, ResizeObserver>();
+/** Tourne la video sans jamais la rogner : couchee, elle se reduit a la hauteur du cadre. */
+function pivote(video: HTMLVideoElement, angle: number) {
+  suiviPivot.get(video)?.disconnect();
+  suiviPivot.delete(video);
+  if (angle % 180 === 0) {
+    video.style.transform = angle ? `rotate(${angle}deg)` : "";
+    return;
+  }
+  const pose = () => {
+    const { clientWidth: l, clientHeight: h, videoWidth: vl, videoHeight: vh } = video;
+    if (!l || !h || !vl || !vh) return;
+    const k = Math.min(l / vl, h / vh);
+    video.style.transform = `rotate(${angle}deg) scale(${Math.min(l / (vh * k), h / (vl * k)).toFixed(4)})`;
+  };
+  pose();
+  const ro = new ResizeObserver(pose);
+  ro.observe(video);
+  suiviPivot.set(video, ro);
+}
 
 function LiveAmbient({
   playerRef,
@@ -1687,15 +1713,7 @@ function CenterPlayButton({
         aria-label={t("player.loading", { defaultValue: "Loading" })}
         role="status"
       >
-        <div
-          className="animate-spin rounded-full"
-          style={{
-            width: 44,
-            height: 44,
-            border: "3px solid rgba(255,255,255,0.18)",
-            borderTopColor: "#E94560",
-          }}
-        />
+        <Roue />
       </div>
     );
   }
@@ -2223,6 +2241,16 @@ export default function UniversalPlayer({
   // itself is defined further down (it needs late-bound helpers like
   // subtitle track selection) and published into this ref; until then / on the
   // iframe path the ref is null and the listener no-ops.
+  /* Ce que la touche vient de changer, au centre de la video. */
+  const [indication, setIndication] = useState<IndicationClavier>(null);
+  const indicationFin = useRef(0);
+  const sautRef = useRef({ a: 0, total: 0 });
+  const indique = (icone: NomIcone, texte: string) => {
+    window.clearTimeout(indicationFin.current);
+    setIndication({ cle: Date.now(), icone, texte });
+    indicationFin.current = window.setTimeout(() => setIndication(null), INDICATION_MS);
+  };
+  useEffect(() => () => window.clearTimeout(indicationFin.current), []);
   const surTeleRef = useRef(false);
   const runActionRef = useRef<((action: ShortcutAction) => void) | null>(null);
   useEffect(() => {
@@ -2332,6 +2360,24 @@ export default function UniversalPlayer({
     isIOS ||
     (typeof window !== "undefined" &&
       !!window.matchMedia?.("(pointer: coarse)").matches);
+  /* Touches « precedent / suivant » du clavier. Pas au doigt : sur l'ecran verrouille d'un
+     telephone, elles prendraient la place des boutons avancer et reculer. */
+  useEffect(() => {
+    const ms = navigator.mediaSession;
+    if (!ms || isTouch) return;
+    const pose = (quoi: MediaSessionAction, href?: string | null) => {
+      try {
+        ms.setActionHandler(quoi, href ? () => navigateToEpisode(router, href, isFullscreenRef.current) : null);
+      } catch {}
+    };
+    pose("previoustrack", prevEpisodeHref);
+    pose("nexttrack", nextEpisodeHref);
+    return () => {
+      pose("previoustrack");
+      pose("nexttrack");
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prevEpisodeHref, nextEpisodeHref, isTouch]);
   // FULLSCREEN. Not Vidstack's: the screen is taken on <html> and the player
   // fills it via CSS (`aniscroll-player-fs`) — see lib/player/playerFullscreen
   // for why (short version: the player element is remounted per episode, and a
@@ -6739,18 +6785,14 @@ export default function UniversalPlayer({
   }
 
   if (wantsClientExtract && clientStatus !== "ok") {
-    return (
-      <div className="flex-center aspect-video w-full h-full bg-black text-white/40 font-karla">
-        {t("player.loading")}
-      </div>
-    );
+    return <Attente />;
   }
 
   if (streamData?.error || (!bestStream && !iframeSrc)) {
     return (
-      <div className="flex-center aspect-video w-full h-full bg-black text-white/50 font-karla">
-        Source unavailable
-      </div>
+      <Attente>
+        <p>{t("player.sourceUnavailable")}</p>
+      </Attente>
     );
   }
 
@@ -7011,6 +7053,19 @@ export default function UniversalPlayer({
     if (target) video.currentTime = target.end;
   };
 
+  const ditVolume = (v: HTMLVideoElement) => {
+    const muet = v.muted || v.volume === 0;
+    indique(muet ? "muted" : v.volume < 0.5 ? "volumeLow" : "volumeHigh", muet ? t("player.muted") : `${Math.round(v.volume * 100)} %`);
+  };
+  const ditVitesse = (r: number) => indique("avance", `${String(r).replace(".", i18n.language?.startsWith("fr") ? "," : ".")}×`);
+  /** Les appuis qui se suivent s'additionnent : +5 s, +10 s, +15 s. */
+  const ditSaut = (pas: number) => {
+    const suite = sautRef.current;
+    const total = Date.now() - suite.a < INDICATION_MS && suite.total * pas > 0 ? suite.total + pas : pas;
+    sautRef.current = { a: Date.now(), total };
+    indique(total < 0 ? "rewind" : "forward", `${total < 0 ? "−" : "+"}${Math.abs(total)} s`);
+  };
+
   const runAction = (action: ShortcutAction) => {
     const player = playerRef.current;
     const video = getVideo();
@@ -7030,7 +7085,11 @@ export default function UniversalPlayer({
         navigateToEpisode(router, nextEpisodeHref, isFullscreenRef.current);
         break;
       case "mute":
-        if (video) video.muted = !video.muted;
+        if (!video) return;
+        // Un choix du visiteur, meme sans avoir clique le lecteur : il se retient.
+        volArmedRef.current = true;
+        video.muted = !video.muted;
+        ditVolume(video);
         break;
       /* Le pas vient des reglages (1 a 30 s, 5 par defaut). Lu ici et non
          capture dans une dependance : ce gestionnaire est installe une fois
@@ -7038,14 +7097,19 @@ export default function UniversalPlayer({
          deja en memoire — bien moins qu'un reinstallation du handler a chaque
          changement de reglage. */
       case "seekBackward":
-        if (video) video.currentTime = Math.max(0, video.currentTime - pasDeSautRef.current);
+        if (video) {
+          video.currentTime = Math.max(0, video.currentTime - pasDeSautRef.current);
+          ditSaut(-pasDeSautRef.current);
+        }
         break;
       case "seekForward":
-        if (video)
+        if (video) {
           video.currentTime = Math.min(
             video.duration || Infinity,
             video.currentTime + pasDeSautRef.current,
           );
+          ditSaut(pasDeSautRef.current);
+        }
         break;
       case "frameBackward":
         if (video) {
@@ -7064,18 +7128,25 @@ export default function UniversalPlayer({
         break;
       case "volumeUp":
         if (video) {
+          volArmedRef.current = true;
           video.muted = false;
           video.volume = Math.min(1, +(video.volume + 0.1).toFixed(2));
+          ditVolume(video);
         }
         break;
       case "volumeDown":
-        if (video) video.volume = Math.max(0, +(video.volume - 0.1).toFixed(2));
+        if (video) {
+          volArmedRef.current = true;
+          video.volume = Math.max(0, +(video.volume - 0.1).toFixed(2));
+          ditVolume(video);
+        }
         break;
       case "rateDown":
         if (video) {
           const r = Math.max(0.25, +(video.playbackRate - 0.25).toFixed(2));
           video.playbackRate = r; // immediate
           onRateChange(r, { request: true }); // persist + keep Vidstack in sync
+          ditVitesse(r);
         }
         break;
       case "rateUp":
@@ -7083,12 +7154,14 @@ export default function UniversalPlayer({
           const r = Math.min(2, +(video.playbackRate + 0.25).toFixed(2));
           video.playbackRate = r;
           onRateChange(r, { request: true });
+          ditVitesse(r);
         }
         break;
       case "rateReset":
         if (video) {
           video.playbackRate = 1;
           onRateChange(1, { request: true });
+          ditVitesse(1);
         }
         break;
       case "toggleAmbient":
@@ -7115,8 +7188,7 @@ export default function UniversalPlayer({
           // Cycle the video rotation 0 → 90 → 180 → 270 → 0. transform is
           // otherwise unused on the <video>.
           const m = video.style.transform.match(/rotate\((\d+)deg\)/);
-          const next = ((m ? parseInt(m[1], 10) : 0) + 90) % 360;
-          video.style.transform = next ? `rotate(${next}deg)` : "";
+          pivote(video, ((m ? parseInt(m[1], 10) : 0) + 90) % 360);
         }
         break;
       case "seekPct10":
@@ -7869,6 +7941,7 @@ export default function UniversalPlayer({
       )}
 
       {gestureHint && playerElState && createPortal(<GestureOverlay hint={gestureHint} />, playerElState)}
+      {indication && playerElState && createPortal(<Indication quoi={indication} />, playerElState)}
 
       {/* Big centred play button — the MANUAL start affordance, shown only when
           autoplay is OFF. One click plays WITH sound. With autoplay ON the video
@@ -8100,7 +8173,7 @@ function IframeEmbed({
         if (chronoRef.current) clearTimeout(chronoRef.current);
       }}
       src={srcFige}
-      className="relative z-10 aspect-video h-full w-full bg-black"
+      className="as-lecteur-cadre relative z-10 aspect-video h-full w-full bg-black"
       frameBorder="0"
       scrolling="no"
       allowFullScreen

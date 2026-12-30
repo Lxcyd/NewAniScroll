@@ -6,6 +6,17 @@ megaplay, vidmoly...).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 30/12/2026 (10) - Audit de la page : attentes, erreurs, comportements
+
+- Une seule attente (`Attente.tsx`) a la place de cinq ; squelette de route range comme la vraie page ; iframes aux coins ronds.
+- **Lecteur demonte quand la session arrivait** : `getInfo` vidait la navigation a chaque relance de l'effet. Elle ne se vide plus
+  que si l'episode change.
+- Deux plantages en une seconde laissaient un trou vide : message et « Reessayer » (`PlayerErrorBoundary`, `panne`).
+- **Episode suivant automatique** : partait 30 s avant la fin sans outro connu. Desormais a la vraie fin, ou 5 s de compte a
+  rebours pendant l'outro.
+- Clavier : volume retenu meme sans clic sur le lecteur, indication a l'ecran, touches media precedent / suivant.
+- « Pivoter » reduit l'image couchee au lieu de la rogner. Titre de l'onglet : « Titre · Episode N ».
+
 ## 30/12/2026 (9) - Audit de la page : menus, requetes, repos en pause
 
 - **Menu des sous-titres** : sans `data-placement`, Vidstack le prenait pour son panneau de telephone (centre, 480 px,

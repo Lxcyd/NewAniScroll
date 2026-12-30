@@ -28,6 +28,9 @@ variante, on l'ajoute au composant.
 | Animation d'arrivée d'un badge | [arrivee.tsx](../components/shared/arrivee.tsx) | |
 | Télécommande de la télé (diffusion) | [Telecommande](../components/tele/Telecommande.tsx), réduite : [Reduite](../components/tele/Reduite.tsx) ; moteur : [seance.ts](../lib/tele/seance.ts) | `tele.mjs` |
 | Image au survol de la barre de lecture | [HoverPreview](../components/watch/primary/HoverPreview.tsx) : **ne charge que ce qui est regardé** (l'image visée, puis quatre voisines si la souris s'arrête), s'arrête 1 s après la sortie, 30 morceaux de vidéo au plus par épisode (30/12/2026) | |
+| Attente et erreur du lecteur | [Attente](../components/watch/primary/Attente.tsx) : cadre noir, coins ronds, **une seule roue** (44 px, rose), ou un message et « Réessayer ». Aucun autre écran d'attente dans la page de lecture | |
+| Indication d'une touche (volume, vitesse, avance) | [Indication](../components/watch/primary/Indication.tsx), au centre de la vidéo, moins d'une seconde ; au doigt, c'est [GestureOverlay](../components/watch/primary/GestureOverlay.tsx) | |
+| Épisode suivant automatique | [SkipOverlay](../components/watch/primary/SkipOverlay.tsx) : pendant l'outro, compte à rebours de 5 s avec « Annuler » ; sans outro connu, **à la vraie fin**, jamais avant | |
 | Boucle d'animation du lecteur | [boucle](../lib/player/boucle.ts) : elle **se repose quand il n'y a rien à dessiner**. Jamais de `requestAnimationFrame` sans fin (30/12/2026) | |
 | Barre de progression à capsules, hors du lecteur | [BarreChapitres](../components/tele/BarreChapitres.tsx) | |
 | Boutons d'une carte de notification | `PLEIN` et `DOUX` dans [CarteNotif](../components/notifications/CarteNotif.tsx), icônes : [IconeNotif](../components/notifications/IconeNotif.tsx) ; rose et gris, icône à côté du texte, léger grossissement (4 %) au survol, **ni lueur, ni montée, ni rebond** (Luc, 29/12/2026) | |

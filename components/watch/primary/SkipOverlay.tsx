@@ -25,6 +25,8 @@ const SEGMENT_LABEL_KEY: Record<string, string> = {
 };
 
 const NEXT_EP_TAIL_SECONDS = 30;
+/** Compte a rebours avant l'episode suivant automatique, pendant l'outro. */
+const COMPTE_S = 5;
 // Rate-popup trigger on the final episode. Driven by TIME REMAINING, not a
 // percentage: a flat fraction misfires on short runtimes (88% of a 15min ep
 // fires with ~108s left, which feels early) and on long ones (88% of a 2h film
@@ -412,24 +414,36 @@ export default function SkipOverlay({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, playerPrefs.autoSkipIntro, playerPrefs.autoSkipOutro]);
 
-  /* ── Auto next episode ───────────────────────────────────────────
-     When enabled, advance as soon as the "Next Episode" button would
-     appear (the outro starts, or we're within NEXT_EP_TAIL_SECONDS of the
-     end) — i.e. exactly when `showNext` flips true. Guard with a ref so it
-     fires once. Reset per-episode via nextEpisodeHref. */
+  /* ── Episode suivant automatique ─────────────────────────────────
+     Outro connu : un compte a rebours, avec « Annuler ». Sinon (ou annule, ou
+     outro saute), a la VRAIE fin de la video : partir 30 s avant coupait la
+     derniere scene (30/12/2026). Une seule fois par episode. */
+  const paused = useMediaState("paused", playerRef);
+  const ended = useMediaState("ended", playerRef);
   const autoAdvancedRef = useRef(false);
+  const [annule, setAnnule] = useState(false);
   useEffect(() => {
     autoAdvancedRef.current = false;
+    setAnnule(false);
   }, [nextEpisodeHref]);
+  const auto = playerPrefs.autoNextEpisode && !!nextEpisodeHref;
+  // Un menu ouvert cache le compte : il ne tourne pas dans le dos du visiteur.
+  const compte =
+    auto && isInOutro && !playerPrefs.autoSkipOutro && !annule && !paused && !menuOpen && !externalMenuOpen && !scrubbing;
+  const [reste, setReste] = useState(COMPTE_S);
   useEffect(() => {
-    if (!playerPrefs.autoNextEpisode || !nextEpisodeHref) return;
-    if (autoAdvancedRef.current) return;
-    if (showNext) {
-      autoAdvancedRef.current = true;
-      goToNextEpisode();
-    }
+    setReste(COMPTE_S);
+    if (!compte) return;
+    const id = window.setInterval(() => setReste((n) => n - 1), 1000);
+    return () => window.clearInterval(id);
+  }, [compte]);
+  const partir = auto && ((compte && reste <= 0) || (ended && isNearEnd));
+  useEffect(() => {
+    if (!partir || autoAdvancedRef.current) return;
+    autoAdvancedRef.current = true;
+    goToNextEpisode();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showNext, playerPrefs.autoNextEpisode, nextEpisodeHref]);
+  }, [partir]);
 
   /* ── Rate popup on the final episode ─────────────────────────────
      Surface the rate popup a fixed lead before the end of the last episode
@@ -513,6 +527,16 @@ export default function SkipOverlay({
           <Icone name="next" className="-mr-1 h-5 w-5" />
         </button>
       )}
+      {suivant && compte && (
+        <button
+          type="button"
+          onClick={() => setAnnule(true)}
+          className="aniscroll-skip-btn as-no-live-blur as-touch-44"
+          style={btnStyle}
+        >
+          {t("common.cancel")}
+        </button>
+      )}
       {suivant && (
         <button
           type="button"
@@ -523,7 +547,7 @@ export default function SkipOverlay({
             background: "linear-gradient(135deg, #ff3b5c 0%, #e8294b 100%)",
           }}
         >
-          {t("player.nextEpisodeBtn")}
+          {compte ? t("player.nextEpisodeIn", { n: Math.max(1, reste) }) : t("player.nextEpisodeBtn")}
           <Icone name="next" className="-mr-1 h-5 w-5" />
         </button>
       )}

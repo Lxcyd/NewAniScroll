@@ -40,12 +40,13 @@ const UniversalPlayer = dynamic(
       imageDeLaPage ? (
         <AttenteImage image={imageDeLaPage} />
       ) : (
-        <div className="flex-center aspect-video w-full h-full bg-black rounded-card ring-1 ring-white/5" />
+        <Attente />
       ),
   }
 );
 let imageDeLaPage = null;
 import { AttenteImage } from "@/components/watch/primary/PremiereImage";
+import Attente, { Roue } from "@/components/watch/primary/Attente";
 import { IMAGE_EVENT, abandonneImage, adopteImageDepart, premiereImage } from "@/lib/watch/premiereImage";
 import PlayerErrorBoundary from "@/components/watch/primary/PlayerErrorBoundary";
 import { setPlayerFullscreen } from "@/lib/player/playerFullscreen";
@@ -1908,6 +1909,10 @@ export default function Watch({
   }, [reprendre]);
 
   // ── Episode list + navigation ────────────────────────────────
+  /* La navigation ne se vide que si l'episode change. Videe aussi a l'arrivee de la session ou
+     a une nouvelle tentative, elle demontait le lecteur en pleine lecture (30/12/2026). */
+  useEffect(() => () => setEpisodeNavigation(null), [epiNumber, dub, info?.id]);
+
   useEffect(() => {
     async function getInfo() {
       if (!info || infoPerimee) return;
@@ -2047,9 +2052,6 @@ export default function Watch({
     }
 
     getInfo();
-    return () => {
-      setEpisodeNavigation(null);
-    };
     // `info?.id` is a dependency now that `info` is hydrated client-side — on a
     // cold SSR it arrives after mount, and without it here getInfo() would bail
     // early (if (!info) return) and never re-run, leaving the player stuck.
@@ -3232,6 +3234,21 @@ export default function Watch({
     );
   }, [activeServer, confirmedServers, failedServers]);
 
+  /** Le lecteur a plante deux fois de suite : un message et une sortie, jamais un trou. */
+  const panneLecteur = useCallback(
+    (relance) => (
+      <Attente>
+        <div className="flex flex-col items-center gap-2 px-4 text-center">
+          <p>{t("player.crashed")}</p>
+          <button type="button" onClick={relance} className="text-sm text-as-accent underline">
+            {t("common.retry")}
+          </button>
+        </div>
+      </Attente>
+    ),
+    [t],
+  );
+
   // ── Media Session (OS-level now playing) ────────────────────
   useEffect(() => {
     const mediaSession = navigator.mediaSession;
@@ -3276,10 +3293,12 @@ export default function Watch({
           url: window.location.href,
         });
       } else {
-        alert("Web Share API is not supported in this browser.");
+        await navigator.clipboard.writeText(window.location.href);
+        notify.success(t("anime.linkCopied"));
       }
     } catch (error) {
-      console.error("Error sharing:", error);
+      // Panneau de partage referme : ce n'est pas une erreur.
+      if (error?.name !== "AbortError") console.error("Error sharing:", error);
     }
   };
 
@@ -3396,8 +3415,8 @@ export default function Watch({
       }
       if (imagePrete) return <AttenteImage image={imagePrete} />;
       return (
-        <div className="flex-center aspect-video w-full h-full relative">
-          <SpinLoader />
+        <Attente>
+          <Roue />
           {/* L'image de depart, posee par le script du <head> avant que React
               arrive (lib/watch/earlySource) : il n'y touche pas. */}
           <div
@@ -3407,7 +3426,7 @@ export default function Watch({
             suppressHydrationWarning
             dangerouslySetInnerHTML={{ __html: "" }}
           />
-        </div>
+        </Attente>
       );
     }
 
@@ -3451,7 +3470,7 @@ export default function Watch({
       // for embed-only hosts (vidmoly, voe, streamtape, hianime).
       const playerKey = `${server.id}-${idAnime}-${epiNumber}-${dub ? "dub" : "sub"}`;
       return (
-        <PlayerErrorBoundary key={playerKey} resetKey={playerKey}>
+        <PlayerErrorBoundary key={playerKey} resetKey={playerKey} panne={panneLecteur}>
           <UniversalPlayer
             autoplay={!!autoplay}
             streamData={hlsData}
@@ -3530,7 +3549,7 @@ export default function Watch({
 
     const iframeKey = `${server.id}-${idAnime}-${epiNumber}-${dub ? "dub" : "sub"}`;
     return (
-      <PlayerErrorBoundary key={iframeKey} resetKey={iframeKey}>
+      <PlayerErrorBoundary key={iframeKey} resetKey={iframeKey} panne={panneLecteur}>
         <UniversalPlayer
           streamData={{ iframe: src }}
           poster={posterUrl}
@@ -3553,7 +3572,7 @@ export default function Watch({
     // (which changes on every chat/presence update) — otherwise the player
     // rebuilds on each message, restarting playback and breaking sync.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeServer, episodeNavigation, hlsLoading, hlsData, info, aniId, epiNumber, dub, markFailed, prewarmNext, prepareEpisode, handleServerChange, autoplay, handleEpisodeComplete, isFinalEpisode, isSingleEpisode, handleFinalEpisodeNearEnd, fetchStreamSource, party?.onRemote, party?.broadcast, attenteEpuisee, lecteurDeSecours, reprendre, t, imagePrete]);
+  }, [activeServer, episodeNavigation, hlsLoading, hlsData, info, aniId, epiNumber, dub, markFailed, prewarmNext, prepareEpisode, handleServerChange, autoplay, handleEpisodeComplete, isFinalEpisode, isSingleEpisode, handleFinalEpisodeNearEnd, fetchStreamSource, party?.onRemote, party?.broadcast, party?.amPlaybackBlocked, panneLecteur, attenteEpuisee, lecteurDeSecours, reprendre, t, imagePrete]);
 
   // ── Render ───────────────────────────────────────────────────
   // The Watch-Party panel. Rendered in two places: on mobile it sits in the
@@ -3655,10 +3674,14 @@ export default function Watch({
   /* Une page -18 est cachee tant que le reglage n'est pas LU comme allume : pas un instant de contenu. */
   if (info?.isAdult && showAdult !== true) return <AdultBlocked />;
 
+  const titreOnglet = info?.title
+    ? `${pickTitle(info.title, titlePref)} · ${t("common.episode")} ${numeroAffiche(info.id, Number(epiNumber))}`
+    : "AniScroll";
+
   return (
     <>
       <Head>
-        <title>AniScroll • Beta</title>
+        <title>{titreOnglet}</title>
         {/* Warm DNS + TCP + TLS for the hosts the player is most likely to
             hit, in parallel with the rest of the page render. Saves the
             ~100-300 ms handshake when the actual stream/iframe request
@@ -3705,12 +3728,12 @@ export default function Watch({
         <meta name="keywords"        content="anime, anime streaming, anime streaming website, anime streaming free" />
         <meta name="robots"          content="index, follow" />
         <meta property="og:type"     content="website" />
-        <meta property="og:title"    content={`Watch - ${episodeNavigation?.playing?.title || info?.title?.english}`} />
+        <meta property="og:title"    content={titreOnglet} />
         <meta property="og:description" content={episodeNavigation?.playing?.description || info?.description} />
         <meta property="og:image"    content={episodeNavigation?.playing?.img || info?.bannerImage} />
         <meta property="og:site_name" content="AniScroll" />
         <meta name="twitter:image"   content={episodeNavigation?.playing?.img || info?.bannerImage} />
-        <meta name="twitter:title"   content={`Watch - ${episodeNavigation?.playing?.title || info?.title?.english}`} />
+        <meta name="twitter:title"   content={titreOnglet} />
         <meta name="twitter:description" content={episodeNavigation?.playing?.description || info?.description} />
       </Head>
 
@@ -3940,7 +3963,7 @@ export default function Watch({
                     <h3 className="font-karla text-sm text-white/45 line-clamp-1">
                       {episodeNavigation?.playing?.number ? (
                         <>
-                          {t("common.episode")} {episodeNavigation.playing.number}
+                          {t("common.episode")} {numeroAffiche(info?.id, Number(episodeNavigation.playing.number))}
                           {episodeNavigation.playing.title
                             ? ` · ${fixApostrophes(episodeNavigation.playing.title)}`
                             : ""}
@@ -4168,7 +4191,8 @@ function CarteIndisponible({ nom, secours, onSwitch, onReessayer, t }) {
   const horsLigne =
     typeof navigator !== "undefined" && navigator.onLine === false;
   return (
-    <div className="flex-center aspect-video w-full h-full bg-black text-white/50 font-karla flex-col gap-2 rounded-card ring-1 ring-white/5">
+    <Attente>
+      <div className="flex flex-col items-center gap-2 px-4 text-center">
       <p>
         {horsLigne
           ? t("player.offline")
@@ -4196,48 +4220,7 @@ function CarteIndisponible({ nom, secours, onSwitch, onReessayer, t }) {
           </button>
         )}
       </div>
-    </div>
-  );
-}
-
-function SpinLoader() {
-  return (
-    <div className="pointer-events-none absolute inset-0 z-50 flex h-full w-full items-center justify-center">
-      {/* Le SVG exact de <Spinner> de vidstack (Root/Track/TrackFill, defaut
-          fillPercent 50), recopie ici : l'importer statiquement tirait tout le
-          chunk vidstack (~134 Ko) dans le chargement initial de la page, alors
-          que le lecteur qui en a besoin est un import dynamique. */}
-      <svg
-        width={84}
-        height={84}
-        fill="none"
-        viewBox="0 0 120 120"
-        aria-hidden="true"
-        data-part="root"
-        className="text-white animate-spin opacity-100"
-      >
-        <circle
-          cx="60"
-          cy="60"
-          r="54"
-          stroke="currentColor"
-          strokeWidth={8}
-          data-part="track"
-          className="opacity-25"
-        />
-        <circle
-          cx="60"
-          cy="60"
-          r="54"
-          stroke="currentColor"
-          pathLength="100"
-          strokeWidth={8}
-          strokeDasharray={100}
-          strokeDashoffset={50}
-          data-part="track-fill"
-          className="opacity-75"
-        />
-      </svg>
-    </div>
+      </div>
+    </Attente>
   );
 }

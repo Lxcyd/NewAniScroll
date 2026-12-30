@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { PremiereImage as Image } from "@/lib/watch/premiereImage";
+import { Roue } from "./Attente";
 
 const useLayout = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
@@ -43,10 +44,7 @@ export default function PremiereImage({ image, off = false }: { image: Image; of
       <div ref={ref} className="h-full w-full" />
       {roue && (
         <div className="absolute inset-0 grid place-items-center">
-          <div
-            className="animate-spin rounded-full"
-            style={{ width: 44, height: 44, border: "3px solid rgba(255,255,255,0.18)", borderTopColor: "#E94560" }}
-          />
+          <Roue />
         </div>
       )}
     </div>

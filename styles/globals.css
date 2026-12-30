@@ -1132,6 +1132,49 @@ a {
 .as-image-couvre .vds-buffering-indicator {
   display: none;
 }
+/* La meme roue que partout ailleurs dans le lecteur (Attente.tsx) : 44 px, rose. */
+.vds-player {
+  --media-buffering-size: 44px;
+  --media-buffering-track-fill-color: #e94560;
+  --media-buffering-track-fill-opacity: 1;
+}
+/* Lecteurs en iframe : les memes coins que les autres. */
+.as-lecteur-cadre {
+  border-radius: 12px;
+}
+:fullscreen .as-lecteur-cadre {
+  border-radius: 0;
+}
+/* Ce qu'une touche vient de changer. Joue aussi en animations reduites : il repond a un appui. */
+.as-indication {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 20px;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.62);
+  color: #fff;
+  font-family: var(--font-karla, Karla), sans-serif;
+  font-size: 20px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  animation: as-indique 0.8s ease-out both !important;
+}
+@keyframes as-indique {
+  0%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
 
 /* La vignette elle-meme, dans ce calque. `cover` comme la video. Effacee tant
    que la premiere frame n'est pas PROUVEE vide : sous elle, c'est le fond noir
