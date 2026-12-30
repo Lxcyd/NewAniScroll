@@ -15,6 +15,7 @@
  *  - Around the keyboard: only a small header (shortcut text left; Reset and ✕
  *    close on the right, directly above the board). Nothing else.
  */
+import { useScrollLock } from "@/lib/ui/scrollLock";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -349,15 +350,13 @@ function ShortcutEditorDesktop({ onClose, reglages }: { onClose: () => void; reg
 
   // Lock the page behind the editor: while the overlay is open the underlying
   // page (player + comments) must not scroll on wheel/touch/space/arrows.
+  useScrollLock(true);
   useEffect(() => {
-    const { overflow } = document.body.style;
-    document.body.style.overflow = "hidden";
     const stopScroll = (e: Event) => e.preventDefault();
     // `passive:false` is required or preventDefault() is ignored on wheel/touch.
     window.addEventListener("wheel", stopScroll, { passive: false });
     window.addEventListener("touchmove", stopScroll, { passive: false });
     return () => {
-      document.body.style.overflow = overflow;
       window.removeEventListener("wheel", stopScroll);
       window.removeEventListener("touchmove", stopScroll);
     };

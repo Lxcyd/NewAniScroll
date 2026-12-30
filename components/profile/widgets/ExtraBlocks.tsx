@@ -1,3 +1,4 @@
+import { useScrollLock } from "@/lib/ui/scrollLock";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import { useSheetExit } from "@/lib/mobile/useSheetExit";
 import Sheet from "@/components/mobile/Sheet";
@@ -2448,6 +2449,7 @@ function CommonTitles({
   };
   const sz = COMMON_SIZES[size];
   const touch = useTouchUI();
+  useScrollLock(!touch);
   const exit = useSheetExit(onClose);
 
   useEffect(() => {
@@ -2456,15 +2458,8 @@ function CommonTitles({
       if (e.key === "Escape") onClose();
     };
     document.addEventListener("keydown", onKey);
-    /* La page défile sur <html>, pas sur <body> : `overflow-x: clip` sur html
-       (globals.css) empêche le overflow du body de remonter au viewport, donc
-       bloquer le body ne bloquait rien (04/11/2026, Luc). */
-    const root = document.documentElement;
-    const prev = root.style.overflow;
-    root.style.overflow = "hidden";
     return () => {
       document.removeEventListener("keydown", onKey);
-      root.style.overflow = prev;
     };
   }, [onClose, touch]);
 

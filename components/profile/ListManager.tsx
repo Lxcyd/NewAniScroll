@@ -1,3 +1,4 @@
+import { useScrollLock } from "@/lib/ui/scrollLock";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Sheet from "@/components/mobile/Sheet";
@@ -7,7 +8,7 @@ import { customListColor, LIST_COLORS, STATUS_TO_LIST } from "@/components/anime
 import ColorPicker from "@/components/shared/ColorPicker";
 import Poignee from "@/components/shared/Poignee";
 import { deplace, useTri } from "@/lib/hooks/useTri";
-import { useScrollLock, useSheetPresence } from "./useSheetPresence";
+import { useSheetPresence } from "./useSheetPresence";
 import {
   CUSTOM_STATUS,
   getListRegistry,

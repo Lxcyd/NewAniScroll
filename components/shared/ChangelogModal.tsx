@@ -1,3 +1,4 @@
+import { useScrollLock } from "@/lib/ui/scrollLock";
 import { useEffect, useRef } from "react";
 // @ts-ignore — react-dom types not installed but createPortal is exported
 import { createPortal } from "react-dom";
@@ -87,13 +88,7 @@ function ChangelogOverlay({
   const panelRef = useRef<HTMLDivElement | null>(null);
 
   // Disable page scroll while the modal is open.
-  useEffect(() => {
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = prev;
-    };
-  }, []);
+  useScrollLock(true);
 
   /* « Lecteur de notes » : avoir lu le changelog JUSQU'EN BAS.
      Surveille sur le panneau, avec une tolerance de deux pixels -- un arrondi

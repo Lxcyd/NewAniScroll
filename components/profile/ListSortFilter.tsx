@@ -1,10 +1,11 @@
+import { useScrollLock } from "@/lib/ui/scrollLock";
 import { Plage } from "@/components/shared/Curseur";
 import { startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Sheet from "@/components/mobile/Sheet";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import { useTranslation } from "react-i18next";
-import { useScrollLock, useSheetPresence } from "./useSheetPresence";
+import { useSheetPresence } from "./useSheetPresence";
 import { countryLabel, prettyFormat, prettySource, statusLabel } from "@/components/anime/v2/helpers";
 import {
   AIR_STATUSES,

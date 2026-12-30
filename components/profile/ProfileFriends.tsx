@@ -1,3 +1,4 @@
+import { useScrollLock } from "@/lib/ui/scrollLock";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import { useSheetExit } from "@/lib/mobile/useSheetExit";
 import Sheet from "@/components/mobile/Sheet";
@@ -364,6 +365,7 @@ function AddDialog({ onClose }: { onClose: () => void }) {
   const [tick, setTick] = useState(0);
   const [shown, setShown] = useState(false);
   const touch = useTouchUI();
+  useScrollLock(!touch);
   const exit = useSheetExit(onClose);
 
   useEffect(() => {

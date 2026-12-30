@@ -1,3 +1,4 @@
+import { useScrollLock } from "@/lib/ui/scrollLock";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import { pushLayer } from "@/lib/mobile/backStack";
 import { CSSProperties, useEffect, useMemo, useRef, useState } from "react";
@@ -298,14 +299,11 @@ export default function ScoresTab({ info, seasonList }: Props) {
       if (e.key === "Escape") setFullscreen(false);
     };
     window.addEventListener("keydown", onKey);
-    // Lock body scroll while the overlay is open.
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
     return () => {
       window.removeEventListener("keydown", onKey);
-      document.body.style.overflow = prev;
     };
   }, [fullscreen]);
+  useScrollLock(fullscreen && !touch);
 
   // The grid itself (table for multi-season, rows for single season). Wrapped by
   // PanZoom so it can be dragged + zoomed, both inline and in fullscreen.

@@ -6,6 +6,13 @@ ani.zip, Fribb).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 30/12/2026 (10) - Rien ne défile derrière une fenêtre
+
+Fenêtre ouverte (« i », réglages communs, connexion, changelog, ma liste, note…), la page défilait encore derrière sur PC. `AdaptiveDialog`
+ne bloquait rien, et les autres posaient `overflow: hidden` sur `<body>`, sans effet : c'est `<html>` qui défile. Un seul verrou compté,
+`useScrollLock` (`lib/ui/scrollLock.ts`, sorti du profil), sert partout ; le panneau de droite est figé en CSS (`[data-fenetres]`).
+Au doigt, `lib/mobile/dialogLock` le faisait déjà. Essai : `tools/browser-check/verrou.mjs`.
+
 ## 30/12/2026 (9) - Paramètres : tout s'assombrit et se floute derrière une fenêtre
 
 Une fenêtre ouverte depuis les paramètres n'assombrissait que la page, jamais le panneau de droite, et ne floutait rien. Son voile

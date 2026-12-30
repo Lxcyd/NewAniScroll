@@ -20,6 +20,7 @@
  * avancement qu'on n'a pas mesuré serait un chiffre faux.
  */
 
+import { useScrollLock } from "@/lib/ui/scrollLock";
 import { memo, startTransition, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Freeze } from "@/lib/profile/useKeepAliveTabs";
 import { BadgeViewSkeleton } from "./TabSkeletons";
@@ -57,7 +58,7 @@ import { Dropdown } from "./WidgetSettings";
 import BadgeDefs from "./badges/BadgeDefs";
 import BadgeToken from "./badges/BadgeToken";
 import ViewSwitch, { VIEWS, type View } from "./ViewSwitch";
-import { useScrollLock, useSheetPresence } from "./useSheetPresence";
+import { useSheetPresence } from "./useSheetPresence";
 import { RARITY, RING_HUE, ringSwatch } from "./badges/rarity";
 
 type Filter = "all" | "got" | "todo";

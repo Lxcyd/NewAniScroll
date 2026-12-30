@@ -1,3 +1,4 @@
+import { useScrollLock } from "@/lib/ui/scrollLock";
 import { ReactNode, useEffect } from "react";
 import { usePresence } from "@/lib/hooks/usePresence";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
@@ -52,6 +53,7 @@ export default function AdaptiveDialog({
 }: Props) {
   const touch = useTouchUI();
   const presence = usePresence(open);
+  useScrollLock(open && !touch);
 
   useEffect(() => {
     if (!open || touch || !escape || !dismissible) return;

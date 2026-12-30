@@ -7355,6 +7355,10 @@ html[data-dock-moyen] .as-settings-bar {
     right: 0 !important; /* sans quoi `[data-dock]` l'arrete au bord du panneau */
     z-index: 10065 !important;
   }
+  /* Le panneau ne défile pas non plus, même aux flèches du clavier (la page : lib/ui/scrollLock). */
+  body:has([data-fenetres] > .fixed.inset-0) .as-panneau [data-defile] {
+    overflow: hidden;
+  }
 }
 /* Les filtres, chacun a la couleur de ses cartes ; ils arrivent l'un apres l'autre. */
 .as-filtre {

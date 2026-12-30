@@ -79,7 +79,7 @@ construit depuis `git log --since=<derniere release>`.
 | Apercu au survol & bandes-annonces | [`devlog/preview.md`](preview.md) | 34 | carte de survol, trailer, lumiere d'ambiance, blocage YouTube |
 | Lecteur video & lecteurs distants | [`devlog/player.md`](player.md) | 60 | raccourcis, toasts, autoplay, plein ecran, w2g, lecteurs distants |
 | Detecteur OP/ED | [`devlog/oped.md`](oped.md) | 14 | tools/opening-detector (v1) et opening-detector-v2, replis, audits, lots de mesure |
-| Pages, saisons, relations & sources de donnees | [`devlog/site.md`](site.md) | 52 | saisons, graphe de franchise, hero, navbar, TMDB/fanart/ani.zip |
+| Pages, saisons, relations & sources de donnees | [`devlog/site.md`](site.md) | 53 | saisons, graphe de franchise, hero, navbar, TMDB/fanart/ani.zip |
 | Infra, cout, cache & releases | [`devlog/infra.md`](infra.md) | 18 | Upstash, Fluid CPU, crons, usage-monitor, analytics, releases |
 | Mobile & tablette | [`devlog/mobile.md`](mobile.md) | 57 | kit, gestes, panneaux du bas, bancs de test ; le mode d'emploi est dans `docs/mobile/` |
 | Comptes, identite & sauvegarde | [`devlog/comptes.md`](comptes.md) | 6 | invite local, compte AniScroll, lien AniList, cloudSync, sessions, onglet Users |
@@ -310,6 +310,7 @@ construit depuis `git log --since=<derniere release>`.
 
 ### Pages, saisons, relations & sources de donnees — [`devlog/site.md`](site.md)
 
+- 2026-12-30 (10) — **Rien ne défile derrière une fenêtre** : un seul verrou, `lib/ui/scrollLock.ts` → [site](site.md)
 - 2026-12-30 (9) — **Paramètres : tout l'écran assombri et flouté derrière une fenêtre**, panneau compris (`[data-fenetres]`) → [site](site.md)
 - 2026-12-30 (6) — **Steel Ball Run : une saison 7 de 12 épisodes, avec ses images** : fiches AniList réunies à l'écran (`saisonsFusionnees.ts`) → [site](site.md)
 - 2026-12-30 — **Accueil : cartes « Pour toi » à glisser, image fixe des playlists, images d'épisodes des amis** → [site](site.md)

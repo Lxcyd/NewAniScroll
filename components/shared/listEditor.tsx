@@ -1,3 +1,4 @@
+import { useScrollLock } from "@/lib/ui/scrollLock";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import Sheet from "@/components/mobile/Sheet";
 import { useEffect, useState, useCallback, useRef } from "react";
@@ -312,13 +313,7 @@ const ListEditor: React.FC<ListEditorProps> = ({
   }, [statusOpen]);
 
   // Lock body scroll while the editor is open.
-  useEffect(() => {
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = prev;
-    };
-  }, []);
+  useScrollLock(!touch);
 
   const clampScore = (n: number) => Math.max(0, Math.min(10, Math.round(n * 2) / 2));
   const changeScore = (delta: number) => setScore((s) => clampScore(s + delta));

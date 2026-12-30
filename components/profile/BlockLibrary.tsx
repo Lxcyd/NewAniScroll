@@ -1,3 +1,4 @@
+import { useScrollLock } from "@/lib/ui/scrollLock";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import Sheet from "@/components/mobile/Sheet";
 import { useEffect } from "react";
@@ -41,6 +42,7 @@ export default function BlockLibrary({
 }: Props) {
   const { t } = useTranslation();
   const touch = useTouchUI();
+  useScrollLock(open && !touch);
 
   // Échap ferme, comme toutes les autres surfaces modales du site.
   useEffect(() => {

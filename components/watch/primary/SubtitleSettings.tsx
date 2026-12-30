@@ -1,3 +1,4 @@
+import { useScrollLock } from "@/lib/ui/scrollLock";
 import { Curseur } from "@/components/shared/Curseur";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import Sheet from "@/components/mobile/Sheet";
@@ -146,6 +147,7 @@ export default function SubtitleSettings({
   }, []);
 
   const touch = useTouchUI();
+  useScrollLock(open && !touch);
   if (!open && !touch) return null;
 
   const update = (patch: Partial<Settings>) => setS((p) => ({ ...p, ...patch }));

@@ -1,3 +1,4 @@
+import { useScrollLock } from "@/lib/ui/scrollLock";
 import { useAniList } from "@/lib/anilist/useAnilist";
 import { useWatchProvider } from "@/lib/context/watchPageProvider";
 import { upsertLocalEntry } from "@/lib/list/localList";
@@ -24,6 +25,7 @@ type Props = {
 export default function RateModal({ toggle, setToggle, session }: Props) {
   const { t, i18n } = useTranslation();
   const touch = useTouchUI();
+  useScrollLock(toggle && !touch);
   const { markComplete } = useAniList(session);
   const { dataMedia } = useWatchProvider();
 

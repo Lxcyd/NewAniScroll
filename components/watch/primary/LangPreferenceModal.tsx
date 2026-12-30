@@ -32,6 +32,7 @@
  * carte. Les fleches restent le repli clavier / petit ecran.
  */
 
+import { useScrollLock } from "@/lib/ui/scrollLock";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import Sheet from "@/components/mobile/Sheet";
 import { useEffect, useRef, useState } from "react";
@@ -229,6 +230,7 @@ export default function LangPreferenceModal({
   }, [open, row]);
 
   const touch = useTouchUI();
+  useScrollLock(open && !touch);
   if (!open && !touch) return null;
 
   const step = slotW + GAP;

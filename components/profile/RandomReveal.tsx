@@ -1,3 +1,4 @@
+import { useScrollLock } from "@/lib/ui/scrollLock";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Sheet from "@/components/mobile/Sheet";
@@ -7,7 +8,7 @@ import { useTranslation } from "react-i18next";
 import { prettyFormat } from "@/components/anime/v2/helpers";
 import { animeHref } from "@/lib/prefs/clickTarget";
 import type { ProfileEntry } from "@/lib/profile/types";
-import { useScrollLock, useSheetPresence } from "./useSheetPresence";
+import { useSheetPresence } from "./useSheetPresence";
 
 /**
  * LA FICHE DU TITRE TIRÉ AU HASARD (20/11/2026, Luc, proposition 01 de

@@ -109,6 +109,9 @@ variante, on l'ajoute au composant.
 
 - Toujours `AdaptiveDialog` : centrée sur PC, elle monte du bas au doigt.
 - Un clic à côté ferme, sauf si un choix est obligatoire (`dismissible={false}`).
+- **La page ne défile jamais derrière une fenêtre** (Luc, 30/12/2026) : `AdaptiveDialog` s'en charge ; une fenêtre à part appelle
+  [useScrollLock](../lib/ui/scrollLock.ts). Jamais `body.style.overflow` : c'est `<html>` qui défile, ça ne bloque rien.
+  Derrière une fenêtre de `<Fenetres>`, le panneau de droite est figé aussi. Essai : `tools/browser-check/verrou.mjs`.
 - **Une seule fenêtre de réglages à la fois** (27/12/2026, Luc) : toute fenêtre ouverte depuis les paramètres, « i »
   compris, appelle [useUneSeule](../lib/ui/uneSeule.ts) ; la précédente se ferme.
 - **Derrière une fenêtre de réglages, tout l'écran s'assombrit et se floute** (Luc, 30/12/2026), panneau de droite
