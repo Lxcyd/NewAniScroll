@@ -6,6 +6,13 @@ megaplay, vidmoly...).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 30/12/2026 (12) - Sous-titres : « Autres langues », et AniZone hors ligne
+
+- Menu : francais, anglais, puis « Autres langues » au-dela de 5 pistes (`partageLangues`). Les index restent ceux de la liste recue.
+- **AniZone n'a que fr/en chez nous** : `LANGUES_ST` (lib/anizone/core.mjs) ecarte les autres a la capture, faute de place dans Turso.
+- **`anizone.to` n'existe plus dans le DNS** (NXDOMAIN chez Cloudflare et Google, 30/12 a 19 h 45 UTC ; le passage de 16 h marchait).
+  Son CDN repond encore, donc les episodes ranges se lisent. Impossible de relire les pages pour ajouter des langues.
+
 ## 31/12/2026 (2) - Animations manquantes du lecteur
 
 Releve sur dev, interaction par interaction, avec les animations reduites du PC de Luc (evenements `transitionrun` et `animationstart`) :

@@ -1595,6 +1595,7 @@ a {
   height: auto;
   transition: none;
 }
+.as-menu-st[data-placement][data-section],
 .vds-settings-menu-items[data-placement][data-pret] {
   height: var(--menu-height, auto);
   transition: height 0.16s cubic-bezier(0.22, 1, 0.36, 1);
@@ -1632,6 +1633,19 @@ a {
 .vds-settings-menu-items[data-retour] > .as-reglages-bas > *,
 .vds-settings-menu-items[data-retour] > .vds-menu > .vds-menu-button {
   animation: as-section-revient 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* Le menu des sous-titres (MenuSousTitres) glisse pareil vers « Autres langues » et au retour. */
+.as-menu-st[data-section="langues"] > * > .as-menu-row,
+.as-menu-st[data-section="langues"] > .vds-radio-group,
+.as-langues {
+  animation: as-section-entre 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.as-menu-st[data-section="liste"] > * > .as-menu-row,
+.as-menu-st[data-section="liste"] > .vds-radio-group {
+  animation: as-section-revient 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.as-menu-st {
+  overflow-x: hidden;
 }
 @keyframes as-section-entre {
   from { opacity: 0; transform: translate3d(28px, 0, 0); }

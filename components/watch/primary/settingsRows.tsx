@@ -190,3 +190,113 @@ export function SettingsRadioRow({ label, checked, onSelect }: { label: string; 
     </div>
   );
 }
+
+// Row injected into Vidstack's Settings menu (above Speed/Quality/Captions).
+// Mirrors the visual style of `.vds-menu-button` so it doesn't look bolted on.
+// We render with role=menuitemcheckbox + aria-checked so screen readers announce
+// the toggle state correctly.
+// Navigational row that opens a sub-panel inside the Settings menu (mirrors how
+// Speed / Quality drill into their own panel). Shows a trailing chevron and,
+// optionally, the current value as a hint — same chrome as the toggle rows.
+export function SettingsSubmenuRow({
+  label,
+  hint,
+  toggle,
+  onOpen,
+  icon,
+  Dessin,
+}: {
+  label: string;
+  hint?: string;
+  /** Shortcut switch before the chevron: the pill toggles, the rest of the
+   *  row still opens the sub-panel. */
+  toggle?: { enabled: boolean; onToggle: (next: boolean) => void; label: string };
+  onOpen: () => void;
+  icon?: NomIcone;
+  /** Une icone de Vidstack, a la place d'une des notres. */
+  Dessin?: React.ComponentType<{ className?: string }>;
+}) {
+  return (
+    <div
+      role="menuitem"
+      tabIndex={0}
+      onClick={(e) => {
+        e.stopPropagation();
+        onOpen();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onOpen();
+        }
+      }}
+      className="vds-menu-button as-menu-row"
+      style={{ display: "flex", alignItems: "center", cursor: "pointer", userSelect: "none" }}
+    >
+      {Dessin ? <Dessin className="as-ligne-ic" /> : icon && <Icone name={icon} className="as-ligne-ic" />}
+      <span style={{ flex: 1 }}>{label}</span>
+      {hint && (
+        <span style={{ opacity: 0.6, marginRight: 4, fontSize: "0.92em" }}>{hint}</span>
+      )}
+      {toggle && (
+        <span
+          role="switch"
+          aria-checked={toggle.enabled}
+          aria-label={toggle.label}
+          tabIndex={0}
+          onClick={(e) => {
+            e.stopPropagation();
+            toggle.onToggle(!toggle.enabled);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              e.stopPropagation();
+              toggle.onToggle(!toggle.enabled);
+            }
+          }}
+          // Wider hit area than the 28 px pill, so a near miss doesn't open
+          // the sub-panel instead.
+          style={{ display: "flex", padding: "6px 4px", margin: "-6px 2px -6px 0" }}
+        >
+          <TogglePill enabled={toggle.enabled} />
+        </span>
+      )}
+      {/* chevron-right */}
+      <Icone name="chevronRight" className="as-ligne-chevron" />
+    </div>
+  );
+}
+
+// Header row of a sub-panel: a back arrow + title that returns to the main
+// Settings list. Matches Vidstack's own submenu back affordance.
+export function SettingsSubmenuHeader({ label, onBack }: { label: string; onBack: () => void }) {
+  return (
+    <div
+      role="menuitem"
+      tabIndex={0}
+      onClick={(e) => {
+        e.stopPropagation();
+        onBack();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onBack();
+        }
+      }}
+      className="vds-menu-button as-menu-row"
+      style={{
+        display: "flex",
+        alignItems: "center",
+        cursor: "pointer",
+        userSelect: "none",
+        fontWeight: 600,
+      }}
+    >
+      {/* chevron-left */}
+      <Icone name="chevronLeft" className="as-ligne-ic" />
+      <span style={{ flex: 1 }}>{label}</span>
+    </div>
+  );
+}
