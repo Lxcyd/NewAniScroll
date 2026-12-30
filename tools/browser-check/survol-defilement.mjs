@@ -9,11 +9,12 @@ import { join } from "node:path";
 const [site] = process.argv.slice(2);
 const PORT = 9367;
 const dors = (ms) => new Promise((r) => setTimeout(r, ms));
-const chrome = spawn(process.platform === "win32" ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "/usr/bin/google-chrome-stable", ["--headless=new", `--remote-debugging-port=${PORT}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), "cdp-"))}`, "--no-first-run", "--disable-gpu", "--mute-audio", "--window-size=1600,900"], { stdio: "ignore" });
+const chrome = spawn(process.platform === "win32" ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "/usr/bin/google-chrome-stable", ["--headless=new", `--remote-debugging-port=${PORT}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), "cdp-"))}`, "--no-first-run", "--disable-gpu", "--mute-audio", "--window-size=1600,900", "--blink-settings=primaryPointerType=4,availablePointerTypes=4,primaryHoverType=2,availableHoverTypes=2"], { stdio: "ignore" });
 for (let i = 0; i < 60; i++) { try { await fetch(`http://127.0.0.1:${PORT}/json/version`); break; } catch { await dors(300); } }
 const tab = await fetch(`http://127.0.0.1:${PORT}/json/new?about:blank`, { method: "PUT" }).then((r) => r.json());
 const ws = new WebSocket(tab.webSocketDebuggerUrl);
 await new Promise((r) => (ws.onopen = r));
+process.on("exit", () => chrome.kill());
 let n = 0; const wait = new Map();
 ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id) { wait.get(d.id)?.(d); wait.delete(d.id); } };
 const cdp = (method, params = {}) => new Promise((res) => { const k = ++n; wait.set(k, res); ws.send(JSON.stringify({ id: k, method, params })); });
@@ -25,7 +26,8 @@ const souris = async (x, y) => {
   pos = { x, y };
 };
 const molette = async (dx, dy, fois) => { for (let i = 0; i < fois; i++) { await cdp("Input.dispatchMouseEvent", { type: "mouseWheel", ...pos, deltaX: dx, deltaY: dy }); await dors(40); } };
-const ouverte = () => ev(`!!document.querySelector("[data-preview-popup]")`);
+// Pas [data-preview-popup] : le lecteur cache le porte aussi, en permanence.
+const ouverte = () => ev(`!!document.querySelector(".as-preview-root")`);
 const dessous = () => ev(`document.elementFromPoint(${pos.x}, ${pos.y})?.closest("[data-anime-preview]")?.getAttribute("data-anime-preview") ?? null`);
 /** Les affiches entierement a l'ecran, hors de toute superposition. */
 const affiches = () => ev(`[...document.querySelectorAll("[data-anime-preview]")].map((a) => { const r = a.getBoundingClientRect(); return { id: a.getAttribute("data-anime-preview"), x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width, h: r.height, ok: a.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) }; }).filter((a) => a.ok && a.w > 90 && a.h > 120 && a.x > 150 && a.x < innerWidth - 150 && a.y > 150 && a.y < innerHeight - 150)`);
@@ -37,9 +39,12 @@ const dit = (nom, vu, voulu, sous) => {
 };
 
 for (const c of ["Runtime.enable", "Page.enable"]) await cdp(c);
+const { userAgent } = (await cdp("Browser.getVersion")).result;
+await cdp("Network.setUserAgentOverride", { userAgent: userAgent.replace("HeadlessChrome", "Chrome") });
 await cdp("Page.navigate", { url: site + "/fr" });
-await dors(9000);
-await ev(`[...document.querySelectorAll('[role=dialog] button')].find(b => /Compris/.test(b.innerText))?.click()`);
+for (let i = 0; i < 60 && !(await ev(`document.querySelectorAll("[data-anime-preview]").length > 10`)); i++) await dors(250);
+await dors(3000);
+await ev(`[...document.querySelectorAll('[role=dialog] button')].find(b => /Compris|Got it/.test(b.innerText))?.click()`);
 await dors(1000);
 
 // 1. Molette verticale : on defile curseur immobile jusqu'a tomber sur une affiche.
@@ -59,9 +64,13 @@ dit("vrai mouvement puis arret", await ouverte(), true, sous);
 // 3. Defilement horizontal dans un carrousel.
 await souris(5, 5); await dors(700);
 let a = (await affiches())[0];
+if (!a) { console.log("aucune affiche a l'ecran : page de controle ?"); process.exit(2); }
 await souris(a.x, a.y);
 const avant = await dessous();
-await molette(120, 0, 5); await dors(1800);
+await molette(120, 0, 5); await dors(500);
+// Arret entre deux affiches : petits crans jusqu'a en avoir une dessous.
+for (let i = 0; i < 8 && !(await dessous()); i++) { await molette(30, 0, 1); await dors(350); }
+await dors(1500);
 const apres = await dessous();
 console.log(`   carrousel : ${avant} -> ${apres}`);
 dit("arret apres defilement horizontal", await ouverte(), false, avant === apres ? null : apres);
