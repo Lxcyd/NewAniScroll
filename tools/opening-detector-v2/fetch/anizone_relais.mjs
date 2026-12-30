@@ -52,7 +52,24 @@ async function chrome() {
   console.log(`[relais] chrome : « ${titre} »`);
   if (!/— AniZone/i.test(titre)) return void (await fin());
   const b = await chromium.connectOverCDP(`http://127.0.0.1:${p}`);
-  return { page: b.contexts()[0].pages()[0], fin };
+  const page = b.contexts()[0].pages()[0];
+  return { page, fin, code: await codes(page) };
+}
+
+/** Le vrai code d'une reponse que la page n'a pas le droit de lire. Leur CDN n'autorise
+ *  anizone.to que sur ses 200 : un 404 y est un « Failed to fetch », comme un refus. Le
+ *  29/12/2026, une video effacee (59088 ep 3) a ainsi use les 8 sorties d'une machine. */
+async function codes(page) {
+  const ids = new Map(), vus = new Map();
+  const garde = (m, k, v) => { m.set(k, v); if (m.size > 500) m.delete(m.keys().next().value); };
+  const cdp = await page.context().newCDPSession(page);
+  cdp.on("Network.requestWillBeSent", (e) => garde(ids, e.request.url, e.requestId));
+  cdp.on("Network.responseReceivedExtraInfo", (e) => garde(vus, e.requestId, e.statusCode));
+  await cdp.send("Network.enable");
+  return async (url) => {
+    await dors(300); // les evenements arrivent a part
+    return vus.get(ids.get(url)) || 0;
+  };
 }
 
 async function ouvre() {
@@ -105,7 +122,10 @@ async function lit(url) {
       if (r.s !== 403) return { s: r.s, d: Buffer.from(r.b, "base64") };
       console.log("[relais] 403");
     } catch (e) {
-      console.log(`[relais] ${e.message.split("\n")[0]}`);
+      if (nav !== n) { essai--; continue; } // Chrome ferme par une autre demande : pas notre echec (borne par RENOUVEAUX)
+      const s = await n.code(url);
+      console.log(`[relais] ${e.message.split("\n")[0]}${s ? ` (${s})` : ""}`);
+      if (s >= 400 && s !== 403) return { s, d: Buffer.from("illisible") }; // le fichier, pas la machine
     }
     await change(n);
   }

@@ -343,16 +343,31 @@ jobs:
       - name: mesure
         working-directory: code/tools/opening-detector-v2
         run: |
-          xvfb-run -a -s "-screen 0 1366x768x24" node fetch/anizone_relais.mjs > /tmp/relais.log 2>&1 &
-          for i in $(seq 1 5); do curl -s --max-time 150 http://127.0.0.1:8765/ | grep -q pret && break; sleep 5; done
+          # Machine refusee : 10 min de repos, une autre sortie Tor, et elle finit sa part (2 fois au plus).
           set +e
-          python lot.py --anime-list "$GITHUB_WORKSPACE/data/catalogue.json" --out "$GITHUB_WORKSPACE/data/catalogue" \
-            --hosts anizone --no-archive --no-canary --sans-pause --compact --workers 2 \
-            --tranche "${{ matrix.k }}/3" --max-mesures "${{ needs.partage.outputs.az }}" --max-minutes "${{ needs.partage.outputs.minutes }}" > /tmp/lot.log 2>&1
-          echo "code de sortie : $?"
-          grep -E 'ep[0-9]+ |\[refus\]|fini|arret|!!' /tmp/lot.log | tail -40
-          grep -cE ' ep[0-9]+ .* anizone:|vostfr anizone:' /tmp/lot.log | xargs echo "lignes AniZone :"
-          pkill -TERM -f anizone_relais.mjs || true; sleep 3; tail -20 /tmp/relais.log
+          part=${{ needs.partage.outputs.az }}; fait=0
+          fin=$(( $(date +%s) + 60 * ${{ needs.partage.outputs.minutes }} ))
+          for tour in 1 2 3; do
+            xvfb-run -a -s "-screen 0 1366x768x24" node fetch/anizone_relais.mjs > /tmp/relais.log 2>&1 &
+            for i in $(seq 1 5); do curl -s --max-time 150 http://127.0.0.1:8765/ | grep -q pret && break; sleep 5; done
+            python lot.py --anime-list "$GITHUB_WORKSPACE/data/catalogue.json" --out "$GITHUB_WORKSPACE/data/catalogue" \
+              --hosts anizone --no-archive --no-canary --sans-pause --compact --workers 2 \
+              --tranche "${{ matrix.k }}/3" --max-mesures "$((part - fait))" --max-minutes "$(( (fin - $(date +%s)) / 60 ))" > /tmp/lot.log 2>&1
+            echo "tour $tour, code de sortie : $?"
+            grep -E 'ep[0-9]+ |\[refus\]|fini|arret|!!' /tmp/lot.log | tail -40
+            grep -m1 -A25 'Traceback' /tmp/lot.log
+            grep -cE ' ep[0-9]+ .* anizone:|vostfr anizone:' /tmp/lot.log | xargs echo "lignes AniZone :"
+            pkill -TERM -f anizone_relais.mjs; sleep 3; tail -20 /tmp/relais.log
+            n=$(grep -oP 'arret : anizone refuse cette machine apres \K[0-9]+' /tmp/lot.log | tail -1)
+            [ -n "$n" ] || break
+            fait=$((fait + n))
+            if [ "$tour" = 3 ] || [ "$fait" -ge "$part" ] || [ $((fin - $(date +%s))) -lt 2400 ]; then break; fi
+            echo "machine refusee apres $fait mesures sur $part : nouvelle sortie dans 10 min"
+            sleep 600
+            sudo systemctl restart tor
+            for i in $(seq 1 30); do curl -s --max-time 10 --socks5-hostname 127.0.0.1:9050 https://check.torproject.org/api/ip && break; sleep 3; done
+          done
+          true
       - name: ecrire les resultats
         if: ${{ !cancelled() }}
         working-directory: data
@@ -377,24 +392,28 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      TITRE: "AniZone : detection des generiques freinee"
+      TITRE: "AniZone : detection des generiques freinee ou a l'arret"
       FREIN: ${{ needs.partage.outputs.az_frein }}
       PREVU: ${{ needs.partage.outputs.az }}
     steps:
       - run: |
-          n=0
+          n=0; r=0
           if [ "$PREVU" -gt 0 ]; then
             git clone -q --depth 60 -b oped-data "https://x-access-token:$GH_TOKEN@github.com/$GH_REPO" d && cd d
             for c in $(git log --format=%h --grep="run $GITHUB_RUN_ID" --grep="AniZone" --all-match); do
               x=$(git show "$c" --format= | grep '^+{"partiel"' | grep -c '"anizone": *{"duration"' || true); n=$((n + x))
+              x=$(git show "$c" --format= | grep '^+{"partiel"' | grep -c 'anizone refuse cette machine' || true); r=$((r + x))
             done
           fi
-          echo "prevu $PREVU par machine, mesure $n, frein $FREIN" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "prevu $PREVU par machine, mesure $n, refus $r, frein $FREIN" | tee -a "$GITHUB_STEP_SUMMARY"
           ticket=$(gh issue list --state open --search "in:title \"$TITRE\"" --json number -q '.[0].number')
           if [ "$FREIN" = 1 ] || { [ "$PREVU" -gt 0 ] && [ "$n" = 0 ]; }; then
-            [ -n "$ticket" ] || gh issue create -t "$TITRE" -b "@$GITHUB_REPOSITORY_OWNER AniZone refuse trop souvent nos machines : le rythme est reduit tout seul a 500 par jour, il remonte quand les refus baissent.
+            if [ "$FREIN" = 1 ]; then m="AniZone refuse trop souvent nos machines : le rythme est reduit tout seul a 500 par jour, il remonte quand les refus baissent."
+            elif [ "$r" -gt 0 ]; then m="AniZone a refuse toutes nos machines a ce passage."
+            else m="Le detecteur n'a rien pu mesurer, sans aucun refus d'AniZone : panne chez nous (references AnimeThemes, base, relais). Voir le journal du job anizone."; fi
+            [ -n "$ticket" ] || gh issue create -t "$TITRE" -b "@$GITHUB_REPOSITORY_OWNER $m
 
-          Ce passage : $n mesures. $GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID"
+          Ce passage : $n mesures, $r refus. $GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID"
           elif [ -n "$ticket" ] && [ "$n" -gt 0 ]; then
             gh issue close "$ticket" -c "Reparti : $n mesures sur ce passage."
           fi

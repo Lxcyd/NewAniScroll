@@ -95,7 +95,7 @@ ATTENTE = "attente: "         # donnee pas encore la (anizone_ep) : ni panne ni 
 ATTENTE_JOURS = 3             # ... redemandee au plus tous les 3 jours
 BREAKER_PAUSE_S = (1800, 3600, 7200)
 SANS_ADRESSE = ("pas de flux pour cet episode", "lecteur impossible")
-REFUS_MAX = 5                 # --hosts : refus de suite avant l'arret complet
+REFUS_MAX = 5                 # --hosts : episodes DIFFERENTS refuses de suite avant l'arret complet
 MIN_FREE_BYTES = 10 * 1024 ** 3
 WORKER_DAILY_CAP = 5000
 CANARY_EVERY_S = 2 * 3600
@@ -339,6 +339,21 @@ def refus(h: str, why: str) -> bool:
     return h == "anizone" and "HTTP Error 403" in why
 
 
+def panne_du_blocage(h: str, e: dict | None) -> bool:
+    """« Anime en panne » d'avant le 30/12/2026 : le blocage d'AniZone (16-29/12), le code 403
+    coupe du message. 1 369 lecteurs-episodes abandonnes a tort sur 32 animes. Ensuite le code
+    reste lisible (`episode`) et la regle ordinaire vaut."""
+    return h == "anizone" and (e or {}).get("detect_error", "").startswith("anime_en_panne") \
+        and e.get("run", "") < "20261230"
+
+
+def deja_refuse(entry: dict, recs: dict) -> bool:
+    """--hosts : un episode de cet anime attend depuis un refus de la machine ?"""
+    return any(refus(h, e.get("detect_error", "")) or panne_du_blocage(h, e)
+               for s, ep in episodes_of(entry)
+               for h, e in ((recs.get((ep, s["lang"])) or {}).get("per_host") or {}).items() if h in HOSTS_SEULS)
+
+
 def echantillon(entry: dict, season: dict, recs: dict, h: str, n: int) -> set[int]:
     """Les episodes a mesurer pour qu'une saison en ait `n` sur ce lecteur, bien
     repartis (debut, milieu, fin). Assez pour prouver qu'un autre lecteur a le
@@ -376,7 +391,7 @@ def reste(entry: dict, season: dict, ep: int, rec: dict | None, abandons: bool =
                 out["todo"].append(h)
             continue
         why = (e or {}).get("detect_error", "")
-        if HOSTS_SEULS and refus(h, why):
+        if HOSTS_SEULS and (refus(h, why) or panne_du_blocage(h, e)):
             out["todo"].append(h)  # la machine etait refusee, pas l'episode : le job dedie le reprend
             continue
         if why.startswith(ATTENTE):
@@ -855,7 +870,7 @@ class Lot:
         self.done = 0
         self.vus: dict[tuple, int] = {}  # (anime, ep, langue, lecteur) -> essais de ce lancement
         self.refs_ko: set[int] = set()
-        self.refus_suite = 0
+        self.refus_suite: set[tuple] = set()  # (anime, episode) refuses depuis la derniere reussite
         self.refuses: set[str] = laisses()
         self.mesures = 0  # --max-mesures : vraies mesures de ce lancement (ni copie, ni absence)
         self.choisis: set[tuple] | None = None  # --echantillon
@@ -912,6 +927,8 @@ class Lot:
         if refus(h, e["detect_error"]):
             return {"detect_error": f"{ATTENTE}{h} refuse cette machine — {e['detect_error'][-120:]}"}
         old = ((prev or {}).get("per_host") or {}).get(h) or {}
+        if refus(h, old.get("detect_error", "")) or panne_du_blocage(h, old):
+            old = {}  # la machine etait refusee : aucun de ces essais ne compte
         n = old.get("essais", 1) if "detect_error" in old and not old["detect_error"].startswith(ATTENTE) \
             and old["detect_error"] != "lecteur_en_pause" else 0
         return e | {"essais": n if old.get("run") == self.run_id else n + 1, "run": self.run_id}
@@ -927,12 +944,13 @@ class Lot:
         # Refuse : GitHub laisse ce lecteur pour ce passage (sinon il attendrait la fin
         # de sa pause pour rien) ; le PC (--hosts) s'arrete tout a fait. Pas d'insistance.
         if h == "anizone":
-            self.refus_suite = self.refus_suite + 1 if error and refus(h, error) else 0
-            if self.refus_suite >= REFUS_MAX and h not in self.refuses:
+            # Le meme episode refuse cinq fois ne dit rien de la machine (VO et VF : meme fichier).
+            self.refus_suite = self.refus_suite | {(mal, ep)} if error and refus(h, error) else set()
+            if len(self.refus_suite) >= REFUS_MAX and h not in self.refuses:
                 self.refuses.add(h)
-                log(f"[refus] {h} refuse cette machine ({REFUS_MAX} fois de suite) : laisse pour ce passage")
+                log(f"[refus] {h} refuse cette machine ({REFUS_MAX} episodes de suite) : laisse pour ce passage")
                 if HOSTS_SEULS:
-                    self.stop_reason = f"{h} refuse cette machine"
+                    self.stop_reason = f"{h} refuse cette machine apres {self.mesures} mesures"  # lu par oped-lot.yml
                     self.stop.set()
         if error is None:
             self.temoins[h] = (entry, season, ep)
@@ -966,7 +984,7 @@ class Lot:
             k = (mal, ep, lang, h)
             self.vus[k] = self.vus.get(k, 0) + 1
             if self.hosts.dead_for(h, mal):
-                why = str(self.hosts.last_error.get(h, ""))[:120]
+                why = str(self.hosts.last_error.get(h, ""))[-120:]  # la fin : le code HTTP y est
                 ph[h] = self.failed(prev, h, {"detect_error": f"anime_en_panne: {BREAKER_FAILS} echecs d'affilee sur cet anime — {why}"})
                 if h in exige:
                     ph[h]["panneau"] = exige[h]
@@ -1239,8 +1257,9 @@ class Lot:
             if self.no_refs.get(str(mal)) != 0:
                 compte[mal] = anime_count(entry, recs, a.retry_errors)
 
-        if HOSTS_SEULS:  # tri stable : la popularite departage
-            todo.sort(key=lambda e: not nouveaute(e, known[e["mal_id"]], out / f"{e['mal_id']}.jsonl"))
+        if HOSTS_SEULS:  # nouveautes, puis animes refuses ; tri stable : la popularite departage
+            todo.sort(key=lambda e: 0 if nouveaute(e, known[e["mal_id"]], out / f"{e['mal_id']}.jsonl")
+                      else 1 if deja_refuse(e, known[e["mal_id"]]) else 2)
 
         if n := getattr(a, "echantillon", 0):
             self.choisis = {(e["mal_id"], s["lang"], ep) for e in todo if "sans_reference" not in known[e["mal_id"]]

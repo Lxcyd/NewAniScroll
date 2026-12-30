@@ -190,9 +190,12 @@ def test_quota_anizone_sur_github():
     assert (q.quota_du(j), q.quota_du(j + dt.timedelta(1)), q.quota_du(j + dt.timedelta(2))) == (1000, 1000, 2000)
     p = lambda *a: q.plan(*a, j, 3)
     assert p(9000, 0, 0, 0)["par_machine"] == 84 and p(9000, 1000, 1000, 0)["par_machine"] == 0
-    assert p(0, 0, 0, 0)["par_machine"] == 0 and p(9000, 990, 990, 0)["par_machine"] == 4
+    assert p(0, 0, 0, 0)["par_machine"] == 0 and p(9000, 990, 990, 0)["par_machine"] == 1
     assert p(9000, 0, 100, 5)["frein"] == 0
     assert p(9000, 0, 100, 20)["frein"] == 1 and p(9000, 0, 100, 20)["quota"] == 500 and p(9000, 0, 0, 15)["par_machine"] == 42
+    # La part perdue revient aux passages suivants : deux parts au plus, jamais plus que le quota.
+    h = lambda auj, heure: q.plan(9000, auj, auj, 0, j, 3, heure)["par_machine"]
+    assert (h(0, 5), h(250, 10), h(100, 10), h(0, 16), h(0, 21), h(900, 21), h(1000, 21)) == (84, 84, 100, 167, 167, 34, 0)
     # Les anciens 403 (attente ou 4 essais uses) sont repris ; --max-mesures arrete ; les nouveautes d'abord.
     d, liste = neuf(), [anime(1, 40, fr=False), anime(2, 4, fr=False), anime(3, 4, fr=False)]
     for e in liste:
@@ -216,6 +219,39 @@ def test_quota_anizone_sur_github():
         assert "max-mesures" in l.stop_reason and q.compte(liste, d / "cat") == 35
         auj, mes, ref = q.activite(d / "cat", dt.datetime.now() + dt.timedelta(seconds=1))
         assert (auj, mes, ref) == (10, 10, 0), (auj, mes, ref)
+    finally:
+        lot.HOSTS_SEULS[:] = []
+
+
+def test_video_disparue_et_blocage_passe():
+    """30/12/2026 : un 404 n'est pas un refus ; un seul episode refuse n'arrete pas la machine ;
+    les animes « en panne » du blocage reviennent, avant le reste, avec des essais neufs."""
+    http = lambda n: f"RuntimeError: segment injoignable apres 4 essais: https://x (HTTP Error {n})"
+    try:
+        lot.HOSTS_SEULS[:] = ["anizone"]
+        az = lambda mal, n: anime(mal, n, fr=False) | {"anizone": f"a{mal}"}
+        for code, panne in ((404, "essais"), (403, "attente")):
+            d = neuf()
+            l, recs = lance(d, [az(1, 30)], lambda h, m, e: http(code) if e == 3 else None, workers=1)
+            assert l.stop_reason is None and l.mesures == 29, (code, l.stop_reason, l.mesures)
+            e = recs[(1, 3, "vostfr")]["per_host"]["anizone"]
+            assert e.get("essais") == 1 if panne == "essais" else e["detect_error"].startswith(lot.ATTENTE), e
+        l, _ = lance(neuf(), [az(1, 40)], lambda h, m, e: http(403) if e > 7 else None, workers=1)
+        assert l.stop_reason == "anizone refuse cette machine apres 7 mesures", l.stop_reason
+        d, liste = neuf(), [az(1, 40), az(2, 40), az(3, 40)]
+        lance(d, liste, lambda h, m, e: http(500), workers=1)
+        f, coupe = d / "cat" / "3.jsonl", "anime_en_panne: 10 echecs d'affilee sur cet anime — segment injoignable"
+        for x in (d / "cat").glob("*.jsonl"):
+            run = "20261217-010203" if x == f else "20261231-010203"
+            L = [json.loads(z) for z in x.read_text().splitlines()]
+            for z in L:
+                z["at"], z["per_host"]["anizone"] = "2026-12-02T00:00:00", {"detect_error": coupe, "essais": 4, "run": run}
+            x.write_text("".join(json.dumps(z) + "\n" for z in L))
+        assert [len([1 for s, ep in lot.episodes_of(a) if lot.reste(a, s, ep, lot.read_anime(d / "cat" / f"{a['mal_id']}.jsonl").get((ep, "vostfr")))["todo"]]) for a in liste] == [0, 0, 40]
+        liste.insert(0, az(0, 40))
+        l, _ = lance(d, liste, lambda h, m, e: http(500) if (m, e) == (3, 1) else None, workers=1)
+        assert l.appels[0][1] == 3, l.appels[:3]
+        assert lot.read_anime(f)[(1, "vostfr")]["per_host"]["anizone"]["essais"] == 1
     finally:
         lot.HOSTS_SEULS[:] = []
 

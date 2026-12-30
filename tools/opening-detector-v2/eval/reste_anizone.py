@@ -21,7 +21,7 @@ QUOTA_DEBUT, JOURS_DEBUT = 1000, 2
 QUOTA = 2000
 QUOTA_FREIN = 500             # trop de refus : on ralentit de nous-memes
 REFUS_PART, REFUS_MIN = 0.10, 10
-PASSAGES = 4                  # par jour (worker-veille) : la charge s'etale
+PASSAGES = 4                  # par jour, un toutes les 6 h (worker-veille) : la charge s'etale
 
 
 def quota_du(jour: dt.date) -> int:
@@ -69,10 +69,13 @@ def compte(liste: list[dict], dossier: Path) -> int:
     return n
 
 
-def plan(reste: int, auj: int, mesures: int, refus: int, jour: dt.date, machines: int) -> dict:
+def plan(reste: int, auj: int, mesures: int, refus: int, jour: dt.date, machines: int, heure: int = 0) -> dict:
+    """La part perdue par une machine bloquee revient aux passages suivants du jour, deux
+    parts au plus par passage, jamais au-dela du quota."""
     frein = freine(mesures, refus)
     quota = min(quota_du(jour), QUOTA_FREIN) if frein else quota_du(jour)
-    passage = max(0, min(quota - auj, -(-quota // PASSAGES))) if reste else 0
+    part, passages = -(-quota // PASSAGES), max(1, PASSAGES - heure * PASSAGES // 24)
+    passage = max(0, min(-(-(quota - auj) // passages), 2 * part)) if reste else 0
     return {"reste": reste, "quota": quota, "faits": auj, "frein": int(frein), "par_machine": -(-passage // machines)}
 
 
@@ -81,5 +84,5 @@ if __name__ == "__main__":
     ap.add_argument("liste"), ap.add_argument("dossier"), ap.add_argument("--machines", type=int, default=3)
     a = ap.parse_args()
     t, d = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None), Path(a.dossier)
-    for k, v in plan(compte(json.loads(Path(a.liste).read_text(encoding="utf-8")), d), *activite(d, t), t.date(), a.machines).items():
+    for k, v in plan(compte(json.loads(Path(a.liste).read_text(encoding="utf-8")), d), *activite(d, t), t.date(), a.machines, t.hour).items():
         print(f"{k}={v}")
