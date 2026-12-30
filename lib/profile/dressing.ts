@@ -433,6 +433,26 @@ export function hasOwnPlate(
   return !!d && !!(d.url || d.color || d.trailerId || d.episode || d.kind === "wall");
 }
 
+/** Quelque chose de réglé en dehors du fond : cadre, avatar, badges, musique, agencement… */
+export function aDesReglages(d: Dressing): boolean {
+  return (
+    !!(d.frame || d.avatar || d.avatarCrop || d.music || d.badges.length) ||
+    d.layout !== "band" ||
+    d.blur !== DEFAULT_BLUR ||
+    d.avatarScale !== 100 ||
+    d.nameScale !== 100 ||
+    d.badgeScale !== 100
+  );
+}
+
+/** Un habillage sans fond à lui se pose sur la plaque automatique, quand il y en a une. */
+export function poseSurAuto<A extends { url: string | null; animeId: number | null; title: string | null }>(
+  d: Dressing,
+  auto: A | null | undefined,
+): Dressing | (Dressing & A) {
+  return hasOwnPlate(d) || !auto?.url ? d : { ...d, ...auto };
+}
+
 /** Un épisode stocké, relu à la FORME : son lecteur part dans une URL d'API. */
 function episodeOf(raw: any): DressingEpisode | null {
   const n = Number(raw?.n);
@@ -557,7 +577,9 @@ export function normalizeDressing(raw: unknown): Dressing | null {
   const animeOk = Number.isFinite(animeId) && animeId > 0;
   /* Un épisode n'a de sens qu'avec son anime, et seulement en fond vidéo. */
   const episode = kind === "video" && !trailerId && animeOk ? episodeOf(obj.episode) : null;
-  if (!url && !color && !trailerId && !episode && kind !== "wall") return null;
+  /* PAS DE FOND, MAIS DES RÉGLAGES (30/12/2026, Luc) : un compte neuf n'a pas de liste, donc
+     pas de plaque automatique. Son cadre, son avatar ou ses badges se gardent quand même. */
+  const sansFond = !url && !color && !trailerId && !episode && kind !== "wall";
 
   const rawMusic = obj.music;
   const musicUrl = rawMusic ? str(rawMusic.url, 500) : null;
@@ -588,8 +610,8 @@ export function normalizeDressing(raw: unknown): Dressing | null {
     ? trim(obj.videoFrom ?? obj.trailerFrom, obj.videoTo ?? obj.trailerTo)
     : { from: null, to: null };
 
-  return {
-    kind,
+  const d: Dressing = {
+    kind: sansFond ? "banner" : kind,
     /* Un épisode n'a pas d'URL : un fichier resté d'un choix précédent
        serait joué à sa place. */
     url: kind === "color" || kind === "wall" || episode ? null : url,
@@ -637,6 +659,7 @@ export function normalizeDressing(raw: unknown): Dressing | null {
     badgeScale: clampScale(obj.badgeScale),
     badges: cleanBadges(obj.badges),
   };
+  return sansFond && !aDesReglages(d) ? null : d;
 }
 
 /** Le fond par défaut d'un brouillon de studio : ce que le profil porte déjà. */

@@ -47,7 +47,7 @@ import {
   useProfileBanner,
   writePinnedBanner,
 } from "@/lib/profile/useProfileBanner";
-import type { Dressing } from "@/lib/profile/dressing";
+import { poseSurAuto, type Dressing } from "@/lib/profile/dressing";
 
 /**
  * The signed-out visitor's own page — the profile shell, driven by a list that
@@ -142,7 +142,7 @@ export default function LocalProfile() {
   const entries = useMemo(() => entriesFromLocalEntries(raw), [raw]);
   const stats = useMemo(() => statsFromEntries(entries), [entries]);
   const auto = useProfileBanner(entries);
-  const saved: HeroBanner = pinned ?? auto ?? { url: null, animeId: null, title: null };
+  const saved: HeroBanner = (pinned ? poseSurAuto(pinned, auto) : auto) ?? { url: null, animeId: null, title: null };
   /* Pendant l'édition, la page montre le brouillon du dock (cf. BannerStudio). */
   const [draft, setDraft] = useState<Dressing | null>(null);
   const [compact, setCompact] = useState(false);
