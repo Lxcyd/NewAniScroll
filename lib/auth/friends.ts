@@ -23,8 +23,9 @@
 
 import type { Row } from "@libsql/client";
 import crypto from "node:crypto";
-import { depose, nomme, retireDeBoite } from "../db/boite";
+import { depose, deposeTout, nomme, retireDeBoite } from "../db/boite";
 import { alerte } from "../notifications/alerte";
+import { notifsDb } from "../db/turso-notifs";
 import { usersDb as db } from "../db/turso-users";
 import { waitUntil } from "../http/waitUntil";
 import { pickAvatar } from "./avatar";
@@ -246,6 +247,44 @@ const previens = (a: string, de: string, quoi: "demande" | "accepte") => {
   return cloche(depose(a, { cle, genre: `ami-${quoi}`, creeLe: Date.now() }, { de }).then(() => alerte(a, [cle], { nomme: (l) => nomme(a, l) })));
 };
 const plusRien = (a: string, de: string) => cloche(Promise.all([retireDeBoite(a, cleAmi("demande", de)), retireDeBoite(a, cleAmi("accepte", de))]));
+
+/**
+ * LES DEMANDES QUI N'ONT PAS EU LEUR CARTE (30/12/2026, Luc). C'est le serveur de celui qui demande
+ * qui la depose : la prod n'a pas la base des notifications, une panne non plus, et la demande restait
+ * muette. A la lecture de la cloche, `friends` fait foi : une demande sans carte en recoit une, une
+ * carte dont la demande n'existe plus s'en va. Une carte enlevee a la main ne revient pas.
+ */
+const EN_VOL_MS = 60_000; // `act` depose la sienne juste apres : ne pas alerter deux fois
+export async function rattrapeDemandes(userId: string, now = Date.now()): Promise<void> {
+  const [notifs, client] = await Promise.all([notifsDb(), db()]);
+  if (!notifs || !client) return;
+  const [demandes, cartes] = await Promise.all([
+    client.execute({
+      sql: `SELECT f.friend_id, f.updated_at FROM friends f JOIN users u ON u.id = f.friend_id AND u.status = 'active'
+            WHERE f.user_id = ? AND f.state = 'in' ORDER BY f.updated_at DESC LIMIT 60`,
+      args: [userId],
+    }),
+    notifs.execute({ sql: `SELECT cle, cree_le, retire_le FROM boite WHERE user_id = ? AND cle >= 'ami:demande:' AND cle < 'ami:demande;'`, args: [userId] }),
+  ]);
+  const par = new Map(cartes.rows.map((x) => [String(x.cle), x]));
+  const attendues = new Set<string>();
+  const neuves: { cle: string; de: string; quand: number }[] = [];
+  for (const d of demandes.rows) {
+    const de = String(d.friend_id);
+    const quand = Number(d.updated_at);
+    const cle = cleAmi("demande", de);
+    attendues.add(cle);
+    const c = par.get(cle);
+    // Enlevee AVANT cette demande : c'est la carte d'une ancienne, refusee ou annulee.
+    if (now - quand > EN_VOL_MS && (!c || (c.retire_le != null && Number(c.retire_le) < quand))) neuves.push({ cle, de, quand });
+  }
+  /* Au plafond, une demande plus vieille n'est pas lue : ne rien conclure de son absence. */
+  const finies = demandes.rows.length < 60 ? cartes.rows.filter((c) => c.retire_le == null && !attendues.has(String(c.cle)) && now - Number(c.cree_le) > EN_VOL_MS) : [];
+  await Promise.all(finies.map((c) => retireDeBoite(userId, String(c.cle))));
+  if (!neuves.length) return;
+  await deposeTout(userId, neuves.map(({ cle, de, quand }) => ({ n: { cle, genre: "ami-demande", creeLe: quand }, de })));
+  cloche(alerte(userId, neuves.map((x) => x.cle), { nomme: (l) => nomme(userId, l) }));
+}
 
 export type FriendAction = "request" | "accept" | "remove" | "block" | "unblock";
 

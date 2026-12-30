@@ -7,6 +7,15 @@ sauvegarde serveur des donnees du visiteur. Couvre `lib/auth/*`,
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 2026-12-30 (2) — Une demande d'ami envoyée depuis la prod ne sonnait jamais
+
+- **Cause** : la carte est déposée par le serveur de celui qui demande, et la prod n'a pas la base des notifications.
+  La demande s'enregistrait (base des comptes, commune), la cloche restait vide. Une panne faisait pareil.
+- `rattrapeDemandes` (lib/auth/friends.ts), à chaque lecture de la cloche : `friends` fait foi. Demande sans carte = une
+  carte et son alerte ; carte sans demande = enlevée ; carte enlevée à la main = ne revient pas.
+- **Reste muet** : « a accepté ta demande », quand l'acceptation se fait sur la prod. Rien en base ne dit qui avait demandé.
+- `check-demandes.ts`.
+
 ## 2026-12-30 — Un compte neuf ne pouvait rien enregistrer sur son profil
 
 - **Cause** : le studio n'envoyait l'habillage que s'il avait un fond. Un compte neuf a une liste vide, donc pas de fond

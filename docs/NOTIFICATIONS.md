@@ -55,6 +55,8 @@ une base muette n'affirme rien (`suisVf`, `vfNeuves`). Un rappel posé à la mai
   (`retire`) pour qu'elle ne revienne pas. « Annuler » est dans la notice du site (`notify`), 5 s.
 - **Un navigateur ne range que ses propres sorties** : ni ami, ni lien. Un ami est rangé par son
   identifiant interne, son nom relu dans la base des comptes à l'affichage.
+- **Une demande d'ami sans carte en reçoit une à la lecture** (`rattrapeDemandes`, lib/auth/friends.ts) : envoyée depuis
+  la prod (sans base de notifications) ou pendant une panne, elle restait muette. La table `friends` fait foi.
 - La carte **Bienvenue** (le « 1 » de la première visite) appartient à l'appareil, jamais au compte.
 - **Toute clé `aniscroll:ici:*` reste sur l'appareil** : la synchro du compte l'ignore.
 - Remplir la cloche du seul compte inscrit : `tools/notifs/remplis.ts cloche`, `alertes 8` ou `images`.

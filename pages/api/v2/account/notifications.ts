@@ -1,4 +1,5 @@
 import type { NextApiRequest, NextApiResponse } from "next";
+import { rattrapeDemandes } from "@/lib/auth/friends";
 import { requireUser } from "@/lib/auth/session";
 import { checkThrottle, memoryThrottle } from "@/lib/auth/throttle";
 import { deposeTout, effaceTests, lisBoite, LOT, rangeBoite } from "@/lib/db/boite";
@@ -36,6 +37,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (!moi) return;
   if (!memoryThrottle(`boite:${moi.id}`, 120, 600_000).ok) return res.status(429).json({ error: "rate" });
   if (lit) {
+    await rattrapeDemandes(moi.id).catch((e) => console.error("[demandes]", e?.message));
     const boite = await lisBoite(moi.id, Number(req.query.boite) || 0).catch((e) => (console.error("[boite]", e?.message), undefined));
     return boite === undefined ? res.status(500).json({ error: "erreur" }) : res.status(200).json({ boite });
   }

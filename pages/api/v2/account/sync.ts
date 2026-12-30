@@ -3,6 +3,7 @@ import type { NextApiRequest, NextApiResponse } from "next";
 import { requireUser } from "@/lib/auth/session";
 import { touchLastSeen } from "@/lib/auth/users";
 import { checkThrottle, memoryThrottle, refundThrottle } from "@/lib/auth/throttle";
+import { rattrapeDemandes } from "@/lib/auth/friends";
 import { lisBoite } from "@/lib/db/boite";
 import { withoutSeals } from "@/lib/badges/serverClean";
 import {
@@ -33,7 +34,10 @@ export const config = { api: { bodyParser: { sizeLimit: "4mb" } } };
 /** Les notifications ne retardent ni ne font echouer la sauvegarde. */
 const boiteOuRien = (id: string, depuis: number) =>
   Promise.race([
-    lisBoite(id, depuis).catch((e) => (console.error("[boite]", e?.message), undefined)),
+    rattrapeDemandes(id)
+      .catch((e) => console.error("[demandes]", e?.message))
+      .then(() => lisBoite(id, depuis))
+      .catch((e) => (console.error("[boite]", e?.message), undefined)),
     new Promise<undefined>((ok) => setTimeout(() => ok(undefined), 2500)),
   ]);
 

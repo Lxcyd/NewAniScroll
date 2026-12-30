@@ -701,6 +701,31 @@ const CASES = [
     args: [0],
     max: 450,
   },
+  ...(AMIS
+    ? [
+        {
+          /* A chaque lecture de la cloche : une demande d'ami sans carte en recoit une. */
+          name: "demandes d'ami en attente (rattrapeDemandes)",
+          db: "users",
+          optional: true,
+          source: ["lib/auth/friends.ts", "f.state = 'in' ORDER BY f.updated_at DESC LIMIT 60"],
+          sql: `SELECT f.friend_id, f.updated_at FROM friends f JOIN users u ON u.id = f.friend_id AND u.status = 'active'
+                WHERE f.user_id = ? AND f.state = 'in' ORDER BY f.updated_at DESC LIMIT 60`,
+          args: [AMIS],
+          max: 800,
+        },
+      ]
+    : []),
+  {
+    name: "cartes de demandes (rattrapeDemandes)",
+    db: "notifs",
+    optional: true,
+    source: ["lib/auth/friends.ts", "cle >= 'ami:demande:' AND cle < 'ami:demande;'"],
+    sql: `SELECT cle, cree_le, retire_le FROM boite
+          WHERE user_id = (SELECT user_id FROM appareils LIMIT 1) AND cle >= 'ami:demande:' AND cle < 'ami:demande;'`,
+    args: [],
+    max: 100,
+  },
 ];
 
 let failed = 0;
