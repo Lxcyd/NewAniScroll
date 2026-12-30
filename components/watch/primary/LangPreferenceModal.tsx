@@ -34,6 +34,7 @@
 
 import { useScrollLock } from "@/lib/ui/scrollLock";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
+import { usePresence } from "@/lib/hooks/usePresence";
 import Sheet from "@/components/mobile/Sheet";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -231,7 +232,8 @@ export default function LangPreferenceModal({
 
   const touch = useTouchUI();
   useScrollLock(open && !touch);
-  if (!open && !touch) return null;
+  const presence = usePresence(open);
+  if (!presence.mounted && !touch) return null;
 
   const step = slotW + GAP;
 
@@ -422,8 +424,8 @@ export default function LangPreferenceModal({
     );
 
   return (
-    <div className="fixed inset-0 z-[100] max-lg:z-[10000] flex items-center justify-center bg-black/80 backdrop-blur-sm px-4">
-      <div className="w-full max-w-2xl rounded-card bg-as-card ring-1 ring-white/10 shadow-poster p-6 sm:p-7">
+    <div role="dialog" aria-modal="true" aria-label={t("player.langPref.title") as string} data-state={presence.state} className="as-overlay fixed inset-0 z-[100] max-lg:z-[10000] flex items-center justify-center bg-black/80 px-4">
+      <div className="as-dialog w-full max-w-2xl rounded-card bg-as-card ring-1 ring-white/10 shadow-poster p-6 sm:p-7">
         {content}
       </div>
     </div>

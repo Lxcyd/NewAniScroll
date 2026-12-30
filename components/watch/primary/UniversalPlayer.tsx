@@ -36,6 +36,8 @@ import { gardeBarre } from "@/lib/player/barreJuste";
 import { gardeRetour } from "@/lib/player/menuRetour";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import { useSheetExit } from "@/lib/mobile/useSheetExit";
+import { usePresence } from "@/lib/hooks/usePresence";
+import { useScrollLock, verrous } from "@/lib/ui/scrollLock";
 import Sheet from "@/components/mobile/Sheet";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/router";
@@ -815,7 +817,7 @@ function CustomControls({
       {!compact && <a
         href={downloadUrl}
         download={downloadFilename}
-        title={
+        data-bulle={
           downloadExt === "m3u8"
             ? t("player.downloadPlaylist")
             : `${t("player.download")} ${downloadExt.toUpperCase()}`
@@ -832,7 +834,7 @@ function CustomControls({
           ref={subBtnRef}
           type="button"
           onClick={onSubsClick}
-          title={t("player.subtitles")}
+          data-bulle={t("player.subtitles")}
           aria-label={t("player.subtitles")}
           className={ICON_BTN_CLS}
           style={ICON_BTN_STYLE}
@@ -845,7 +847,7 @@ function CustomControls({
         <button
           type="button"
           onClick={onCastClick}
-          title={castConnected ? t("player.casting") : t("player.cast")}
+          data-bulle={castConnected ? t("player.casting") : t("player.cast")}
           aria-label={t("player.cast")}
           className={ICON_BTN_CLS}
           style={{
@@ -886,7 +888,7 @@ function NextEpisodeButton({
       // window: the new player can only take the screen back once it mounts.
       onPointerEnter={onWarm}
       onFocus={onWarm}
-      title={t("player.nextEpisode")}
+      data-bulle={t("player.nextEpisode")}
       aria-label={t("player.nextEpisode")}
       className={ICON_BTN_CLS}
       style={ICON_BTN_STYLE}
@@ -907,7 +909,7 @@ function FullscreenToggle({ active }: { active: boolean }) {
     <button
       type="button"
       onClick={togglePlayerFullscreen}
-      title={label}
+      data-bulle={label}
       aria-label={label}
       aria-pressed={active}
       className={ICON_BTN_CLS}
@@ -918,10 +920,37 @@ function FullscreenToggle({ active }: { active: boolean }) {
   );
 }
 
+/* La forme etroite de Vidstack ne vaut que pour un lecteur ETROIT. La sienne se declenche aussi sous
+   380 px de haut : dans une fenetre basse (1100 x 620) la barre disparaissait et deux boutons de lecture
+   se superposaient. Au doigt, jamais (cf. TouchChrome). */
+const ETROIT_PX = 576;
+
+/** Cette touche appartient a une fenetre, a un menu ouvert ou au bouton vise au clavier : pas au lecteur. */
+const FLECHES = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End"]);
+function toucheReservee(e: KeyboardEvent, cible: HTMLElement | null, pleinEcran: boolean): boolean {
+  // Le plein ecran retient deja la page une fois.
+  if (verrous() > (pleinEcran ? 1 : 0) || document.getElementById("headlessui-portal-root")) return true;
+  const menu = document.querySelector<HTMLElement>(".vds-menu[data-open] > .vds-menu-items, .as-own-menu[data-open], .vds-menu-items[data-open]");
+  if (menu && FLECHES.has(e.key)) {
+    // Ouvert a la souris, le menu n'a pas le focus : la page defilerait a sa place.
+    if (!menu.contains(cible) && !menu.classList.contains("as-own-menu")) {
+      e.preventDefault();
+      const lignes = [...menu.querySelectorAll<HTMLElement>("[role^='menuitem']")].filter((l) => l.offsetHeight);
+      (lignes.find((l) => l.getAttribute("aria-checked") === "true") ?? lignes[0])?.focus();
+    }
+    return true;
+  }
+  return (
+    (e.key === " " || e.key === "Enter") &&
+    (!!menu?.contains(cible) || !!cible?.matches?.(":is(button, a, [role='button']):focus-visible"))
+  );
+}
+
 // Popover listing the available subtitle tracks. Click a row to toggle —
 // clicking the active track again disables captions. A pinned "Customize…"
 // row at the bottom opens the visual settings panel (font, color, size).
 function SubtitleMenu({
+  open,
   tracks,
   activeIndex,
   onSelect,
@@ -930,6 +959,8 @@ function SubtitleMenu({
   anchorEl,
   playerEl,
 }: {
+  /** Reste monte le temps de sa sortie (usePresence). */
+  open: boolean;
   tracks: Array<{ label: string; language: string }>;
   activeIndex: number; // -1 = subtitles off
   onSelect: (index: number) => void;
@@ -950,7 +981,7 @@ function SubtitleMenu({
 
   // Close on outside click / Escape.
   useEffect(() => {
-    if (touch) return;
+    if (touch || !open) return;
     const onDown = (e: MouseEvent) => {
       if (
         ref.current &&
@@ -962,7 +993,15 @@ function SubtitleMenu({
       }
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") return onClose();
+      // Haut et bas parcourent le menu, comme dans ceux de Vidstack.
+      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+      const lignes = [...(ref.current?.querySelectorAll<HTMLElement>("[tabindex='0']") ?? [])];
+      if (!lignes.length) return;
+      e.preventDefault();
+      const ici = lignes.indexOf(document.activeElement as HTMLElement);
+      const pas = e.key === "ArrowDown" ? 1 : -1;
+      lignes[ici < 0 ? (pas > 0 ? 0 : lignes.length - 1) : (ici + pas + lignes.length) % lignes.length].focus();
     };
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
@@ -970,7 +1009,7 @@ function SubtitleMenu({
       document.removeEventListener("mousedown", onDown);
       document.removeEventListener("keydown", onKey);
     };
-  }, [onClose, anchorEl, touch]);
+  }, [onClose, anchorEl, touch, open]);
 
   // Position via `bottom` (anchored above the controls bar) and let the menu
   // size to its content. `maxHeight` is clamped to whatever fits between the
@@ -984,37 +1023,28 @@ function SubtitleMenu({
   useEffect(() => {
     if (!playerEl || !anchorEl) return;
 
-    // Re-measure on every mount AND on a microtask after, since
-    // Vidstack may animate the controls bar in/out and the anchor's
-    // box can shift in the same frame the menu opens. Two ticks gives
-    // us the post-animation resting position.
+    /* Place DANS le lecteur (`absolute`) : il suit la page qui defile. Remesure quand le
+       lecteur change de taille (fenetre, plein ecran) ; une deuxieme fois a l'image suivante,
+       la barre pouvant encore bouger a l'ouverture. */
     const measure = () => {
-      // We work in VIEWPORT coordinates (and pair this with `position:
-      // fixed` on the menu) because the player root is `position:
-      // static`, so `position: absolute` would otherwise resolve
-      // against an unrelated ancestor.
-      const playerRect = playerEl.getBoundingClientRect();
-      const anchorRect = anchorEl.getBoundingClientRect();
-
-      // Anchor the menu's RIGHT edge to the CC button's right edge —
-      // matches how Vidstack's Settings menu aligns to its own button.
-      const right = Math.max(8, window.innerWidth - anchorRect.right);
-      // Anchor the menu's BOTTOM to ~8 px above the button top, same
-      // vertical alignment as the native chapters / settings menus.
-      const bottom = Math.max(
-        8,
-        window.innerHeight - anchorRect.top + 8,
-      );
-      const availableHeight = anchorRect.top - playerRect.top - 16;
-      const maxHeight = Math.max(
-        120,
-        Math.min(Math.floor(playerRect.height * 0.6), availableHeight),
-      );
-      setPos({ right, bottom, maxHeight });
+      const p = playerEl.getBoundingClientRect();
+      const b = anchorEl.getBoundingClientRect();
+      if (!b.width) return;
+      setPos({
+        // Bord droit sur celui du bouton, 8 px au-dessus : comme les menus de Vidstack.
+        right: Math.max(8, p.right - b.right),
+        bottom: p.bottom - b.top + 8,
+        maxHeight: Math.max(120, Math.min(Math.floor(p.height * 0.6), b.top - p.top - 16)),
+      });
     };
     measure();
-    const r = requestAnimationFrame(measure);
-    return () => cancelAnimationFrame(r);
+    const image = requestAnimationFrame(measure);
+    const ro = new ResizeObserver(measure);
+    ro.observe(playerEl);
+    return () => {
+      cancelAnimationFrame(image);
+      ro.disconnect();
+    };
   }, [playerEl, anchorEl]);
 
   // Vidstack's enter animation: opacity 0→1 + translateY(12px → 0) over 0.3s.
@@ -1024,6 +1054,19 @@ function SubtitleMenu({
     if (!pos) return;
     const r = requestAnimationFrame(() => setEntered(true));
     return () => cancelAnimationFrame(r);
+  }, [pos]);
+
+  // React pose `wheel` en passif : `preventDefault` n'y fait rien. Ecouteur natif.
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const retient = (e: WheelEvent) => {
+      const liste = el.querySelector<HTMLElement>("[data-liste]");
+      const deborde = !!liste && liste.scrollHeight > liste.clientHeight && liste.contains(e.target as Node);
+      if (!deborde) e.preventDefault();
+    };
+    el.addEventListener("wheel", retient, { passive: false });
+    return () => el.removeEventListener("wheel", retient);
   }, [pos]);
 
   const content = (
@@ -1078,21 +1121,10 @@ function SubtitleMenu({
         />
       </div>
 
-      {/* Scrollable language list. We attach a wheel handler that consumes
-          the event when the scroller is at its top/bottom edge — `overscroll-
-          behavior: contain` alone doesn't always stop overflow scroll on the
-          page wrapper because the player root has `overflow: hidden` of its
-          own and the wheel still bubbles up to the document. */}
+      {/* `overscroll-behavior` ne retient la page que si la liste deborde : quand elle tient
+          entiere, c'est l'ecouteur `wheel` du menu qui la retient. */}
       <div
-        onWheel={(e) => {
-          const el = e.currentTarget;
-          const atTop = el.scrollTop <= 0;
-          const atBottom = Math.ceil(el.scrollTop + el.clientHeight) >= el.scrollHeight;
-          if ((atTop && e.deltaY < 0) || (atBottom && e.deltaY > 0)) {
-            e.preventDefault();
-            e.stopPropagation();
-          }
-        }}
+        data-liste=""
         style={{
           flex: 1,
           overflowY: "auto",
@@ -1138,7 +1170,7 @@ function SubtitleMenu({
       role="menu"
       /* Ouvert tant qu'il est monté : la découpe du lecteur se lève
          (globals.css, `.vds-player:not(:has(.vds-menu-items[data-open]))`). */
-      data-open=""
+      data-open={open ? "" : undefined}
       aria-label={t("player.subtitleTrackSelection")}
       // Tag with Vidstack's menu class + aria-hidden="false" so the
       // rest of the layer (notably SkipOverlay's auto-hide observer)
@@ -1146,39 +1178,35 @@ function SubtitleMenu({
       // Skip / Next Episode buttons fade out while it's open — same
       // behaviour as the chapters / settings menus.
       className="vds-menu-items as-own-menu"
-      aria-hidden="false"
+      aria-hidden={!open}
       style={{
-        position: "fixed",
+        position: "absolute",
         right: pos.right,
         bottom: pos.bottom,
-        /* Au-dessus du gros bouton de lecture, qui se peignait PAR-DESSUS le
-           menu et barrait deux ou trois lignes de la liste (signale le
-           30/08/2026). 50 ne suffisait pas : le bouton central de Vidstack est
-           dans son propre contexte d'empilement, peint apres. On reste sous la
-           pile de notices (10001), qui doit rester au-dessus de tout. */
+        /* Au-dessus des commandes. Le gros bouton de lecture, lui, est HORS du lecteur : aucun
+           z-index ne passe devant, il s'efface donc tant qu'un menu est ouvert. */
         zIndex: 10000,
-        minWidth: 200,
+        minWidth: 240,
         // Match Vidstack: max-height is 60% of player height (already
         // baked into pos.maxHeight via the geometry calc above).
         maxHeight: computedMaxHeight,
-        // Match Vidstack's settings menu visual: dark bg, subtle blur, same
-        // padding scale, same border radius.
+        // Memes variables que les menus de Vidstack.
         backgroundColor: "var(--media-menu-bg, rgb(10 10 10 / 0.95))",
-        backdropFilter: "blur(4px)",
         border: "var(--media-menu-border, 1px solid rgb(255 255 255 / 0.1))",
         borderRadius: "var(--media-menu-border-radius, 8px)",
         boxShadow: "var(--media-menu-box-shadow, 1px 1px 1px rgb(10 10 10 / 0.5))",
         color: "#fff",
         fontFamily: "var(--media-font-family, sans-serif)",
-        fontSize: 14,
+        fontSize: 15,
         display: "flex",
         flexDirection: "column",
         overscrollBehavior: "contain",
         // Vidstack's exact enter animation: translateY(12px → 0) + fade,
         // 0.3s ease-out. Matches the Settings menu byte-for-byte.
-        opacity: entered ? 1 : 0,
-        transform: entered ? "translateY(0)" : "translateY(12px)",
-        transition: "opacity 0.3s ease-out, transform 0.3s ease-out",
+        opacity: entered && open ? 1 : 0,
+        transform: entered && open ? "translateY(0)" : "translateY(12px)",
+        transition: open ? "opacity 0.3s ease-out, transform 0.3s ease-out" : "opacity 0.15s ease-in, transform 0.15s ease-in",
+        pointerEvents: open ? "auto" : "none",
       }}
     >
       {content}
@@ -1221,31 +1249,7 @@ function SubtitleToggleRow({
       }}
     >
       <span style={{ flex: 1, fontWeight: 500 }}>{t("player.subtitles")}</span>
-      <span
-        aria-hidden
-        style={{
-          width: 32,
-          height: 18,
-          borderRadius: 999,
-          backgroundColor: enabled ? "#E94560" : "rgba(255,255,255,0.18)",
-          position: "relative",
-          flexShrink: 0,
-          transition: "background-color 120ms ease",
-        }}
-      >
-        <span
-          style={{
-            position: "absolute",
-            top: 2,
-            left: enabled ? 16 : 2,
-            width: 14,
-            height: 14,
-            borderRadius: "50%",
-            backgroundColor: "#fff",
-            transition: "left 120ms ease",
-          }}
-        />
-      </span>
+      <TogglePill enabled={enabled} />
     </div>
   );
 }
@@ -1644,8 +1648,8 @@ function CenterPlayButton({
   // loading (Vidstack draws its buffering spinner then).
   if (everStarted) return null;
   if (!paused || !canPlay) return null;
-  // Un menu Vidstack ouvert doit rester AU-DESSUS : ni bouton ni roue dessous.
-  if (menuOpen) return null;
+  /* Un menu ouvert reste AU-DESSUS : ce calque est hors du lecteur, il s'efface donc (en fondu). */
+  const efface: React.CSSProperties = { zIndex: 15, opacity: menuOpen ? 0 : 1, transition: "opacity 150ms ease" };
   /* Pas encore jouable : une roue a la place du bouton. Elle ne double pas
      celle de Vidstack, qui ne s'affiche que TANT QUE `canPlay` est faux —
      c'est-a-dire avant cette fenetre-ci, pas pendant. Sans elle, l'attente du
@@ -1657,7 +1661,7 @@ function CenterPlayButton({
     return (
       <div
         className="pointer-events-none absolute inset-0 grid place-items-center"
-        style={{ zIndex: 15 }}
+        style={efface}
         aria-label={t("player.loading", { defaultValue: "Loading" })}
         role="status"
       >
@@ -1695,13 +1699,14 @@ function CenterPlayButton({
   return (
     <div
       className="as-start pointer-events-none absolute inset-0 grid place-items-center"
-      style={{ zIndex: 15 }}
+      style={efface}
     >
       <button
         type="button"
+        disabled={menuOpen}
         onClick={start}
         aria-label={t("player.play", { defaultValue: "Play" })}
-        className="pointer-events-auto grid place-items-center rounded-full transition-transform duration-150 hover:scale-105 active:scale-95"
+        className="pointer-events-auto grid place-items-center rounded-full transition-transform duration-150 hover:scale-105 active:scale-95 disabled:pointer-events-none"
         style={{
           width: 56,
           height: 56,
@@ -2149,6 +2154,8 @@ export default function UniversalPlayer({
   };
 
   const [subMenuOpen, setSubMenuOpen] = useState(false);
+  const menuSousTitres = usePresence(subMenuOpen, 160);
+  const fermeSousTitres = useCallback(() => setSubMenuOpen(false), []);
   const [subStyleOpen, setSubStyleOpen] = useState(false);
   // Transient notices (e.g. "subs are burned in", "join a party to chat") now
   // go through the unified, app-wide notice store (lib/notifications), so every
@@ -2232,12 +2239,14 @@ export default function UniversalPlayer({
       const combo = comboFromEvent(e);
       const action = combo ? map.get(combo) : undefined;
       if (!action) return;
+      const tele = surTeleRef.current || (lisEtat().prete && lisEtat().agrandie);
+      if (!tele && toucheReservee(e, el, isFullscreenRef.current)) return;
       // We own this key — stop Vidstack's built-in hotkey (Space/k/arrows/…)
       // from ALSO firing, so our binding is the single source of truth.
       e.preventDefault();
       e.stopPropagation();
       // La tele joue : les touches la commandent, pas la video en pause d'ici.
-      if ((surTeleRef.current || (lisEtat().prete && lisEtat().agrandie)) && actionTele(action)) return;
+      if (tele && actionTele(action)) return;
       run(action);
     };
     // Capture phase so we run before Vidstack's own key handling.
@@ -2327,14 +2336,6 @@ export default function UniversalPlayer({
       /iPad|iPhone|iPod/.test(ua) ||
       (navigator.platform === "MacIntel" && (navigator as any).maxTouchPoints > 1);
     setIsIOS(ios);
-    const mq = window.matchMedia("(max-width: 576px)");
-    /* Au doigt, la barre garde partout sa forme large (cf. TouchChrome) : tout
-       en bas, et rien a remonter quand le telephone tourne. */
-    const coarse = ios || window.matchMedia("(pointer: coarse)").matches;
-    const sync = () => setIsSmallLayout(!coarse && mq.matches);
-    sync();
-    mq.addEventListener?.("change", sync);
-    return () => mq.removeEventListener?.("change", sync);
   }, []);
   // Index of the active text track in the subtitleTracks list. -1 = subtitles off.
   const [activeTrackIdx, setActiveTrackIdx] = useState(-1);
@@ -3469,6 +3470,14 @@ export default function UniversalPlayer({
     if (avant || section) h.closest(".vds-menu-items")?.scrollTo(0, 0);
   }, [section, settingsHostAttached]);
 
+  // Le meme seuil que `smallLayoutWhen`, sur la meme mesure : la largeur du lecteur.
+  useEffect(() => {
+    if (!playerElState || isTouch) return;
+    const ro = new ResizeObserver(() => setIsSmallLayout(playerElState.clientWidth > 0 && playerElState.clientWidth < ETROIT_PX));
+    ro.observe(playerElState);
+    return () => ro.disconnect();
+  }, [playerElState, isTouch]);
+
   // Locate (and re-locate) Vidstack's bottom controls group + Settings menu
   // anchor. Vidstack remounts its layout in several situations — viewport
   // resize crossing the small/large breakpoint, fullscreen toggle, source
@@ -3499,9 +3508,9 @@ export default function UniversalPlayer({
       // orphan, and syncing an orphan DETACHES every host — which is precisely
       // how the buttons went missing. The `document.body` observer below still
       // fires for the new subtree, so this alone re-attaches them.
-      obs = new MutationObserver(() => {
+      obs = new MutationObserver((faits) => {
         const live = (playerRef.current?.el as HTMLElement | undefined) || null;
-        if (live) sync(live);
+        if (live && faits.some((f) => concerne(f, live))) sync(live);
       });
       // childList: catches the controls bar / menu being mounted/unmounted.
       // attributes: catches Vidstack toggling data-open on the settings menu
@@ -3522,6 +3531,22 @@ export default function UniversalPlayer({
         attributes: true,
         attributeFilter: ["data-open"],
       });
+    };
+
+    /* L'observateur couvre toute la page (un menu peut vivre dans <body>), mais l'heure qui avance, une
+       notice ou une vignette ne nous regardent pas : `sync` partait plusieurs fois par seconde pour rien
+       et faisait ramer l'ouverture des menus (30/12/2026). */
+    const MENU = ".vds-menu, .vds-menu-items, [data-media-player]";
+    const concerne = (f: MutationRecord, live: HTMLElement): boolean => {
+      const cible = f.target as Element;
+      if (f.type === "attributes") return live.contains(cible) || !!cible.closest?.(MENU);
+      const dedans = live.contains(cible);
+      for (const liste of [f.addedNodes, f.removedNodes])
+        for (let i = 0; i < liste.length; i++) {
+          const n = liste[i] as Element;
+          if (n.nodeType === 1 && (dedans || n.matches(MENU) || n.querySelector(MENU))) return true;
+        }
+      return false;
     };
 
     const sync = (playerEl: HTMLElement) => {
@@ -3660,11 +3685,10 @@ export default function UniversalPlayer({
         const menuRoot = itemsEl.closest<HTMLElement>(".vds-settings-menu");
         const isOpen =
           menuRoot?.hasAttribute("data-open") ||
-          /* Sur telephone le menu vit dans <body>, loin de sa racine, et en
-             `position: fixed` : `offsetParent` y est toujours nul. Nos lignes
-             (lumieres, sauts, sous-titres…) n'y apparaissaient jamais. */
+          /* Sur telephone le menu vit dans <body>, loin de sa racine. Des attributs seulement :
+             lire `offsetParent` ici forcait un calcul de toute la page (~20 ms a chaque passage). */
           itemsEl.getAttribute("aria-hidden") === "false" ||
-          itemsEl.offsetParent !== null;
+          itemsEl.hasAttribute("data-open");
         if (!isOpen) itemsEl = null;
       }
       // Position the STABLE settings host as the first child of the menu list.
@@ -3930,10 +3954,9 @@ export default function UniversalPlayer({
   // same UX as a native player. Escape is handled by the browser when it granted
   // real fullscreen on <html>; this listener covers the case where it refused
   // and only our CSS mode is up (and iOS, which has no real fullscreen).
+  useScrollLock(isFullscreen && !isTouch);
   useEffect(() => {
     if (!isFullscreen) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
     const coarse = isTouch;
     if (coarse) {
       try {
@@ -3941,11 +3964,12 @@ export default function UniversalPlayer({
       } catch {}
     }
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setPlayerFullscreen(false);
+      // Echap ferme d'abord la fenetre ou le menu ouvert.
+      if (e.key !== "Escape" || verrous() > 1 || document.querySelector(".vds-menu[data-open], .as-own-menu[data-open]")) return;
+      setPlayerFullscreen(false);
     };
     window.addEventListener("keydown", onKey);
     return () => {
-      document.body.style.overflow = prevOverflow;
       if (coarse) {
         try {
           (screen.orientation as any)?.unlock?.();
@@ -7516,7 +7540,7 @@ export default function UniversalPlayer({
             moteur: () => hlsRef.current,
           }}
           icons={ICONES_LECTEUR}
-          {...(isTouch ? { smallLayoutWhen: false } : {})}
+          smallLayoutWhen={isTouch ? false : `(width < ${ETROIT_PX})`}
           translations={i18n.language === "fr" ? (VIDSTACK_FR as any) : undefined}
         />
         {isTouch && (
@@ -7831,7 +7855,7 @@ export default function UniversalPlayer({
       <CenterPlayButton
         playerRef={playerRef}
         autoplay={autoplay}
-        menuOpen={vdsMenuOpen}
+        menuOpen={vdsMenuOpen || subMenuOpen || statsOpen}
         inParty={!!party}
         couvert={ecran === "image" || (ecran === "vignette" && !videoAUneImage)}
         onGesture={() => {
@@ -7883,12 +7907,13 @@ export default function UniversalPlayer({
       {/* Subtitle picker. Mounted globally (not inside the player) so it can
           float above the controls without being clipped by the player's
           `overflow: hidden`. */}
-      {subMenuOpen && subtitleTracks.length > 0 && (
+      {menuSousTitres.mounted && subtitleTracks.length > 0 && (
         <SubtitleMenu
+          open={subMenuOpen}
           tracks={subtitleTracks.map((t) => ({ label: t.label, language: t.language }))}
           activeIndex={activeTrackIdx}
           onSelect={(idx) => selectSubtitleTrack(idx)}
-          onClose={() => setSubMenuOpen(false)}
+          onClose={fermeSousTitres}
           onCustomize={() => setSubStyleOpen(true)}
           anchorEl={subBtnRef.current}
           playerEl={(playerRef.current?.el as HTMLElement | undefined) || null}

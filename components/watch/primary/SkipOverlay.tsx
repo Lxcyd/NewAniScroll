@@ -5,6 +5,7 @@ import {
 import { useWatchProvider } from "@/lib/context/watchPageProvider";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePlayerPrefs } from "@/lib/prefs/playerPrefs";
+import { usePresence } from "@/lib/hooks/usePresence";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/router";
 // Skip prefetch + shared cache live in a Vidstack-free module so the watch
@@ -463,9 +464,18 @@ export default function SkipOverlay({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentTime, duration, isFinalEpisode, isSingleEpisode, onFinalEpisodeNearEnd]);
 
-  if (!skips.length && !showNext) return null;
+  /* Entree et sortie en fondu ; pendant la sortie, les boutons gardent ce qu'ils disaient. Rien avant la
+     premiere lecture : « Passer l'intro » n'a pas de sens sur un lecteur a l'arret (Luc, 30/12/2026). */
+  const started = useMediaState("started", playerRef);
+  const aSauter = active && SEGMENT_LABEL_KEY[active.type] ? active : null;
+  const montre = started && (!!aSauter || showNext);
+  const sortie = usePresence(montre, 150);
+  const dernier = useRef<{ saut: typeof aSauter; suivant: boolean }>({ saut: null, suivant: false });
+  if (montre) dernier.current = { saut: aSauter, suivant: showNext };
+  const { saut, suivant } = dernier.current;
+  const cache = !montre || menuOpen || externalMenuOpen || scrubbing;
 
-  const buttonStack = active || showNext ? (
+  const buttonStack = sortie.mounted ? (
     <div
       /* Prises pour styles/mobile.css : sur le petit format de Vidstack les
          commandes du bas sont plus basses, et les 92 px du PC plantaient le
@@ -487,24 +497,23 @@ export default function SkipOverlay({
         zIndex: 30,
         display: "flex",
         gap: 10,
-        pointerEvents:
-          menuOpen || externalMenuOpen || scrubbing ? "none" : "auto",
-        opacity: menuOpen || externalMenuOpen || scrubbing ? 0 : 1,
+        pointerEvents: cache ? "none" : "auto",
+        opacity: cache ? 0 : 1,
         transition: "bottom 200ms ease, opacity 150ms ease",
       }}
     >
-      {active && SEGMENT_LABEL_KEY[active.type] && (
+      {saut && (
         <button
           type="button"
-          onClick={() => skipTo(active.end, active.type)}
+          onClick={() => skipTo(saut.end, saut.type)}
           className="aniscroll-skip-btn as-no-live-blur as-touch-44"
           style={btnStyle}
         >
-          {t(SEGMENT_LABEL_KEY[active.type])}
+          {t(SEGMENT_LABEL_KEY[saut.type])}
           <Icone name="next" className="-mr-1 h-5 w-5" />
         </button>
       )}
-      {showNext && (
+      {suivant && (
         <button
           type="button"
           onClick={goToNextEpisode}

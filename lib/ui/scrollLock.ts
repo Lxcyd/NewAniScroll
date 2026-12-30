@@ -7,6 +7,8 @@ import { useEffect } from "react";
    que l'autre s'ouvre ; chacune restaurant ce qu'elle avait trouvé, la page restait bloquée. */
 let locks = 0;
 let saved: [string, string] = ["", ""];
+/** Combien de fenêtres (et le plein écran du lecteur) retiennent la page. */
+export const verrous = () => locks;
 export function useScrollLock(active: boolean) {
   useEffect(() => {
     if (!active) return;

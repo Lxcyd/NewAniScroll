@@ -656,15 +656,66 @@ a {
    d'une police a ses propres marges, jamais egales. L'heure garde 6 px a droite pour son fond au
    survol, comptes dans la distance (`--as-ecart`). */
 .vds-player {
-  --as-heure: 16px;
-  --as-ecart: 10px;
-}
-.vds-player[data-fullscreen] {
   --as-heure: 18px;
   --as-ecart: 11px;
 }
+.vds-player[data-fullscreen] {
+  --as-heure: 20px;
+  --as-ecart: 12px;
+}
+/* La police du site pour tout le lecteur (menus, heure, chapitre, bulles). Les sous-titres ont la leur. */
+.vds-player .vds-video-layout,
+.vds-menu-items {
+  --media-font-family: var(--font-karla, Karla), sans-serif;
+}
 .vds-player .vds-controls :is(.vds-time-group, .vds-time, .vds-chapter-title) {
   font-size: var(--as-heure);
+}
+/* Au PC, meme graisse pour les deux (Luc, 30/12/2026). Chiffres de largeur egale : rien ne bouge
+   quand l'heure avance. */
+.vds-player:not(.as-touch-player) .vds-controls :is(.vds-time, .vds-time-divider, .vds-chapter-title) {
+  font-family: var(--font-karla, Karla), sans-serif;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.vds-player:not(.as-touch-player) .vds-chapter-title::before {
+  width: 5px;
+  height: 5px;
+}
+/* LA BULLE D'AIDE de nos boutons, au dessin de celles de Vidstack (`data-bulle`). */
+@media (hover: hover) {
+  .vds-player [data-bulle]::after {
+    content: attr(data-bulle);
+    position: absolute;
+    bottom: calc(100% + 10px);
+    left: 50%;
+    z-index: 10;
+    padding: 2px 8px;
+    border: 1px solid rgb(255 255 255 / 0.1);
+    border-radius: 4px;
+    background: #000;
+    color: hsl(0, 0%, 80%);
+    font: 500 13px/1.5 var(--font-karla, Karla), sans-serif;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transform: translate(-50%, 8px) scale(0.9);
+    transition: opacity 0.15s ease-out, transform 0.15s ease-out;
+  }
+  .vds-player [data-bulle]:is(:hover, :focus-visible)::after {
+    opacity: 1;
+    transform: translate(-50%, 0);
+    transition-delay: 0.3s;
+  }
+  /* Le dernier bouton touche le bord : sa bulle s'aligne a droite. */
+  .vds-player [data-bulle][aria-pressed]::after {
+    left: auto;
+    right: 0;
+    transform: translate(0, 8px) scale(0.9);
+  }
+  .vds-player [data-bulle][aria-pressed]:is(:hover, :focus-visible)::after {
+    transform: none;
+  }
 }
 .vds-player .vds-time[data-type="current"] {
   margin-right: 0;
@@ -810,6 +861,15 @@ a {
    la découpe le couperait. PAS EN PLEIN ÉCRAN : rien n'y est arrondi. */
 .vds-player:not([data-fullscreen]):not(:has(.vds-menu-items[data-open])) {
   clip-path: inset(0 round var(--video-border-radius, 12px));
+}
+/* MENU OUVERT : la decoupe passe a chaque couche d'IMAGE, et les coins restent ronds (Luc,
+   30/12/2026 : ils devenaient carres). Le menu, lui, n'est pas coupe. */
+.vds-player:not([data-fullscreen]):has(.vds-menu-items[data-open])
+  > :is([data-media-provider], .as-cover, .as-premiere, .as-composee) {
+  clip-path: inset(0 round var(--video-border-radius, 12px));
+}
+.vds-player:not([data-fullscreen]):has(.vds-menu-items[data-open]) > .as-plafond {
+  clip-path: inset(0 round 0 0 var(--video-border-radius, 12px) var(--video-border-radius, 12px));
 }
 .vds-player [data-media-provider],
 .vds-player .vds-controls[data-visible],

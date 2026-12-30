@@ -16,6 +16,8 @@
  *    close on the right, directly above the board). Nothing else.
  */
 import { useScrollLock } from "@/lib/ui/scrollLock";
+import { EXIT_MS } from "@/lib/hooks/usePresence";
+import { CLOSE_BTN, X_ICON } from "@/components/fiche/closeButton";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -330,7 +332,17 @@ export default function ShortcutEditor(props: { onClose: () => void; reglages?: 
   return useTouchUI() ? <ShortcutEditorTouch {...props} /> : <ShortcutEditorDesktop {...props} />;
 }
 
-function ShortcutEditorDesktop({ onClose, reglages }: { onClose: () => void; reglages?: boolean }) {
+function ShortcutEditorDesktop({ onClose: ferme, reglages }: { onClose: () => void; reglages?: boolean }) {
+  // La sortie se joue avant que le parent ne nous retire.
+  const [sort, setSort] = useState(false);
+  const fermeRef = useRef(ferme);
+  fermeRef.current = ferme;
+  const onClose = useCallback(() => setSort(true), []);
+  useEffect(() => {
+    if (!sort) return;
+    const id = window.setTimeout(() => fermeRef.current(), EXIT_MS);
+    return () => window.clearTimeout(id);
+  }, [sort]);
   const { t } = useTranslation();
   /* Le pas d'avance/recul est reglable, et le clavier doit le MONTRER : deux
      chevrons disent « ca saute », pas « ca saute de combien ». Le nombre suit
@@ -501,18 +513,13 @@ function ShortcutEditorDesktop({ onClose, reglages }: { onClose: () => void; reg
     <div
       role="dialog"
       aria-modal="true"
-      className={`as-no-live-blur fixed inset-0 flex items-center justify-center px-4 ${reglages ? "as-voile-flou z-[10065]" : "z-[9999]"}`}
-      style={reglages ? undefined : {
-        // Blurred glass over the player — NOT a black sheet.
-        background: "rgba(0, 0, 0, 0.45)",
-        backdropFilter: "blur(20px)",
-        WebkitBackdropFilter: "blur(20px)",
-      }}
+      data-state={sort ? "out" : "in"}
+      className={`as-overlay fixed inset-0 flex items-center justify-center px-4 ${reglages ? "as-voile-flou z-[10065]" : "z-[9999] bg-black/70"}`}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full" style={{ maxWidth: "min(1200px, 92vw)" }}>
+      <div className="as-dialog w-full" style={{ maxWidth: "min(1200px, 92vw)" }}>
         {/* Directly above the keyboard, nothing else on screen: shortcut text
             on the left; Reset then the close ✕ on the right. */}
         <div className="mb-3 flex items-end justify-between">
@@ -536,11 +543,9 @@ function ShortcutEditorDesktop({ onClose, reglages }: { onClose: () => void; reg
               type="button"
               onClick={onClose}
               aria-label={t("shortcuts.close")}
-              className="grid h-8 w-8 place-items-center rounded-lg text-white/70 transition hover:bg-white/10 hover:text-white"
+              className={CLOSE_BTN}
             >
-              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor">
-                <path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" />
-              </svg>
+              {X_ICON}
             </button>
           </div>
         </div>

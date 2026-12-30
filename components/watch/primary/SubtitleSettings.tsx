@@ -1,4 +1,6 @@
-import { useScrollLock } from "@/lib/ui/scrollLock";
+import AdaptiveDialog, { DIALOG_PANEL } from "@/components/mobile/AdaptiveDialog";
+import { CLOSE_BTN, X_ICON } from "@/components/fiche/closeButton";
+import Toggle from "@/components/shared/Toggle";
 import { Curseur } from "@/components/shared/Curseur";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import Sheet from "@/components/mobile/Sheet";
@@ -13,10 +15,6 @@ import { useTranslation } from "react-i18next";
  * globals.css (--plyr-captions-*, --plyr-font-size-*) on the `.vds-player`
  * element. The base CSS does all the heavy lifting — we just adjust the
  * variables, no custom selectors or fullscreen JS observers.
- *
- * Renders into the fullscreen element when active so the panel stays
- * visible while the player is fullscreened (the browser hides everything
- * outside the fullscreen target).
  */
 const STORAGE_KEY = "subtitle_settings_v2";
 
@@ -80,6 +78,11 @@ function applyToDocument(s: Settings) {
       --plyr-font-size-xlarge: ${Math.round(21 * sizeMul)}px;
       bottom: ${captionBottom} !important;
       font-family: ${s.fontFamily} !important;
+      transition: bottom 0.15s linear;
+    }
+    /* Les commandes sont la : jamais derriere elles. Au doigt, styles/mobile.css s'en charge. */
+    .vds-player[data-controls]:not(.as-touch-player) .vds-captions {
+      bottom: max(${captionBottom}, 84px) !important;
     }
     .vds-player [data-part='cue'],
     .vds-player [data-part='cue-display'] {
@@ -96,14 +99,6 @@ function applyToDocument(s: Settings) {
   `;
 }
 
-function getFullscreenElement(): Element | null {
-  return (
-    document.fullscreenElement ||
-    (document as any).webkitFullscreenElement ||
-    null
-  );
-}
-
 export default function SubtitleSettings({
   open,
   onClose,
@@ -113,7 +108,6 @@ export default function SubtitleSettings({
 }) {
   const { t } = useTranslation();
   const [s, setS] = useState<Settings>(DEFAULTS);
-  const [fsHost, setFsHost] = useState<Element | null>(null);
 
   // Hydrate from localStorage and re-apply on every change.
   useEffect(() => {
@@ -134,21 +128,11 @@ export default function SubtitleSettings({
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(s)); } catch {}
   }, [s]);
 
-  // Track fullscreen so we can portal the modal inside the fullscreen target.
-  useEffect(() => {
-    const update = () => setFsHost(getFullscreenElement());
-    update();
-    document.addEventListener("fullscreenchange", update);
-    document.addEventListener("webkitfullscreenchange", update);
-    return () => {
-      document.removeEventListener("fullscreenchange", update);
-      document.removeEventListener("webkitfullscreenchange", update);
-    };
-  }, []);
-
   const touch = useTouchUI();
-  useScrollLock(open && !touch);
-  if (!open && !touch) return null;
+  // Rien cote serveur : `document` n'y existe pas.
+  const [monte, setMonte] = useState(false);
+  useEffect(() => setMonte(true), []);
+  if (!monte) return null;
 
   const update = (patch: Partial<Settings>) => setS((p) => ({ ...p, ...patch }));
 
@@ -185,8 +169,8 @@ export default function SubtitleSettings({
               className="w-full"
             />
             <div className="mt-0.5 flex justify-between text-[10px] text-white/40">
-              <span>middle</span>
-              <span>bottom</span>
+              <span>{t("player.posMiddle")}</span>
+              <span>{t("player.posBottom")}</span>
             </div>
           </div>
 
@@ -205,8 +189,8 @@ export default function SubtitleSettings({
               className="w-full"
             />
             <div className="mt-0.5 flex justify-between text-[10px] text-white/40">
-              <span>tight</span>
-              <span>loose</span>
+              <span>{t("player.lineTight")}</span>
+              <span>{t("player.lineLoose")}</span>
             </div>
           </div>
 
@@ -222,23 +206,7 @@ export default function SubtitleSettings({
           </div>
 
           {/* Background master toggle */}
-          <div className="flex items-center justify-between gap-3">
-            <label className="text-xs uppercase tracking-wider text-white/50">
-              {t("player.background")}
-            </label>
-            <button
-              role="switch"
-              aria-checked={s.background}
-              onClick={() => update({ background: !s.background })}
-              className="relative h-6 w-11 rounded-full transition-colors"
-              style={{ backgroundColor: s.background ? "#E94560" : "rgba(255,255,255,0.18)" }}
-            >
-              <span
-                className="absolute top-0.5 h-5 w-5 rounded-full bg-white transition-transform"
-                style={{ left: s.background ? "calc(100% - 22px)" : "2px" }}
-              />
-            </button>
-          </div>
+          <Toggle label={t("player.background")} checked={s.background} onChange={(v) => update({ background: v })} />
 
           {/* Background color + alpha (dimmed when off) */}
           <div
@@ -276,7 +244,7 @@ export default function SubtitleSettings({
             >
               {FONTS.map((f) => (
                 <option key={f.value} value={f.value}>
-                  {f.label}
+                  {f.value === "inherit" ? t("player.fontDefault") : f.label}
                 </option>
               ))}
             </select>
@@ -326,33 +294,18 @@ export default function SubtitleSettings({
       </Sheet>
     );
 
-  const panel = (
-    <div
-      className="fixed inset-0 z-[100] max-lg:z-[10000] flex items-center justify-center bg-black/70 p-4"
-      onClick={onClose}
-    >
-      <div
-        className="w-full max-w-md rounded-card bg-as-card p-5 ring-1 ring-white/10"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="mb-4 flex items-center justify-between">
-          <h3 className="font-outfit text-lg font-bold text-white">{t("player.subtitles")}</h3>
-          <button
-            onClick={onClose}
-            className="rounded-md p-1 text-white/60 hover:bg-white/10 hover:text-white"
-            aria-label={t("player.close")}
-          >
-            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor">
-              <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" />
-            </svg>
-          </button>
-        </div>
-
-        {content}
+  /* Dans <body>, jamais dans le lecteur : il enferme ses calques, la barre des serveurs passait
+     par-dessus la fenetre. Le plein ecran est pris par <html>, <body> y reste visible. */
+  return createPortal(
+    <AdaptiveDialog open={open} onClose={onClose} escape label={t("player.subtitles")} panelClassName={`${DIALOG_PANEL.replace("max-w-sm", "max-w-md").replace("p-6", "p-5")} max-h-[calc(100dvh-32px)] overflow-y-auto`}>
+      <div className="mb-4 flex items-center justify-between">
+        <h3 className="font-outfit text-lg font-bold text-white">{t("player.subtitles")}</h3>
+        <button type="button" onClick={onClose} className={CLOSE_BTN} aria-label={t("player.close")}>
+          {X_ICON}
+        </button>
       </div>
-    </div>
+      {content}
+    </AdaptiveDialog>,
+    document.body,
   );
-
-  if (fsHost) return createPortal(panel, fsHost);
-  return panel;
 }

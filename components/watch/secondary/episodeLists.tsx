@@ -34,6 +34,7 @@ import {
    porte donc a son tour, ce qui lui donne `--line-2` / `--txt-3`. */
 import Sheet from "@/components/mobile/Sheet";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
+import { usePresence } from "@/lib/hooks/usePresence";
 import v2Styles from "@/components/anime/v2/styles.module.css";
 import { seasonSubtitle } from "@/components/anime/v2/helpers";
 import { animeHref, watchHref } from "@/lib/prefs/clickTarget";
@@ -847,6 +848,7 @@ export default function EpisodeLists({
      Meme rendu que le SeasonPicker de la page d'info. */
   const touch = useTouchUI();
   const [seasonOpen, setSeasonOpen] = useState(false);
+  const menuSaisons = usePresence(seasonOpen);
   const activeSeason = seasons.find((s) => String(s.id) === String(info?.id));
   useEffect(() => {
     if (!seasonOpen || touch) return;
@@ -1331,10 +1333,11 @@ export default function EpisodeLists({
                   style={{ transform: seasonOpen ? "rotate(180deg)" : "none" }}
                 />
               </button>
-              {seasonOpen && !touch && (
+              {menuSaisons.mounted && !touch && (
                 <div
+                  data-state={menuSaisons.state}
                   onClick={(e) => e.stopPropagation()}
-                  className={`absolute left-0 top-[calc(100%+6px)] z-30 max-h-[320px] min-w-[220px] overflow-y-auto rounded-xl border p-1 shadow-2xl`}
+                  className={`as-menu origin-top-left absolute left-0 top-[calc(100%+6px)] z-30 max-h-[320px] min-w-[220px] overflow-y-auto rounded-xl border p-1 shadow-2xl`}
                   style={{ background: T.bg2, borderColor: T.line2 }}
                 >
                   {seasonRows}
