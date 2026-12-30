@@ -167,6 +167,7 @@ import {
   clampVolume,
   emptyDressing,
   fadeGain,
+  aDesReglages,
   hasOwnPlate,
   isHexColor,
   isVideoKind,
@@ -5201,13 +5202,16 @@ export default function BannerStudio({
     }
     /* L'image de la case vidéo du profil, figée ici : c'est le studio qui
        connaît la vignette de l'épisode (cf. `videoCover`). */
-    if (changed && hasOwnPlate(shown)) {
+    /* SANS FOND AUSSI (30/12/2026, Luc) : un compte neuf n'a pas de liste, donc pas de plaque
+       automatique ; son cadre et son avatar se perdaient ici sans un mot. */
+    if (changed && (hasOwnPlate(shown) || aDesReglages(shown))) {
       const before = value ?? emptyDressing();
       const fond = (d: Dressing) =>
         `${d.kind}|${d.url}|${d.trailerId}|${d.animeId}|${d.episode?.n}|${d.episode?.server}`;
-      if (fond(before) !== fond(shown)) resumeVideo();
+      if (hasOwnPlate(shown) && fond(before) !== fond(shown)) resumeVideo();
       onApply(videoDraft ? { ...shown, videoCover: videoThumb } : { ...shown, videoCover: null });
-    } else onClose();
+    } else if (changed && value) onApply(null); /* tout a été retiré */
+    else onClose();
   };
 
   let index = -1;

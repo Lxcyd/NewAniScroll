@@ -82,7 +82,7 @@ construit depuis `git log --since=<derniere release>`.
 | Pages, saisons, relations & sources de donnees | [`devlog/site.md`](site.md) | 51 | saisons, graphe de franchise, hero, navbar, TMDB/fanart/ani.zip |
 | Infra, cout, cache & releases | [`devlog/infra.md`](infra.md) | 18 | Upstash, Fluid CPU, crons, usage-monitor, analytics, releases |
 | Mobile & tablette | [`devlog/mobile.md`](mobile.md) | 57 | kit, gestes, panneaux du bas, bancs de test ; le mode d'emploi est dans `docs/mobile/` |
-| Comptes, identite & sauvegarde | [`devlog/comptes.md`](comptes.md) | 6 | invite local, compte AniScroll, lien AniList, cloudSync, sessions, onglet Users |
+| Comptes, identite & sauvegarde | [`devlog/comptes.md`](comptes.md) | 7 | invite local, compte AniScroll, lien AniList, cloudSync, sessions, onglet Users |
 
 ## Index des entrees
 
@@ -398,6 +398,7 @@ construit depuis `git log --since=<derniere release>`.
 
 ### Comptes, identite & sauvegarde — [`devlog/comptes.md`](comptes.md)
 
+- 2026-12-30 — **Un compte neuf ne pouvait rien enregistrer sur son profil** : sans liste, pas de fond, et tout l'habillage était jeté sans un mot ; `check-habillage.ts`
 - 2026-12-26 — **Réglages communs ou propres à l'appareil** : l'appareil à part n'envoie ni ne reçoit ses réglages d'affichage et de lecteur, et n'efface pas ceux du compte ; `check-sync.ts`
 - 2026-12-25 — **Appareils connectés et mot de passe redemandé** : table `sessions`, déconnexion forcée d'un appareil ou de tous les autres, confirmation valable 1 h par appareil pour les actions sensibles, changement d'e-mail ; `comptes.mjs`
 - 2026-12-22 — **Synchro : fusion par anime entre appareils** : un onglet resté ouvert effaçait les ajouts de l'autre ; relecture au premier plan (5 min), envois hors ligne repris, `check-sync.ts`
