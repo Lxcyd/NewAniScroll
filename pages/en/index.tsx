@@ -81,9 +81,10 @@ import { dejaVenu, gardeProps, vue } from "@/lib/home/homeStore";
    uint32. No overflow to guard against.
 
    The `bannerImage ?? trailer?.id` filter is theirs too: an entry with neither
-   has no artwork to put behind the hero. Our homepage query doesn't request
-   `trailer`, so today it reads as "has a banner" — kept in full so it stays
-   correct if that field is ever added. NOT_YET_RELEASED is our own filter and
+   has no artwork to put behind the hero. Until 30/12/2026 our query didn't
+   request `trailer`, so titles without a banner (Made in Abyss) were missing.
+   Luc, 30/12/2026: same logic as Hayase, 3 more titles, nothing else.
+   NOT_YET_RELEASED is our own filter and
    stays: a "BIENTÔT" entry in the hero can't be watched, and the dedicated
    Upcoming section is where those belong. */
 const HERO_SLOTS = 8;
@@ -97,14 +98,15 @@ const HERO_SLOTS = 8;
    rewriting v3 without it: waiting for the TTL never fixes it.
    v4 → v5 (2026-12-29): best / upcoming / finished / larges ; popular, genre,
    thisSeason and movies are gone.
-   v5 → v6 (2026-12-30): `larges` for the nine best of the season, `logos`. */
-const HOME_KEY = "index_server_v6";
+   v5 → v6 (2026-12-30): `larges` for the nine best of the season, `logos`.
+   v6 → v7 (2026-12-30): `trailer` in `heroPool`. */
+const HOME_KEY = "index_server_v7";
 const HOME_TTL = 60 * 60 * 2;
 
 /* The same payload built WITHOUT AniList (Turso fallback: no heroPool, no
    season, no movies). Separate key so it can never overwrite a healthy blob,
    short TTL so it can never outlive the outage by more than two minutes. */
-const HOME_KEY_DEGRADED = "index_server_v6:degraded";
+const HOME_KEY_DEGRADED = "index_server_v7:degraded";
 const HOME_TTL_DEGRADED = 120;
 
 /** Un genre en vedette par semaine, la science-fiction d'abord (lundi 28/12/2026). */
@@ -153,6 +155,14 @@ function rangees(lot: { best?: any[]; upcoming?: any[]; finished?: any[]; airing
 
 function heroHash(id: number): number {
   return (id * 2654435761) >>> 0;
+}
+
+/** Sans image large ni banniere, Hayase prend l'image de la bande-annonce. YouTube n'a pas toujours la grande. */
+async function imageBandeAnnonce(trailer: any): Promise<string | null> {
+  if (trailer?.site !== "youtube" || !trailer.id) return null;
+  const url = `https://i.ytimg.com/vi/${encodeURIComponent(trailer.id)}/maxresdefault.jpg`;
+  const r = await fetch(url, { method: "HEAD", signal: AbortSignal.timeout(1500) }).catch(() => null);
+  return r?.ok ? url : null;
 }
 
 export function pickHeroRotation(items: any[]): any[] {
@@ -239,7 +249,7 @@ export async function getServerSideProps(ctx: any) {
           // TMDB backdrop FIRST — this is the whole point of the integration.
           // AniList's bannerImage is a 1900×400 letterbox crop the 21:9 hero
           // has to stretch; a TMDB backdrop is native 1280×720 key art.
-          bannerImage: tmdb.backdrop || it?.bannerImage || null,
+          bannerImage: tmdb.backdrop || it?.bannerImage || (await imageBandeAnnonce(it?.trailer)),
           description: it?.description || "",
           status: it?.status || null,
           /* TMDB logo FIRST, fanart.tv behind it (user decision, 2026-08-08).

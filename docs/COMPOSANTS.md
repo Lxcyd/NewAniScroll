@@ -307,6 +307,9 @@ variante, on l'ajoute au composant.
 - **Tailles des cartes** : `--as-poster-l`, `--as-large-l`, `--as-tuile-l` en tête de [playlists.css](../styles/playlists.css) ; Luc les veut grandes. Playlists : **une seule ligne** de tuiles, jamais deux (Luc, 30/12/2026).
 - Aucune raison inventée. Sans compte ni liste, la carte dit « Parmi les mieux notés de la saison ».
 - Les flèches ne sont que pour la souris ; au doigt, on fait glisser.
+- **Le grand carrousel tout en haut suit Hayase à l'identique, avec 3 animés de plus (8 au lieu de 5)** (Luc, 30/12/2026) : les 15 mieux notés
+  de la saison, déjà sortis, avec une bannière ou une bande-annonce, dans l'ordre fixe de Hayase (`pickHeroRotation`, [index.tsx](../pages/en/index.tsx)).
+  Ce ne sont pas les tendances, et c'est voulu.
 - **« Les meilleurs de la saison »** ([MeilleursSaison](../components/home/MeilleursSaison.tsx) ; Luc, 30/12/2026) : un vrai classement,
   du n° 1 au n° 9, avec une bannière par rang (petite affiche, titre, note), grise, qui prend ses couleurs au survol et quand elle est choisie.
   **Au clic**, jamais au survol, son image arrive en **fondu de cinéma** (choix de Luc, n° 10 sur 15, 30/12/2026) : fondu de 0,52 s
