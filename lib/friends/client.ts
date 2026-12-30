@@ -179,6 +179,9 @@ export async function friendAction(tag: string, action: FriendAction): Promise<F
  * (FRIENDS_EVENT), et toutes les `everyMs` tant que la page est VISIBLE.
  * Caché, rien ne part : chaque appel est une invocation Vercel et une lecture
  * Turso, et un onglet oublié ne doit rien coûter.
+ *
+ * Revenir sur l'onglet émet `visibilitychange` ET `focus` : le second des deux,
+ * dans la même seconde, ne relit pas.
  */
 export function watchFriends(load: () => void, everyMs = 20_000): () => void {
   let timer: ReturnType<typeof setInterval> | undefined;
@@ -186,20 +189,26 @@ export function watchFriends(load: () => void, everyMs = 20_000): () => void {
     clearInterval(timer);
     if (everyMs > 0 && document.visibilityState === "visible") timer = setInterval(load, everyMs);
   };
+  let revenu = -Infinity;
+  const auRetour = () => {
+    if (performance.now() - revenu < 1000) return;
+    revenu = performance.now();
+    load();
+  };
   const onVisible = () => {
-    if (document.visibilityState === "visible") load();
+    if (document.visibilityState === "visible") auRetour();
     start();
   };
   load();
   start();
   window.addEventListener(FRIENDS_EVENT, load);
   document.addEventListener("visibilitychange", onVisible);
-  window.addEventListener("focus", load);
+  window.addEventListener("focus", auRetour);
   return () => {
     clearInterval(timer);
     window.removeEventListener(FRIENDS_EVENT, load);
     document.removeEventListener("visibilitychange", onVisible);
-    window.removeEventListener("focus", load);
+    window.removeEventListener("focus", auRetour);
   };
 }
 

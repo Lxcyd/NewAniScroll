@@ -108,6 +108,29 @@ const estFin = (a: any) => /^completed/i.test(String(a?.status ?? "")) && !!a?.m
 
 let finsEnCours = false;
 
+/* `cDone` ne redevient jamais faux sur le compte (feedMerge) : le retenir evite de relire le fil
+   entier, jusqu'a 2 Mo, a chaque chargement. Par compte, revu une fois par semaine. Prefixe a
+   point : hors des reglages sauvegardes. */
+const FINS_LUES = (uid: string) => `aniscroll.finsLues.${uid}`;
+const FINS_MS = 7 * 86_400_000;
+function finsLues(uid: string | undefined): boolean {
+  if (!uid) return false;
+  try {
+    const age = Date.now() - Number(localStorage.getItem(FINS_LUES(uid)) || 0);
+    return age >= 0 && age < FINS_MS;
+  } catch {
+    return false;
+  }
+}
+function retiensFins(uid: string | undefined): void {
+  if (!uid) return;
+  try {
+    localStorage.setItem(FINS_LUES(uid), String(Date.now()));
+  } catch {
+    /* sans stockage : on redemandera */
+  }
+}
+
 /**
  * Les lignes « completed » du passé, lues UNE fois pour tout le compte.
  *
@@ -116,14 +139,15 @@ let finsEnCours = false;
  * principal, sous la plus ancienne date déjà lue, avec un envoi toutes les dix
  * pages. Sans le délai de 30 min : tant que ce n'est pas fini, ça reprend.
  */
-async function syncCompletions(token: string | undefined): Promise<boolean> {
-  if (finsEnCours || typeof window === "undefined") return false;
+async function syncCompletions(token: string | undefined, uid: string | undefined): Promise<boolean> {
+  if (finsEnCours || typeof window === "undefined" || finsLues(uid)) return false;
   finsEnCours = true;
   try {
     const state = await fetch("/api/v2/account/anilist-feed")
       .then((r) => (r.ok ? r.json() : null))
       .catch(() => null);
     const id = Number(state?.anilistId);
+    if (id && state?.cDone) retiensFins(uid);
     if (!id || state?.cDone) return false;
     const before = Number(state?.cOldest) || Math.floor(Date.now() / 1000) + 86_400;
     let c: Record<number, number> = {};
@@ -161,9 +185,9 @@ async function syncCompletions(token: string | undefined): Promise<boolean> {
 }
 
 /** Vrai quand de nouvelles lignes ont été rangées (le profil est alors à recharger). */
-export async function syncAnilistFeed(token: string | undefined): Promise<boolean> {
-  const changed = await syncFeed(token);
-  await syncCompletions(token);
+export async function syncAnilistFeed(token: string | undefined, uid?: string): Promise<boolean> {
+  const changed = await syncFeed(token, uid);
+  await syncCompletions(token, uid);
   /* Relues quand le fil a bouge, ou tant qu'elles n'ont jamais ete lues. */
   try {
     if (changed || !localStorage.getItem(FEED_HOURS_KEY) || !localStorage.getItem(FEED_EVENTS_KEY) || !localStorage.getItem(FEED_COMPLETIONS_KEY)) {
@@ -175,7 +199,7 @@ export async function syncAnilistFeed(token: string | undefined): Promise<boolea
   return changed;
 }
 
-async function syncFeed(token: string | undefined): Promise<boolean> {
+async function syncFeed(token: string | undefined, uid: string | undefined): Promise<boolean> {
   if (running || typeof window === "undefined") return false;
   try {
     if (Date.now() - Number(localStorage.getItem(AT_KEY) || 0) < EVERY_MS) return false;
@@ -190,6 +214,7 @@ async function syncFeed(token: string | undefined): Promise<boolean> {
       .catch(() => null);
     const id = Number(state?.anilistId);
     if (!id) return false;
+    if (state?.cDone) retiensFins(uid);
     const last = Number(state?.last) || 0;
     const save = (body: { e: FeedEvent[]; last: number; oldest?: number; done?: boolean; c?: Record<number, number> }) =>
       fetch("/api/v2/account/anilist-feed", {

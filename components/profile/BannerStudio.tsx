@@ -1,3 +1,4 @@
+import { anisongsUrl } from "@/lib/music/anisongsUrl";
 import { WIDGETS_SAVE_EVENT } from "@/lib/profile/widgetBridge";
 import { Curseur } from "@/components/shared/Curseur";
 import Image from "next/image";
@@ -796,7 +797,7 @@ function writeLastScope(s: PaletteScope) {
 /* v2 (18/10/2026) : les listes portent les musiques d'AnisongDB ; v3 le même
    jour : avec leur pochette et triées par popularité (v4 : la v3 avait
    enregistré la réponse périmée du navigateur, cf. `?v=` plus bas ; v5 :
-   casse normale). À CHANGER, avec le `?v=` d'/api/v2/anisongs, dès que la
+   casse normale). À CHANGER, avec le `?v=` de lib/music/anisongsUrl, dès que la
    forme ou l'ordre des listes change, sinon l'ancienne revient sept jours. */
 /* v9 + UN JOUR (24/10/2026) : les listes portent les morceaux d'AniPlaylist,
    relevés chaque jour — sept jours de cache cachaient ceux du jour. */
@@ -1230,7 +1231,7 @@ export default function BannerStudio({
     /* `null` = panne ou réponse partielle : la liste s'affiche sans elles,
        mais N'EST PAS gardée — sinon une seule panne (ou un serveur en train de
        recompiler) effaçait ces musiques pour sept jours (18/10/2026). */
-    const extra = fetch(`/api/v2/anisongs/${id}?v=7`)
+    const extra = fetch(anisongsUrl(id))
       .then((r) => (r.ok ? r.json() : null))
       .then((json) => (Array.isArray(json?.songs) && !json.partial ? (json.songs as ThemeRow[]) : null))
       .catch(() => null);

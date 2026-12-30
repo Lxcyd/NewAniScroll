@@ -520,7 +520,7 @@ function CloudSyncBootstrap() {
          la navigation, et au plus une fois toutes les 30 min. */
       if (!cancelled && hasAniList) {
         void import("@/lib/anilist/feedImport")
-          .then((m) => m.syncAnilistFeed((session as any)?.user?.token))
+          .then((m) => m.syncAnilistFeed((session as any)?.user?.token, uid))
           .then(async (changed) => {
             /* Une fois l'import fini, un profil ouvert se met à jour (Luc) :
                ses props serveur sont relues, sans recharger toute la page. */

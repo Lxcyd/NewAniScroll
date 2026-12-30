@@ -1,3 +1,4 @@
+import { anisongsUrl } from "@/lib/music/anisongsUrl";
 import { useScrollLock } from "@/lib/ui/scrollLock";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import { useSheetExit } from "@/lib/mobile/useSheetExit";
@@ -930,7 +931,7 @@ function themesOf(id: number, onBase?: (rows: ThemeRow[]) => void): Promise<Them
         onBase?.(rows);
         return rows;
       });
-    const extra = fetch(`/api/v2/anisongs/${id}?v=6`)
+    const extra = fetch(anisongsUrl(id))
       .then((r) => (r.ok ? r.json() : null))
       /* Sans les BGM (26/11/2026) : YouTube seul, que le lecteur <audio> de ce
          bloc ne sait pas jouer. */
