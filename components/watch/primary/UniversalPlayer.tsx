@@ -650,6 +650,8 @@ function LiveAmbient({
       let next = new AmbilightEngine(root, blurRef.current, webGL);
       if (!(await next.init()) && webGL) {
         next.destroy();
+        // Pas de WebGL du tout (PC sans acceleration) : ne plus le demander, sinon on reconstruisait sans fin, sans lumiere.
+        webGLFor.video = webGLFor.image = false;
         next = new AmbilightEngine(root, blurRef.current, false);
         await next.init();
       }

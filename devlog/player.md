@@ -17,6 +17,8 @@ Releve sur dev, interaction par interaction, avec les animations reduites du PC 
 - Le menu des reglages restait ouvert derriere la fenetre des raccourcis. Police systeme sur « Passer l'intro » et l'en-tete des
   episodes : Karla.
 
+- PC sans WebGL : le moteur des lumieres se reconstruisait en boucle et rien ne s'allumait. Un echec bascule tout en 2D.
+
 **Piege** : un evenement `animationstart` ne prouve rien, il part aussi pour 0,01 ms. Lire `animationDuration`.
 
 ## 31/12/2026 - Lecteur saccade : 29 images par seconde sur AniZone
