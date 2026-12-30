@@ -93,7 +93,9 @@ export default function Plafond({
       if (!sl || !sh || !l || !h) return;
       entiere.x!.drawImage(s, 0, 0, L, COPIE_H);
       // L'image entiere dans le lecteur, bandes noires et zoom du plein ecran compris.
-      const k = Math.min(l / sl, h / sh) * zoomVu(lecteur);
+      // La vignette, elle, remplit le cadre (`.as-poster`) : la croire entiere mettait des bandes
+      // noires sous les boutons, et rien ne baissait avant la lecture (30/12/2026, A Silent Voice).
+      const k = s instanceof HTMLImageElement ? Math.max(l / sl, h / sh) : Math.min(l / sl, h / sh) * zoomVu(lecteur);
       const b = bande.x!;
       b.fillStyle = "#000";
       b.fillRect(0, 0, L, H);

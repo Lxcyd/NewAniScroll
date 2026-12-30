@@ -6,6 +6,12 @@ megaplay, vidmoly...).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 30/12/2026 (7) - L'assombrissement derriere les boutons, aussi avant la lecture
+
+Sur la vignette, boutons blancs sur blanc (A Silent Voice). Le plafond de lumiere etait bien la, mais calculait une vignette
+montree entiere, avec des bandes noires ; elle remplit le cadre (`cover`). Une banniere tres large donnait donc du noir derriere
+les boutons, donc rien a baisser. `Plafond.tsx` : `max` au lieu de `min` pour la vignette seule, les autres images sont entieres.
+
 ## 30/12/2026 (6) - Images des chapitres : ecran blanc, fondu, coins noirs du menu
 
 Captures de Luc (Black Torch 2, VF).
