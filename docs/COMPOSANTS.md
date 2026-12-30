@@ -304,7 +304,8 @@ variante, on l'ajoute au composant.
 - Les flèches ne sont que pour la souris ; au doigt, on fait glisser.
 - **« Les meilleurs de la saison »** ([MeilleursSaison](../components/home/MeilleursSaison.tsx) ; Luc, 30/12/2026) : un vrai classement,
   du n° 1 au n° 9, avec une bannière par rang (petite affiche, titre, note), grise, qui prend ses couleurs au survol et quand elle est choisie.
-  **Au clic**, jamais au survol, son affiche s'agrandit jusqu'à remplir la carte, puis le chiffre et le vrai logo arrivent.
+  **Au clic**, jamais au survol, son affiche s'agrandit jusqu'à remplir la carte, puis le numéro et le vrai logo arrivent.
+  **Numéro blanc, trait rose, logo, sur une même ligne** (Luc, 30/12/2026, choisi parmi 20) : jamais un chiffre géant sur l'image.
   **Chaque bannière garde son image sur toute sa longueur** : assombrie à gauche sous le chiffre et l'affiche, nette à droite, un peu plus claire
   quand elle est choisie ; jamais une couleur unie. **Rien n'y bouge au survol**, ni l'affiche ni l'image. **L'image va d'un bord
   à l'autre de l'écran**, aussi derrière le classement, un peu assombrie ; le titre du bloc est **posé dessus**, jamais seul sur du noir. Seuls

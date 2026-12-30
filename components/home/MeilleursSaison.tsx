@@ -43,15 +43,18 @@ function Texte({ a, rang, actif }: { a: Classe; rang: number; actif: boolean }) 
   const resume = useTranslatedText(useApercu(a.id, actif)?.description);
   return (
     <>
-      <strong className="as-ms-rang">{rang}</strong>
-      <h3 className="as-ms-titre">
-        {logo && !sans ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={logo} alt={nom} decoding="async" draggable={false} onError={(e) => (/fanart/.test(e.currentTarget.src) ? onFanartError(e) : setSans(true))} />
-        ) : (
-          <span>{nom}</span>
-        )}
-      </h3>
+      {/* Le numero, un trait rose, le logo : une seule ligne (Luc, 30/12/2026, idee n° 2 sur 20). */}
+      <div className="as-ms-duo">
+        <strong className="as-ms-rang">{rang}</strong>
+        <h3 className="as-ms-titre">
+          {logo && !sans ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={logo} alt={nom} decoding="async" draggable={false} onError={(e) => (/fanart/.test(e.currentTarget.src) ? onFanartError(e) : setSans(true))} />
+          ) : (
+            <span>{nom}</span>
+          )}
+        </h3>
+      </div>
       <p className="as-resume">{resume}</p>
       <p className="as-infos">
         {!!a.episodes && <span>{t("home.nbEpisodes", { count: a.episodes })}</span>}
