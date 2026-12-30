@@ -123,6 +123,7 @@ function natifHaut(): boolean {
 }
 /** Rend au lecteur toutes les variantes 720p et plus. Faux si c'etait deja fait. */
 export function baisseNatif(): boolean {
+  if (choisie) return false; // le visiteur a choisi : on ne change rien dans son dos
   if (!natifHaut()) return false;
   (window as any).__asNatifHaut = false;
   return true;
@@ -131,7 +132,28 @@ function variantesHd(m: NativeMaster) {
   const hd = m.variants.filter((v) => hauteurInf(v.inf) >= 720);
   return (hd.length ? hd : [...m.variants]).sort((x, y) => debitInf(y.inf) - debitInf(x.inf));
 }
+/* LA QUALITE CHOISIE dans le menu (30/12/2026), null = automatique. Vaut pour tout l'onglet : le
+   prechauffage de l'episode suivant vise ainsi les memes fichiers que le lecteur. */
+let choisie: number | null = null;
+export const qualiteNative = () => choisie;
+export function choisisQualiteNative(h: number | null): void {
+  choisie = h;
+}
+/** Les hauteurs du master, la plus haute d'abord. */
+export function qualitesNatives(m: NativeMaster): number[] {
+  return [...new Set(m.variants.map((v) => hauteurInf(v.inf)))].filter(Boolean).sort((a, b) => b - a);
+}
+/** Ce que joue l'automatique, quand il n'y a qu'une reponse. */
+export function qualiteAuto(m: NativeMaster): number | null {
+  return natifHaut() ? hauteurInf(variantesHd(m)[0]?.inf || "") || null : null;
+}
 export function variantesGardees(m: NativeMaster) {
+  if (choisie) {
+    // Cet episode n'a pas cette qualite : la plus proche en dessous, sinon la plus basse.
+    const tri = [...m.variants].sort((x, y) => debitInf(y.inf) - debitInf(x.inf));
+    const v = tri.find((x) => hauteurInf(x.inf) <= choisie!) || tri[tri.length - 1];
+    if (v) return [v];
+  }
   const tri = variantesHd(m);
   return natifHaut() ? tri.slice(0, 1) : tri;
 }

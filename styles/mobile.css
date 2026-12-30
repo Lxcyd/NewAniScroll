@@ -1656,7 +1656,7 @@ body[data-fiche-tabs] {
   position: relative;
 }
 @media (hover: none) and (pointer: coarse) {
-  .vds-menu-items:not([data-submenu]):not(.as-own-menu) {
+  .vds-menu-items:not([data-submenu]) {
     position: fixed !important;
     inset: auto 0 0 0 !important;
     transform: translate3d(0, var(--as-drag, 0px), 0) !important;
@@ -1679,15 +1679,15 @@ body[data-fiche-tabs] {
   .vds-menu-items[data-dragged] {
     transition: none !important;
   }
-  .vds-menu-items:not([data-submenu]):not(.as-own-menu)[aria-hidden="false"] {
+  .vds-menu-items:not([data-submenu])[aria-hidden="false"] {
     opacity: 1;
-    animation: as-menu-up 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+    animation: as-menu-up 0.26s cubic-bezier(0.22, 1, 0.36, 1);
   }
-  .vds-menu-items:not([data-submenu]):not(.as-own-menu)[aria-hidden="true"] {
-    animation: as-menu-down 0.2s ease-in forwards;
+  .vds-menu-items:not([data-submenu])[aria-hidden="true"] {
+    animation: as-menu-down 0.16s ease-in forwards;
   }
   /* La poignee. */
-  .vds-menu-items:not([data-submenu]):not(.as-own-menu)::before {
+  .vds-menu-items:not([data-submenu])::before {
     content: "";
     position: absolute;
     top: 10px;
@@ -1698,7 +1698,7 @@ body[data-fiche-tabs] {
     border-radius: 99px;
     background: rgba(255, 255, 255, 0.25);
   }
-  .vds-menu-items:not(.as-own-menu) :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]) {
+  .vds-menu-items :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]) {
     width: 100%;
     min-height: 50px;
     padding: 10px 14px;

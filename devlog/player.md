@@ -6,6 +6,18 @@ megaplay, vidmoly...).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 30/12/2026 (11) - Menus rapides, vrai menu des sous-titres, qualites d'AniZone
+
+- **Menu des reglages lent** : nos lignes etaient posees apres l'ouverture et retirees des la fermeture. La hauteur changeait donc a
+  chaque fois, animee 0,35 s par Vidstack, clics ignores 0,4 s (`data-resizing`). Elles restent maintenant dans le menu ferme ; la
+  hauteur ne s'anime que d'une section a l'autre (`data-pret`). Entree 0,14 s, sortie 0,1 s, sections 0,16 s.
+- **Sous-titres** : `MenuSousTitres.tsx`, un `Menu.Root` de Vidstack comme Chapitres, a la place de notre panneau.
+  Piege : Vidstack arrete les clics au bord de son menu, avant React ; nos lignes passent par un portail pose dedans.
+- **Qualites, lues dans les vrais manifestes** (Frieren 1, Jujutsu Kaisen 3) : AniZone 360/720/1080, sans choix jusqu'ici ;
+  Ansembed et Vidmoly 480/1080 (une fois 480/900) ; Megaplay 1080 seul sur ces deux-la, 480/720/1080 sur d'autres ; Frembed 1080
+  seul (Frieren, l'autre n'y est pas). AniZone a desormais « Qualite » : master remonte avec la seule voulue, gardee pour l'onglet.
+  Pas sur Safari (master d'origine).
+
 ## 30/12/2026 (10) - Audit de la page : attentes, erreurs, comportements
 
 - Une seule attente (`Attente.tsx`) a la place de cinq ; squelette de route range comme la vraie page ; iframes aux coins ronds.

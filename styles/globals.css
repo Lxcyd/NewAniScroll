@@ -1375,6 +1375,25 @@ a {
   display: block;
   width: 100%;
 }
+/* VITESSE DES MENUS DU LECTEUR (Luc, 30/12/2026 : « assez longs a se deplier et a se fermer »).
+   Vidstack : 0,3 s a l'entree, 0,2 a la sortie, 0,35 s de hauteur, et des clics ignores 0,4 s apres
+   chaque changement de taille. La hauteur ne s'anime que d'une section a l'autre (`data-pret`,
+   lib/player/menuRetour.ts), jamais a l'ouverture. Au doigt : styles/mobile.css. */
+@media not all and (hover: none) and (pointer: coarse) {
+.vds-menu-items[data-placement] {
+  --media-menu-enter-animation: vds-menu-enter 0.14s ease-out;
+  --media-menu-exit-animation: vds-menu-exit 0.1s ease-in forwards;
+  height: auto;
+  transition: none;
+}
+.vds-settings-menu-items[data-placement][data-pret] {
+  height: var(--menu-height, auto);
+  transition: height 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+}
+.vds-menu-items[data-resizing] {
+  pointer-events: auto;
+}
 /* MENU DES REGLAGES : une section ouverte (Automatisation, Vitesse…) est SEULE a l'ecran, avec son
    titre pour revenir (Luc, 23/12/2026 au doigt, 30/12/2026 partout). Rien a refaire pour une
    nouvelle section : `data-panel` sur l'hote de nos lignes, ou un sous-menu de Vidstack. */
@@ -1393,11 +1412,11 @@ a {
 [data-slot="moopa-settings-host"][data-panel] > *,
 .vds-settings-menu-items > .vds-menu[data-open] > .vds-menu-button,
 .vds-settings-menu-items > .vds-menu[data-open] > .vds-menu-items > * {
-  animation: as-section-entre 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: as-section-entre 0.16s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .vds-settings-menu-items[data-retour] > [data-slot="moopa-settings-host"] > *,
 .vds-settings-menu-items[data-retour] > .vds-menu > .vds-menu-button {
-  animation: as-section-revient 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: as-section-revient 0.16s cubic-bezier(0.22, 1, 0.36, 1);
 }
 @keyframes as-section-entre {
   from { opacity: 0; transform: translate3d(28px, 0, 0); }

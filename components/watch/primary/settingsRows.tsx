@@ -95,3 +95,98 @@ export function TogglePill({ enabled }: { enabled: boolean }) {
     </span>
   );
 }
+
+// Action row (vs toggle row): used on small layout to surface Download /
+// Subs / Cast as plain Settings-menu items, since the bottom bar is too
+// narrow on phones to host them as standalone buttons. Either renders a
+// download link OR fires an onClick — exactly one of `href` / `onClick`
+// is required.
+export function SettingsActionRow({
+  label,
+  icon,
+  href,
+  downloadFilename,
+  onClick,
+}: {
+  label: string;
+  icon: NomIcone;
+  href?: string;
+  downloadFilename?: string;
+  onClick?: () => void;
+}) {
+  const content = (
+    <>
+      <Icone name={icon} className="as-ligne-ic" />
+      <span style={{ flex: 1 }}>{label}</span>
+    </>
+  );
+  const sharedStyle: React.CSSProperties = {
+    display: "flex",
+    alignItems: "center",
+    cursor: "pointer",
+    userSelect: "none",
+    color: "inherit",
+    textDecoration: "none",
+  };
+  if (href) {
+    return (
+      <a
+        role="menuitem"
+        data-menu-action=""
+        tabIndex={0}
+        className="vds-menu-button as-menu-row"
+        href={href}
+        download={downloadFilename}
+        style={sharedStyle}
+      >
+        {content}
+      </a>
+    );
+  }
+  return (
+    <div
+      role="menuitem"
+      data-menu-action=""
+      tabIndex={0}
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick?.();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onClick?.();
+        }
+      }}
+      className="vds-menu-button as-menu-row"
+      style={sharedStyle}
+    >
+      {content}
+    </div>
+  );
+}
+
+/** Un choix parmi plusieurs dans une de nos sections : le dessin des listes de Vidstack (Vitesse, Qualite). */
+export function SettingsRadioRow({ label, checked, onSelect }: { label: string; checked: boolean; onSelect: () => void }) {
+  return (
+    <div
+      role="menuitemradio"
+      aria-checked={checked}
+      tabIndex={0}
+      className="vds-radio"
+      onClick={(e) => {
+        e.stopPropagation();
+        onSelect();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onSelect();
+        }
+      }}
+    >
+      <div className="vds-radio-check" />
+      <span className="vds-radio-label">{label}</span>
+    </div>
+  );
+}

@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { pushLayer } from "@/lib/mobile/backStack";
 
-const MENU = ".vds-menu-items:not([data-submenu]):not(.as-own-menu)";
+const MENU = ".vds-menu-items:not([data-submenu])";
 
 /**
  * Les menus de Vidstack (parametres, chapitres) en panneau du bas au doigt.

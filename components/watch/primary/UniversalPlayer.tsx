@@ -4,7 +4,8 @@ import { actionTele } from "@/lib/tele/raccourcis";
 import { agrandis, demandeDiffusion, installe, poseTraduction, prendsDerniere, prepare as prepareTele, surLaTele } from "@/lib/tele/seance";
 import SurLaTele from "@/components/tele/SurLaTele";
 import { Curseur } from "@/components/shared/Curseur";
-import { SettingsToggleRow, TogglePill } from "./settingsRows";
+import { SettingsActionRow, SettingsRadioRow, SettingsToggleRow, TogglePill } from "./settingsRows";
+import MenuSousTitres, { pisteARallumer } from "./MenuSousTitres";
 import { PLAYER_DEFAULT_VOLUME, volumeDuTelephone } from "@/lib/prefs/playerVolumeDefault";
 import "@vidstack/react/player/styles/default/theme.css";
 import "@vidstack/react/player/styles/default/layouts/video.css";
@@ -19,6 +20,7 @@ import {
   useMediaState,
   isHLSProvider,
   type MediaPlayerInstance,
+  type MenuInstance,
   type MediaProviderChangeEvent,
 } from "@vidstack/react";
 import { ICONES_LECTEUR, Icone, type NomIcone } from "./icones";
@@ -39,7 +41,6 @@ import { gardeBarre } from "@/lib/player/barreJuste";
 import { gardeRetour } from "@/lib/player/menuRetour";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import { useSheetExit } from "@/lib/mobile/useSheetExit";
-import { usePresence } from "@/lib/hooks/usePresence";
 import { useScrollLock, verrous } from "@/lib/ui/scrollLock";
 import Sheet from "@/components/mobile/Sheet";
 import dynamic from "next/dynamic";
@@ -125,6 +126,10 @@ import {
   activePiste,
   baisseNatif,
   blobMaster,
+  choisisQualiteNative,
+  qualiteAuto,
+  qualiteNative,
+  qualitesNatives,
   renouvelleMaster,
   peutLireHlsNatif,
   suisNatif,
@@ -825,9 +830,7 @@ function CustomControls({
   downloadUrl,
   downloadFilename,
   downloadExt,
-  onSubsClick,
-  hasSubtitles,
-  subBtnRef,
+  sousTitres,
   castAvailable,
   castConnected,
   onCastClick,
@@ -837,9 +840,8 @@ function CustomControls({
   downloadUrl: string;
   downloadFilename: string;
   downloadExt: string;
-  onSubsClick: () => void;
-  hasSubtitles: boolean;
-  subBtnRef: React.MutableRefObject<HTMLButtonElement | null>;
+  /** Le bouton des sous-titres, avec son menu. */
+  sousTitres: React.ReactNode;
   castAvailable: boolean;
   castConnected: boolean;
   onCastClick: () => void;
@@ -862,19 +864,7 @@ function CustomControls({
         <Icone name="download" className="vds-icon" />
       </a>}
 
-      {hasSubtitles && (
-        <button
-          ref={subBtnRef}
-          type="button"
-          onClick={onSubsClick}
-          data-bulle={t("player.subtitles")}
-          aria-label={t("player.subtitles")}
-          className={ICON_BTN_CLS}
-          style={ICON_BTN_STYLE}
-        >
-          <Icone name="subtitles" className="vds-icon" />
-        </button>
-      )}
+      {sousTitres}
 
       {castAvailable && !compact && (
         <button
@@ -970,10 +960,10 @@ const FLECHES = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Hom
 function toucheReservee(e: KeyboardEvent, cible: HTMLElement | null, pleinEcran: boolean): boolean {
   // Le plein ecran retient deja la page une fois.
   if (verrous() > (pleinEcran ? 1 : 0) || document.getElementById("headlessui-portal-root")) return true;
-  const menu = document.querySelector<HTMLElement>(".vds-menu[data-open] > .vds-menu-items, .as-own-menu[data-open], .vds-menu-items[data-open]");
+  const menu = document.querySelector<HTMLElement>(".vds-menu[data-open] > .vds-menu-items, .vds-menu-items[data-open]");
   if (menu && FLECHES.has(e.key)) {
     // Ouvert a la souris, le menu n'a pas le focus : la page defilerait a sa place.
-    if (!menu.contains(cible) && !menu.classList.contains("as-own-menu")) {
+    if (!menu.contains(cible)) {
       e.preventDefault();
       const lignes = [...menu.querySelectorAll<HTMLElement>("[role^='menuitem']")].filter((l) => l.offsetHeight);
       (lignes.find((l) => l.getAttribute("aria-checked") === "true") ?? lignes[0])?.focus();
@@ -986,128 +976,24 @@ function toucheReservee(e: KeyboardEvent, cible: HTMLElement | null, pleinEcran:
   );
 }
 
-// Popover listing the available subtitle tracks. Click a row to toggle —
-// clicking the active track again disables captions. A pinned "Customize…"
-// row at the bottom opens the visual settings panel (font, color, size).
-function SubtitleMenu({
-  open,
+/** Les sous-titres au doigt et sur un lecteur etroit : le panneau du bas, comme partout ailleurs.
+ *  Au PC, c'est un vrai menu de Vidstack (MenuSousTitres). */
+function FeuilleSousTitres({
   tracks,
   activeIndex,
   onSelect,
   onClose,
   onCustomize,
-  anchorEl,
-  playerEl,
 }: {
-  /** Reste monte le temps de sa sortie (usePresence). */
-  open: boolean;
   tracks: Array<{ label: string; language: string }>;
   activeIndex: number; // -1 = subtitles off
   onSelect: (index: number) => void;
   onClose: () => void;
   onCustomize: () => void;
-  anchorEl: HTMLElement | null;
-  // Where to portal the menu. We render INSIDE the player so it stays
-  // visible when the player enters fullscreen (in fullscreen mode the
-  // top-level <body> tree is hidden).
-  playerEl: HTMLElement | null;
 }) {
   const { t } = useTranslation();
-  const ref = useRef<HTMLDivElement>(null);
-  /* Au doigt : le panneau du bas, comme partout ailleurs. */
-  const touch = useTouchUI();
   const exit = useSheetExit(onClose);
-  const leave = touch ? exit.onClose : onClose;
-
-  // Close on outside click / Escape.
-  useEffect(() => {
-    if (touch || !open) return;
-    const onDown = (e: MouseEvent) => {
-      if (
-        ref.current &&
-        !ref.current.contains(e.target as Node) &&
-        anchorEl &&
-        !anchorEl.contains(e.target as Node)
-      ) {
-        onClose();
-      }
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") return onClose();
-      // Haut et bas parcourent le menu, comme dans ceux de Vidstack.
-      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-      const lignes = [...(ref.current?.querySelectorAll<HTMLElement>("[tabindex='0']") ?? [])];
-      if (!lignes.length) return;
-      e.preventDefault();
-      const ici = lignes.indexOf(document.activeElement as HTMLElement);
-      const pas = e.key === "ArrowDown" ? 1 : -1;
-      lignes[ici < 0 ? (pas > 0 ? 0 : lignes.length - 1) : (ici + pas + lignes.length) % lignes.length].focus();
-    };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [onClose, anchorEl, touch, open]);
-
-  // Position via `bottom` (anchored above the controls bar) and let the menu
-  // size to its content. `maxHeight` is clamped to whatever fits between the
-  // bar (bottom anchor) and the top of the player so it can never overflow.
-  const [pos, setPos] = useState<{
-    right: number;
-    bottom: number;
-    maxHeight: number;
-  } | null>(null);
-
-  useEffect(() => {
-    if (!playerEl || !anchorEl) return;
-
-    /* Place DANS le lecteur (`absolute`) : il suit la page qui defile. Remesure quand le
-       lecteur change de taille (fenetre, plein ecran) ; une deuxieme fois a l'image suivante,
-       la barre pouvant encore bouger a l'ouverture. */
-    const measure = () => {
-      const p = playerEl.getBoundingClientRect();
-      const b = anchorEl.getBoundingClientRect();
-      if (!b.width) return;
-      setPos({
-        // Bord droit sur celui du bouton, 8 px au-dessus : comme les menus de Vidstack.
-        right: Math.max(8, p.right - b.right),
-        bottom: p.bottom - b.top + 8,
-        maxHeight: Math.max(120, Math.min(Math.floor(p.height * 0.6), b.top - p.top - 16)),
-      });
-    };
-    measure();
-    const image = requestAnimationFrame(measure);
-    const ro = new ResizeObserver(measure);
-    ro.observe(playerEl);
-    return () => {
-      cancelAnimationFrame(image);
-      ro.disconnect();
-    };
-  }, [playerEl, anchorEl]);
-
-  // Vidstack's enter animation: opacity 0→1 + translateY(12px → 0) over 0.3s.
-  // Replicate exactly so our menu feels native.
-  const [entered, setEntered] = useState(false);
-  useEffect(() => {
-    if (!pos) return;
-    const r = requestAnimationFrame(() => setEntered(true));
-    return () => cancelAnimationFrame(r);
-  }, [pos]);
-
-  // React pose `wheel` en passif : `preventDefault` n'y fait rien. Ecouteur natif.
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const retient = (e: WheelEvent) => {
-      const liste = el.querySelector<HTMLElement>("[data-liste]");
-      const deborde = !!liste && liste.scrollHeight > liste.clientHeight && liste.contains(e.target as Node);
-      if (!deborde) e.preventDefault();
-    };
-    el.addEventListener("wheel", retient, { passive: false });
-    return () => el.removeEventListener("wheel", retient);
-  }, [pos]);
+  const leave = exit.onClose;
 
   const content = (
     <>
@@ -1121,28 +1007,7 @@ function SubtitleMenu({
       >
         <SubtitleToggleRow
           enabled={activeIndex >= 0}
-          onToggle={(next) => {
-            if (next) {
-              // Re-enable: persisted lang → French → English → first track.
-              // Same priority order as the on-mount sync so the toggle never
-              // silently picks an unexpected track.
-              let pickedIdx = -1;
-              try {
-                const wantLang = (localStorage.getItem("moopa.subs.lang") || "").toLowerCase();
-                const find = (code: string) =>
-                  tracks.findIndex(
-                    (t) => (t.language || "").toLowerCase() === code
-                  );
-                if (wantLang) pickedIdx = find(wantLang);
-                if (pickedIdx < 0) pickedIdx = find("fr");
-                if (pickedIdx < 0) pickedIdx = find("en");
-              } catch {}
-              if (pickedIdx < 0) pickedIdx = activeIndex >= 0 ? activeIndex : 0;
-              onSelect(pickedIdx);
-            } else {
-              onSelect(-1);
-            }
-          }}
+          onToggle={(next) => onSelect(next ? pisteARallumer(tracks) : -1)}
         />
         {/* Customize subtitles shortcut sits right under the master
             toggle now (used to live in a pinned footer) — keeps the
@@ -1161,10 +1026,7 @@ function SubtitleMenu({
         />
       </div>
 
-      {/* `overscroll-behavior` ne retient la page que si la liste deborde : quand elle tient
-          entiere, c'est l'ecouteur `wheel` du menu qui la retient. */}
       <div
-        data-liste=""
         style={{
           flex: 1,
           overflowY: "auto",
@@ -1195,71 +1057,11 @@ function SubtitleMenu({
     </>
   );
 
-  if (touch)
-    return (
-      <Sheet {...exit} title={t("player.subtitles")} contentClassName="as-touch-rows px-2 pb-4">
-        {content}
-      </Sheet>
-    );
-  if (!playerEl || !pos) return null;
-  const computedMaxHeight = pos.maxHeight;
-
-  const menuNode = (
-    <div
-      ref={ref}
-      role="menu"
-      /* Ouvert tant qu'il est monté : la découpe du lecteur se lève
-         (globals.css, `.vds-player:not(:has(.vds-menu-items[data-open]))`). */
-      data-open={open ? "" : undefined}
-      aria-label={t("player.subtitleTrackSelection")}
-      // Tag with Vidstack's menu class + aria-hidden="false" so the
-      // rest of the layer (notably SkipOverlay's auto-hide observer)
-      // treats this popover as a first-class Vidstack menu and the
-      // Skip / Next Episode buttons fade out while it's open — same
-      // behaviour as the chapters / settings menus.
-      className="vds-menu-items as-own-menu"
-      aria-hidden={!open}
-      style={{
-        /* Sans `data-placement`, Vidstack le prend pour son panneau de telephone : centre,
-           480 px, remonte de 24 px. Ces valeurs l'annulent. */
-        position: "absolute",
-        left: "auto",
-        margin: 0,
-        animation: "none",
-        right: pos.right,
-        bottom: pos.bottom,
-        /* Au-dessus des commandes. Le gros bouton de lecture, lui, est HORS du lecteur : aucun
-           z-index ne passe devant, il s'efface donc tant qu'un menu est ouvert. */
-        zIndex: 10000,
-        minWidth: 260,
-        maxWidth: 340,
-        // Match Vidstack: max-height is 60% of player height (already
-        // baked into pos.maxHeight via the geometry calc above).
-        maxHeight: computedMaxHeight,
-        // Memes variables que les menus de Vidstack.
-        backgroundColor: "var(--media-menu-bg, rgb(10 10 10 / 0.95))",
-        border: "var(--media-menu-border, 1px solid rgb(255 255 255 / 0.1))",
-        borderRadius: "var(--media-menu-border-radius, 8px)",
-        boxShadow: "var(--media-menu-box-shadow, 1px 1px 1px rgb(10 10 10 / 0.5))",
-        color: "#fff",
-        fontFamily: "var(--media-font-family, sans-serif)",
-        fontSize: 15,
-        display: "flex",
-        flexDirection: "column",
-        overscrollBehavior: "contain",
-        // Vidstack's exact enter animation: translateY(12px → 0) + fade,
-        // 0.3s ease-out. Matches the Settings menu byte-for-byte.
-        opacity: entered && open ? 1 : 0,
-        transform: entered && open ? "translateY(0)" : "translateY(12px)",
-        transition: open ? "opacity 0.3s ease-out, transform 0.3s ease-out" : "opacity 0.15s ease-in, transform 0.15s ease-in",
-        pointerEvents: open ? "auto" : "none",
-      }}
-    >
+  return (
+    <Sheet {...exit} title={t("player.subtitles")} contentClassName="as-touch-rows px-2 pb-4">
       {content}
-    </div>
+    </Sheet>
   );
-
-  return createPortal(menuNode, playerEl);
 }
 
 // Toggle row at the top of the subtitle menu. Visual: label + pill switch
@@ -1356,76 +1158,6 @@ function SubMenuRow({
   );
 }
 
-// Action row (vs toggle row): used on small layout to surface Download /
-// Subs / Cast as plain Settings-menu items, since the bottom bar is too
-// narrow on phones to host them as standalone buttons. Either renders a
-// download link OR fires an onClick — exactly one of `href` / `onClick`
-// is required.
-function SettingsActionRow({
-  label,
-  icon,
-  href,
-  downloadFilename,
-  onClick,
-}: {
-  label: string;
-  icon: NomIcone;
-  href?: string;
-  downloadFilename?: string;
-  onClick?: () => void;
-}) {
-  const content = (
-    <>
-      <Icone name={icon} className="as-ligne-ic" />
-      <span style={{ flex: 1 }}>{label}</span>
-    </>
-  );
-  const sharedStyle: React.CSSProperties = {
-    display: "flex",
-    alignItems: "center",
-    cursor: "pointer",
-    userSelect: "none",
-    color: "inherit",
-    textDecoration: "none",
-  };
-  if (href) {
-    return (
-      <a
-        role="menuitem"
-        data-menu-action=""
-        tabIndex={0}
-        className="vds-menu-button as-menu-row"
-        href={href}
-        download={downloadFilename}
-        style={sharedStyle}
-      >
-        {content}
-      </a>
-    );
-  }
-  return (
-    <div
-      role="menuitem"
-      data-menu-action=""
-      tabIndex={0}
-      onClick={(e) => {
-        e.stopPropagation();
-        onClick?.();
-      }}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onClick?.();
-        }
-      }}
-      className="vds-menu-button as-menu-row"
-      style={sharedStyle}
-    >
-      {content}
-    </div>
-  );
-}
-
 // Row injected into Vidstack's Settings menu (above Speed/Quality/Captions).
 // Mirrors the visual style of `.vds-menu-button` so it doesn't look bolted on.
 // We render with role=menuitemcheckbox + aria-checked so screen readers announce
@@ -1439,6 +1171,7 @@ function SettingsSubmenuRow({
   toggle,
   onOpen,
   icon,
+  Dessin,
 }: {
   label: string;
   hint?: string;
@@ -1446,7 +1179,9 @@ function SettingsSubmenuRow({
    *  row still opens the sub-panel. */
   toggle?: { enabled: boolean; onToggle: (next: boolean) => void; label: string };
   onOpen: () => void;
-  icon: NomIcone;
+  icon?: NomIcone;
+  /** Une icone de Vidstack, a la place d'une des notres. */
+  Dessin?: React.ComponentType<{ className?: string }>;
 }) {
   return (
     <div
@@ -1465,7 +1200,7 @@ function SettingsSubmenuRow({
       className="vds-menu-button as-menu-row"
       style={{ display: "flex", alignItems: "center", cursor: "pointer", userSelect: "none" }}
     >
-      <Icone name={icon} className="as-ligne-ic" />
+      {Dessin ? <Dessin className="as-ligne-ic" /> : icon && <Icone name={icon} className="as-ligne-ic" />}
       <span style={{ flex: 1 }}>{label}</span>
       {hint && (
         <span style={{ opacity: 0.6, marginRight: 4, fontSize: "0.92em" }}>{hint}</span>
@@ -2194,7 +1929,7 @@ export default function UniversalPlayer({
   };
 
   const [subMenuOpen, setSubMenuOpen] = useState(false);
-  const menuSousTitres = usePresence(subMenuOpen, 160);
+  const menuSousTitresRef = useRef<MenuInstance>(null);
   const fermeSousTitres = useCallback(() => setSubMenuOpen(false), []);
   const [subStyleOpen, setSubStyleOpen] = useState(false);
   // Transient notices (e.g. "subs are burned in", "join a party to chat") now
@@ -2314,6 +2049,9 @@ export default function UniversalPlayer({
   // Lecture native (anizone) : la piste son choisie dans le menu, pour QUEL
   // flux (`for` = son URL) — un autre episode repart du defaut de son chip.
   const [audioOpen, setAudioOpen] = useState(false);
+  // Lecture native : la qualite choisie (hauteur), null = automatique. Gardee d'un episode a l'autre.
+  const [qualiteOpen, setQualiteOpen] = useState(false);
+  const [qualiteChoisie, setQualiteChoisie] = useState<number | null>(qualiteNative);
   const [nativeAudio, setNativeAudio] = useState<{ for: string; language: string } | null>(null);
   // Ou reprendre apres un changement de langue (le master est remonte, donc
   // le <video> recharge depuis 0).
@@ -2332,7 +2070,7 @@ export default function UniversalPlayer({
     };
     v.addEventListener("loadedmetadata", reprendre, { once: true });
     return () => v.removeEventListener("loadedmetadata", reprendre);
-  }, [nativeAudio]);
+  }, [nativeAudio, qualiteChoisie]);
   // Un flux qui ne se lit qu'en HLS natif, sur un navigateur qui n'en a pas
   // (Firefox) : on le dit tout de suite, la page passe au lecteur suivant.
   const natifImpossible =
@@ -2444,7 +2182,6 @@ export default function UniversalPlayer({
     "idle" | "pending" | "ok" | "failed"
   >(() => (extraitAuMontage ? "ok" : "idle"));
   // Ref to the CC button so we can position the popover above it.
-  const subBtnRef = useRef<HTMLButtonElement | null>(null);
   // Context-driven autoplay state — provider hydrates from localStorage on
   // mount and persists every change, so toggling here is instantly remembered
   // across every page (other watch sessions, episode navigation, refresh).
@@ -3507,6 +3244,7 @@ export default function UniversalPlayer({
   // <video>, only re-targets our injected chrome.
   const [controlsHostAttached, setControlsHostAttached] = useState(false);
   const [settingsHostAttached, setSettingsHostAttached] = useState(false);
+  const [reglagesOuverts, setReglagesOuverts] = useState(false);
   const [navHostAttached, setNavHostAttached] = useState(false);
   const [fsHostAttached, setFsHostAttached] = useState(false);
   // True while ANY Vidstack menu (settings, chapters, quality, and the native
@@ -3518,17 +3256,21 @@ export default function UniversalPlayer({
   // Collapse the Automation sub-panel back to the main list whenever the
   // Settings menu closes, so reopening always lands on the top-level list.
   useEffect(() => {
-    if (!settingsHostAttached) {
+    if (reglagesOuverts) return;
+    // Apres sa sortie : la liste principale n'apparait pas dans un menu qui se ferme.
+    const id = window.setTimeout(() => {
       setAutomationOpen(false);
       setAmbientOpen(false);
       setMoreOpen(false);
       setAudioOpen(false);
-    }
-  }, [settingsHostAttached]);
+      setQualiteOpen(false);
+    }, 200);
+    return () => window.clearTimeout(id);
+  }, [reglagesOuverts]);
 
   /* Une section ouverte est seule a l'ecran (Luc, 23/12/2026 au doigt, 30/12/2026
      partout) : le CSS cache le reste du menu d'apres `data-panel` (styles/globals.css). */
-  const section = audioOpen ? "audio" : automationOpen ? "automation" : moreOpen ? "more" : ambientOpen ? "ambient" : "";
+  const section = audioOpen ? "audio" : qualiteOpen ? "qualite" : automationOpen ? "automation" : moreOpen ? "more" : ambientOpen ? "ambient" : "";
   useLayoutEffect(() => {
     const h = settingsHostRef.current;
     if (!h) return;
@@ -3742,23 +3484,24 @@ export default function UniversalPlayer({
       // target the more specific class to avoid landing in a submenu.
       // Vidstack also portals the menu OUT of the player subtree on mobile —
       // search the document root, not just the player.
-      let itemsEl: HTMLElement | null =
+      const itemsEl: HTMLElement | null =
         playerEl.querySelector<HTMLElement>(".vds-settings-menu-items") ||
         document.querySelector<HTMLElement>(".vds-settings-menu-items");
       retour.suit(itemsEl);
-      // Only inject when the menu is actually visible (Vidstack toggles
-      // [data-open] on the parent menu wrapper). Avoids portaling into a
-      // hidden tree.
+      /* Nos lignes restent dans le menu FERME aussi (30/12/2026) : posees apres l'ouverture et
+         retirees des la fermeture, elles faisaient changer sa hauteur a chaque fois, que Vidstack
+         anime en 0,35 s. C'etait la lenteur a se deplier et a se fermer. */
+      let ouvert = false;
       if (itemsEl) {
         const menuRoot = itemsEl.closest<HTMLElement>(".vds-settings-menu");
-        const isOpen =
-          menuRoot?.hasAttribute("data-open") ||
+        ouvert =
+          !!menuRoot?.hasAttribute("data-open") ||
           /* Sur telephone le menu vit dans <body>, loin de sa racine. Des attributs seulement :
              lire `offsetParent` ici forcait un calcul de toute la page (~20 ms a chaque passage). */
           itemsEl.getAttribute("aria-hidden") === "false" ||
           itemsEl.hasAttribute("data-open");
-        if (!isOpen) itemsEl = null;
       }
+      setReglagesOuverts((p) => (p === ouvert ? p : ouvert));
       // Position the STABLE settings host as the first child of the menu list.
       const settingsHost = settingsHostRef.current;
       if (itemsEl && settingsHost) {
@@ -4033,7 +3776,7 @@ export default function UniversalPlayer({
     }
     const onKey = (e: KeyboardEvent) => {
       // Echap ferme d'abord la fenetre ou le menu ouvert.
-      if (e.key !== "Escape" || verrous() > 1 || document.querySelector(".vds-menu[data-open], .as-own-menu[data-open]")) return;
+      if (e.key !== "Escape" || verrous() > 1 || document.querySelector(".vds-menu[data-open]")) return;
       setPlayerFullscreen(false);
     };
     window.addEventListener("keydown", onKey);
@@ -7025,7 +6768,10 @@ export default function UniversalPlayer({
       showSubNotice(t("player.subsNoneDub"));
       return;
     }
-    setSubMenuOpen((v) => !v);
+    const menu = menuSousTitresRef.current;
+    if (!menu) return setSubMenuOpen((v) => !v);
+    if (menu.el?.hasAttribute("data-open")) menu.close();
+    else menu.open();
   };
 
   // ── Configurable keyboard shortcuts ───────────────────────────────────────
@@ -7374,6 +7120,20 @@ export default function UniversalPlayer({
     }
     setNativeAudio({ for: bestStream!.url, language });
   };
+  /* AniZone : 360, 720 et 1080p dans son master, mais le lecteur du navigateur ne laisse pas choisir.
+     On remonte le master avec la seule qualite voulue, comme pour la langue. Pas sur Safari, qui lit
+     le master d'origine et choisit lui-meme. */
+  const qualites = nativeM && !natifParPistes ? qualitesNatives(nativeM) : [];
+  const choisirQualite = (h: number | null) => {
+    setQualiteOpen(false);
+    if (h === qualiteChoisie) return;
+    const v = (playerRef.current?.el as HTMLElement | undefined)?.querySelector("video");
+    resumeNatifRef.current = v ? { t: v.currentTime, play: !v.paused } : null;
+    choisisQualiteNative(h);
+    setQualiteChoisie(h);
+  };
+  const autoNatif = nativeM ? qualiteAuto(nativeM) : null;
+  const libelleAuto = `Auto${autoNatif ? ` (${autoNatif}p)` : ""}`;
   baisseNatifRef.current =
     nativeM && !natifParPistes && nativeLang
       ? (v) => {
@@ -7399,6 +7159,15 @@ export default function UniversalPlayer({
         hint={audioNatifCourant?.name}
         onOpen={() => setAudioOpen(true)}
         icon="voice"
+      />
+    ) : null;
+  const qualiteMenuRow =
+    qualites.length > 1 ? (
+      <SettingsSubmenuRow
+        label={t("player.quality")}
+        hint={qualiteChoisie ? `${qualiteChoisie}p` : libelleAuto}
+        onOpen={() => setQualiteOpen(true)}
+        Dessin={ICONES_LECTEUR.Menu.Quality as React.ComponentType<{ className?: string }>}
       />
     ) : null;
   // Automation toggles (autoplay, auto-skip intro/outro, auto next episode),
@@ -7646,36 +7415,56 @@ export default function UniversalPlayer({
             blocked={() => !!partyRef.current?.amPlaybackBlocked}
           />
         )}
-      </MediaPlayer>
 
-      {/* Custom buttons portaled INTO Vidstack's bottom control group, BEFORE
-          the Settings menu so the visual order is:
-            [time] ...spacer... [Download] [Subs] [Cast] | [Settings] [PiP] [Fullscreen]
-          The portal target is our STABLE host div (controlsHostRef), which the
-          MutationObserver positions before the Settings menu inside the live
-          controls group. Because the host's identity never changes across
-          renders, React never tears the portal down when Vidstack rebuilds its
-          bar — which is what used to throw `removeChild` and trigger a player
-          remount (HLS reload to 0). On small (mobile) layout the host isn't
-          attached to the bar; those actions surface in the Settings menu. */}
-      {!isSmallLayout && controlsHostAttached && controlsHostRef.current && createPortal(
-        <CustomControls
-          compact={isTouch}
-          downloadUrl={downloadUrl}
-          downloadFilename={`${safeName}.${ext}`}
-          downloadExt={ext}
-          onSubsClick={openSubtitles}
-          // Only Megaplay (soft subs) gets the Subs button — hard-sub (VOSTFR)
-          // and VF servers have nothing to toggle. The keyboard shortcut still
-          // surfaces the explanatory notice on those servers.
-          hasSubtitles={subMode === "soft" && subtitleTracks.length > 0}
-          subBtnRef={subBtnRef}
-          castAvailable={castAvailable}
-          castConnected={castConnected}
-          onCastClick={requestCast}
-        />,
-        controlsHostRef.current,
-      )}
+        {/* DANS <MediaPlayer> : le menu des sous-titres lit le lecteur par le contexte React.
+            Custom buttons portaled INTO Vidstack's bottom control group, BEFORE
+            the Settings menu so the visual order is:
+              [time] ...spacer... [Download] [Subs] [Cast] | [Settings] [PiP] [Fullscreen]
+            The portal target is our STABLE host div (controlsHostRef), which the
+            MutationObserver positions before the Settings menu inside the live
+            controls group. Because the host's identity never changes across
+            renders, React never tears the portal down when Vidstack rebuilds its
+            bar — which is what used to throw `removeChild` and trigger a player
+            remount (HLS reload to 0). On small (mobile) layout the host isn't
+            attached to the bar; those actions surface in the Settings menu. */}
+        {!isSmallLayout && controlsHostAttached && controlsHostRef.current && createPortal(
+          <CustomControls
+            compact={isTouch}
+            downloadUrl={downloadUrl}
+            downloadFilename={`${safeName}.${ext}`}
+            downloadExt={ext}
+            /* Seulement sur un lecteur a sous-titres separes : graves dans l'image (VOSTFR) ou VF,
+               il n'y a rien a regler ; le raccourci clavier l'explique. */
+            sousTitres={
+              subMode !== "soft" || !subtitleTracks.length ? null : isTouch ? (
+                <button
+                  type="button"
+                  onClick={openSubtitles}
+                  aria-label={t("player.subtitles")}
+                  className={ICON_BTN_CLS}
+                  style={ICON_BTN_STYLE}
+                >
+                  <Icone name="subtitles" className="vds-icon" />
+                </button>
+              ) : (
+                <MenuSousTitres
+                  menuRef={menuSousTitresRef}
+                  pistes={subtitleTracks}
+                  active={activeTrackIdx}
+                  onChoix={selectSubtitleTrack}
+                  onPersonnaliser={() => setSubStyleOpen(true)}
+                  className={ICON_BTN_CLS}
+                  style={ICON_BTN_STYLE}
+                />
+              )
+            }
+            castAvailable={castAvailable}
+            castConnected={castConnected}
+            onCastClick={requestCast}
+          />,
+          controlsHostRef.current,
+        )}
+      </MediaPlayer>
 
       {/* "Next episode" button, portaled into the STABLE navHost the observer
           parks right after the play/pause button. Same stable-container
@@ -7723,6 +7512,14 @@ export default function UniversalPlayer({
                 onToggle={() => choisirAudio(a.language)}
                 icon="music"
               />
+            ))}
+          </>
+        ) : qualiteOpen && qualites.length > 1 ? (
+          <>
+            <SettingsSubmenuHeader label={t("player.quality")} onBack={() => setQualiteOpen(false)} />
+            <SettingsRadioRow label={libelleAuto} checked={!qualiteChoisie} onSelect={() => choisirQualite(null)} />
+            {qualites.map((h) => (
+              <SettingsRadioRow key={h} label={`${h}p`} checked={qualiteChoisie === h} onSelect={() => choisirQualite(h)} />
             ))}
           </>
         ) : automationOpen ? (
@@ -7892,6 +7689,7 @@ export default function UniversalPlayer({
               </>
             )}
             {audioMenuRow}
+            {qualiteMenuRow}
             {ambientMenuRow}
             {automationMenuRow}
             {/* No stats row here — the video-stats overlay is reachable via its
@@ -7989,7 +7787,7 @@ export default function UniversalPlayer({
           // stats, the Vidstack settings host, AND any native Vidstack menu
           // (chapters, quality, captions…) via `vdsMenuOpen`.
           suppressed={
-            settingsHostAttached ||
+            reglagesOuverts ||
             vdsMenuOpen ||
             subMenuOpen ||
             subStyleOpen ||
@@ -7998,19 +7796,13 @@ export default function UniversalPlayer({
         />
       )}
 
-      {/* Subtitle picker. Mounted globally (not inside the player) so it can
-          float above the controls without being clipped by the player's
-          `overflow: hidden`. */}
-      {menuSousTitres.mounted && subtitleTracks.length > 0 && (
-        <SubtitleMenu
-          open={subMenuOpen}
+      {subMenuOpen && subtitleTracks.length > 0 && (
+        <FeuilleSousTitres
           tracks={subtitleTracks.map((t) => ({ label: t.label, language: t.language }))}
           activeIndex={activeTrackIdx}
           onSelect={(idx) => selectSubtitleTrack(idx)}
           onClose={fermeSousTitres}
           onCustomize={() => setSubStyleOpen(true)}
-          anchorEl={subBtnRef.current}
-          playerEl={(playerRef.current?.el as HTMLElement | undefined) || null}
         />
       )}
 

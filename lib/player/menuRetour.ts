@@ -10,8 +10,15 @@ export function suisRetour(menu: HTMLElement): () => void {
     !!menu.querySelector('.vds-menu[data-open], [data-slot="moopa-settings-host"][data-panel]');
   const ouvert = () => menu.getAttribute("aria-hidden") === "false";
   let avant = enSection();
+  let pret = 0;
   const regarde = () => {
     const la = enSection();
+    /* `data-pret` : le menu est arrive, sa hauteur peut s'animer d'une section a l'autre. */
+    if (!ouvert()) {
+      window.clearTimeout(pret);
+      pret = 0;
+      menu.removeAttribute("data-pret");
+    } else if (!pret) pret = window.setTimeout(() => menu.setAttribute("data-pret", ""), 160);
     if (!ouvert() || la) menu.removeAttribute("data-retour");
     else if (avant) menu.setAttribute("data-retour", "");
     avant = la && ouvert();
@@ -21,7 +28,9 @@ export function suisRetour(menu: HTMLElement): () => void {
   obs.observe(menu, { subtree: true, attributes: true, attributeFilter: ["data-open", "data-panel", "aria-hidden"] });
   return () => {
     obs.disconnect();
+    window.clearTimeout(pret);
     menu.removeAttribute("data-retour");
+    menu.removeAttribute("data-pret");
   };
 }
 
