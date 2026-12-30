@@ -77,7 +77,7 @@ construit depuis `git log --since=<derniere release>`.
 | Domaine | Fichier | Entrees | Couvre |
 | --- | --- | --: | --- |
 | Apercu au survol & bandes-annonces | [`devlog/preview.md`](preview.md) | 33 | carte de survol, trailer, lumiere d'ambiance, blocage YouTube |
-| Lecteur video & lecteurs distants | [`devlog/player.md`](player.md) | 58 | raccourcis, toasts, autoplay, plein ecran, w2g, lecteurs distants |
+| Lecteur video & lecteurs distants | [`devlog/player.md`](player.md) | 59 | raccourcis, toasts, autoplay, plein ecran, w2g, lecteurs distants |
 | Detecteur OP/ED | [`devlog/oped.md`](oped.md) | 14 | tools/opening-detector (v1) et opening-detector-v2, replis, audits, lots de mesure |
 | Pages, saisons, relations & sources de donnees | [`devlog/site.md`](site.md) | 51 | saisons, graphe de franchise, hero, navbar, TMDB/fanart/ani.zip |
 | Infra, cout, cache & releases | [`devlog/infra.md`](infra.md) | 18 | Upstash, Fluid CPU, crons, usage-monitor, analytics, releases |
@@ -190,6 +190,7 @@ construit depuis `git log --since=<derniere release>`.
 ### Lecteur video & lecteurs distants — [`devlog/player.md`](player.md)
 
 - 2026-12-30 (4) — **Plus de toute petite bulle** : 8 s ou moins collées à un générique en font partie → [player](player.md)
+- 2026-12-30 (6) — **Écran blanc dans les images des chapitres** (bandes noires comptées comme du contenu), fondu, coins noirs du menu → [player](player.md)
 - 2026-12-30 (5) — **Images des chapitres : un poids maximal** (Frembed en prenait 17 à 25 Mo), arrêt net au saut → [player](player.md)
 - 2026-12-30 (4) — **Images des chapitres exactes, plus rapides, d'office sur AniZone** ; on renonce si la machine peine → [player](player.md)
 - 2026-12-30 (3) — **Les menus du lecteur glissent aussi au PC**, heure et chapitre plus grands, pastille centrée → [player](player.md)

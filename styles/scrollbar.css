@@ -96,6 +96,17 @@ body {
   .vds-menu-items {
     scrollbar-width: auto;
   }
+  /* Le sien reste dessous : fond noir et 5 px, vus comme deux coins noirs a droite du menu
+     (Luc, 30/12/2026). */
+  .vds-menu-items::-webkit-scrollbar,
+  .vds-menu-items::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .vds-menu-items::-webkit-scrollbar {
+      width: 12px;
+    }
+  }
 }
 
 /* Firefox ne connait que ceci. Pose partout, `scrollbar-width` eteindrait l'habillage ci-dessus. */

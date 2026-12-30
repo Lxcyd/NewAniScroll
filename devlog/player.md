@@ -6,6 +6,23 @@ megaplay, vidmoly...).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 30/12/2026 (6) - Images des chapitres : ecran blanc, fondu, coins noirs du menu
+
+Captures de Luc (Black Torch 2, VF).
+
+- **Ecran blanc a 2:00** : blanc entre deux bandes noires. Le controle « y a-t-il quelque chose
+  a voir » comptait les bandes ; elles sont retirees avant. Toujours vide : on cherche 6 s plus
+  loin, puis au debut des deux morceaux suivants.
+- **Fondu rapide** (outro d'Ansembed) : pris pour une suite de coupes, image gardee a moitie
+  delavee. Une coupe doit desormais trancher avec les deux images voisines.
+- Magasin `as-chapitres-2` : les images deja gardees chez les visiteurs sont refaites.
+- **Coins noirs** : Vidstack peint `::-webkit-scrollbar` en noir, visible aux bouts de la notre.
+- **Image a cote sur Vidmoly** : il annonce des morceaux de 20 s tout ronds, leur vraie heure
+  s'en ecarte jusqu'a 4,7 s. L'heure est ecrite au debut de chaque morceau (PTS, tfdt) : on la
+  lit pendant le telechargement et on vise de nouveau (`cale`, `horloge`). Mauvais morceau : on
+  arrete apres 16 Ko. Trouve en comparant l'image a la VRAIE video au meme instant ; regarder
+  seulement si « elle ressemble a une intro » ne le montrait pas.
+
 ## 30/12/2026 (5) - Images des chapitres : un poids maximal, arret net au saut
 
 Luc : « un menu assez secondaire, pas envie qu'il depense trop de requetes ». Mesure jamais

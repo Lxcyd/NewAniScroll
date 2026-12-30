@@ -25,21 +25,24 @@ function boites(v: DataView, de: number, a: number): Boite[] {
 }
 const LIBRE = 0x66726565; // "free" : une boite que tout le monde saute
 
-/** L'en-tete sans sa piste de son, et le numero de la piste d'image. */
-export function enteteMuet(entree: Uint8Array): { init: Uint8Array; piste: number } | null {
+/** L'en-tete sans sa piste de son, le numero de la piste d'image et ses unites par seconde. */
+export function enteteMuet(entree: Uint8Array): { init: Uint8Array; piste: number; echelle: number } | null {
   const b = entree.slice(), v = new DataView(b.buffer);
   const moov = boites(v, 0, b.length).find((x) => x.t === "moov");
   if (!moov) return null;
-  let piste = 0;
+  let piste = 0, echelle = 0;
   for (const trak of boites(v, moov.o + 8, moov.o + moov.n).filter((x) => x.t === "trak")) {
     const dedans = boites(v, trak.o + 8, trak.o + trak.n);
     const tkhd = dedans.find((x) => x.t === "tkhd"), mdia = dedans.find((x) => x.t === "mdia");
     const hdlr = mdia && boites(v, mdia.o + 8, mdia.o + mdia.n).find((x) => x.t === "hdlr");
     if (!tkhd || !hdlr) return null;
-    if (v.getUint32(hdlr.o + 16) === 0x76696465 && !piste) piste = v.getUint32(tkhd.o + (b[tkhd.o + 8] ? 28 : 20)); // "vide"
-    else v.setUint32(trak.o + 4, LIBRE);
+    if (v.getUint32(hdlr.o + 16) === 0x76696465 && !piste) { // "vide"
+      piste = v.getUint32(tkhd.o + (b[tkhd.o + 8] ? 28 : 20));
+      const mdhd = boites(v, mdia.o + 8, mdia.o + mdia.n).find((x) => x.t === "mdhd");
+      if (mdhd) echelle = v.getUint32(mdhd.o + (b[mdhd.o + 8] ? 28 : 20));
+    } else v.setUint32(trak.o + 4, LIBRE);
   }
-  return piste ? { init: b, piste } : null;
+  return piste ? { init: b, piste, echelle } : null;
 }
 
 export function coupeMp4(entree: Uint8Array, piste: number): Uint8Array | null {
@@ -114,4 +117,29 @@ function raccourcis(v: DataView, moof: number, fin: number): boolean {
     }
   }
   return gardees > 0;
+}
+
+/** L'heure de la premiere image d'un morceau mp4, en unites de sa piste. Son debut suffit. */
+export function heureMp4(b: Uint8Array, piste: number): number | null {
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  const moof = boites(v, 0, b.length).find((x) => x.t === "moof");
+  if (!moof) return null;
+  for (const traf of boites(v, moof.o + 8, moof.o + moof.n).filter((x) => x.t === "traf")) {
+    const dedans = boites(v, traf.o + 8, traf.o + traf.n);
+    const tfhd = dedans.find((x) => x.t === "tfhd"), tfdt = dedans.find((x) => x.t === "tfdt");
+    if (!tfhd || !tfdt || v.getUint32(tfhd.o + 12) !== piste) continue;
+    return b[tfdt.o + 8] ? v.getUint32(tfdt.o + 12) * 2 ** 32 + v.getUint32(tfdt.o + 16) : v.getUint32(tfdt.o + 12);
+  }
+  return null;
+}
+
+/** L'heure de la premiere image d'un morceau MPEG-TS, en secondes. Son debut suffit. */
+export function heureTs(b: Uint8Array): number | null {
+  for (let o = 0; o + 188 <= b.length && b[o] === 0x47; o += 188) {
+    if (!(b[o + 1] & 0x40)) continue;
+    const p = o + 4 + (b[o + 3] & 0x20 ? 1 + b[o + 4] : 0);
+    if (p + 14 > o + 188 || b[p] || b[p + 1] || b[p + 2] !== 1 || (b[p + 3] & 0xf0) !== 0xe0 || !(b[p + 7] & 0x80)) continue;
+    return ((b[p + 9] & 14) * 2 ** 29 + b[p + 10] * 2 ** 22 + (b[p + 11] & 254) * 2 ** 14 + b[p + 12] * 128 + (b[p + 13] >> 1)) / 90000;
+  }
+  return null;
 }
