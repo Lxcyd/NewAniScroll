@@ -5,6 +5,7 @@
  * recommandations d'une fiche, le clic le plus probable après la fiche.
  */
 import { warmImages } from "@/lib/fiche/store";
+import { surLecture } from "@/lib/watch/surLecture";
 import { animeIdOf } from "@/lib/fiche/viewport";
 
 const VIEW_MS = 800;
@@ -15,6 +16,7 @@ export function warmImagesInView(row: HTMLElement | null): () => void {
   let t: number | null = null;
   const fire = () => {
     t = null;
+    if (surLecture()) return;
     const box = row.getBoundingClientRect();
     const ids: number[] = [];
     row.querySelectorAll('a[href*="/anime/"], [data-anime-preview]').forEach((el) => {

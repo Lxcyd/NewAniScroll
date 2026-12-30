@@ -750,7 +750,7 @@ a {
     transform: translate(-50%, 8px) scale(0.9);
     transition: opacity 0.15s ease-out, transform 0.15s ease-out;
   }
-  .vds-player [data-bulle]:is(:hover, :focus-visible)::after {
+  .vds-player [data-bulle]:hover::after {
     opacity: 1;
     transform: translate(-50%, 0);
     transition-delay: 0.3s;
@@ -761,7 +761,7 @@ a {
     right: 0;
     transform: translate(0, 8px) scale(0.9);
   }
-  .vds-player [data-bulle][aria-pressed]:is(:hover, :focus-visible)::after {
+  .vds-player [data-bulle][aria-pressed]:hover::after {
     transform: none;
   }
 }

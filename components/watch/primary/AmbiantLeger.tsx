@@ -1,5 +1,6 @@
 import type { MediaPlayerInstance } from "@vidstack/react";
 import { useEffect, useRef, type RefObject } from "react";
+import { boucle } from "@/lib/player/boucle";
 import { pixels } from "@/lib/player/lumieresDouces";
 import { sourceAmbiante } from "./sourceAmbiante";
 
@@ -84,7 +85,6 @@ export default function AmbiantLeger({
     };
 
     let visible = true;
-    let raf = 0;
     let copie = 0;
     let dessin = 0;
     let temps = -1;
@@ -111,9 +111,8 @@ export default function AmbiantLeger({
       return x.source;
     };
 
-    const tour = (t: number) => {
-      raf = requestAnimationFrame(tour);
-      if (document.hidden || !visible) return;
+    const tour = (t: number): boolean => {
+      if (document.hidden || !visible) return false;
       if (t - copie >= COPIE_MS) {
         copie = t;
         const s = prends();
@@ -127,7 +126,8 @@ export default function AmbiantLeger({
         }
       }
       if (vue.current.blur !== flouPose) reste = Math.max(reste, 1);
-      if (!reste || t - dessin < DESSIN_MS) return;
+      if (!reste) return false;
+      if (t - dessin < DESSIN_MS) return true;
       dessin = t;
       reste--;
       co.globalAlpha = premier ? 1 : GLISSE;
@@ -141,10 +141,14 @@ export default function AmbiantLeger({
         premier = false;
         out.style.opacity = "1";
       }
+      return true;
     };
-    raf = requestAnimationFrame(tour);
+    const marche = boucle(tour);
+    // En pause, la boucle se repose : la lecture et un saut la relancent aussitot.
+    for (const e of ["play", "seeked"]) lecteur?.addEventListener(e, marche.reveille, true);
     return () => {
-      cancelAnimationFrame(raf);
+      marche.arrete();
+      for (const e of ["play", "seeked"]) lecteur?.removeEventListener(e, marche.reveille, true);
       io.disconnect();
     };
   }, [playerRef]);

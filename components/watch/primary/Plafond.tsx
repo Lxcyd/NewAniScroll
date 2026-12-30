@@ -1,5 +1,6 @@
 import type { MediaPlayerInstance } from "@vidstack/react";
 import { useEffect, useRef, type RefObject } from "react";
+import { boucle } from "@/lib/player/boucle";
 import { pixels } from "@/lib/player/lumieresDouces";
 import { zoomVu } from "@/lib/player/zoomPlein";
 import { sourceAmbiante, type VueAmbiante } from "./sourceAmbiante";
@@ -36,6 +37,7 @@ const COPIE_H = 36;
 const COPIE_MS = 100;
 const DESSIN_MS = 33;
 const GLISSE = 0.25;
+const REVEILS = ["play", "seeked"];
 /** Le clair deborde sur le sombre : sinon un personnage sombre laisse un halo autour de lui. */
 const DEBORD = [-5, -3, 3, 5];
 
@@ -126,15 +128,14 @@ export default function Plafond({
       c.drawImage(demi.c, 0, 0, L, H);
     };
 
-    let raf = 0;
+    let marche: ReturnType<typeof boucle> | null = null;
     let faite = 0;
     let dessin = 0;
     let vues = ""; // ce que montre la derniere copie
     let reste = 0; // dessins encore utiles
     let premier = true;
-    const tour = (t: number) => {
-      raf = requestAnimationFrame(tour);
-      if (document.hidden) return;
+    const tour = (t: number): boolean => {
+      if (document.hidden) return false;
       if (premier || t - faite >= COPIE_MS) {
         faite = t;
         mesure();
@@ -151,12 +152,14 @@ export default function Plafond({
           }
         }
       }
-      if (!reste || (!premier && t - dessin < DESSIN_MS)) return;
+      if (!reste) return false;
+      if (!premier && t - dessin < DESSIN_MS) return true;
       dessin = t;
       reste--;
       ctx!.globalAlpha = premier ? 1 : GLISSE;
       ctx!.drawImage(carte.c, 0, 0);
       premier = false;
+      return true;
     };
 
     let fin = 0;
@@ -164,17 +167,17 @@ export default function Plafond({
       window.clearTimeout(fin);
       if (lecteur.hasAttribute("data-controls")) {
         mesure();
-        if (!raf && dessinable) {
+        if (!marche && dessinable) {
           premier = true;
           vues = "";
-          raf = requestAnimationFrame(tour);
+          marche = boucle(tour);
         }
         return;
       }
       // Le temps du fondu de sortie.
       fin = window.setTimeout(() => {
-        cancelAnimationFrame(raf);
-        raf = 0;
+        marche?.arrete();
+        marche = null;
       }, 300);
     };
     const obs = new MutationObserver(suis);
@@ -182,11 +185,15 @@ export default function Plafond({
     const taille = new ResizeObserver(mesure);
     taille.observe(lecteur);
     suis();
+    // En pause, la boucle se repose : la lecture et un saut la relancent aussitot.
+    const reveille = () => marche?.reveille();
+    for (const e of REVEILS) lecteur.addEventListener(e, reveille, true);
     return () => {
       obs.disconnect();
       taille.disconnect();
       window.clearTimeout(fin);
-      cancelAnimationFrame(raf);
+      marche?.arrete();
+      for (const e of REVEILS) lecteur.removeEventListener(e, reveille, true);
     };
   }, [playerRef, aveugle]);
 

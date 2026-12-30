@@ -21,13 +21,7 @@ import type {
   PartyEventType,
   RoomSnapshot,
 } from "./types";
-
-// Must stay safely below PRESENCE_TTL (12s, see redisRoom) so a live member is
-// never pruned between heartbeats. 5s gives ~2.4 refreshes per TTL window — the
-// margin a single slow request needs. (The Active-CPU win comes from the SSE
-// stream living longer, not from thinning this cheap heartbeat — slowing it
-// would also undo the deliberately-fast 12s departure detection.)
-const PRESENCE_INTERVAL_MS = 5_000;
+import { PRESENCE_INTERVAL_MS } from "./types";
 
 /** Live connection quality, surfaced as a coloured dot in the panel.
  *  - "connected"    → green   (Ably channel attached)
@@ -654,7 +648,9 @@ export function useWatchParty(
     // our reliable wake signal —
     // detect it here and run the same rejection flow as join() (close the panel
     // + toast), so the kicked user doesn't keep a stale room open.
+    let dernier = 0;
     const beat = async () => {
+      dernier = Date.now();
       try {
         const g = guestRef.current;
         const body = g ? { roomId, guestId: g.guestId, guestName: g.guestName } : { roomId };
@@ -679,7 +675,7 @@ export function useWatchParty(
     // Presence beats only run while the tab is VISIBLE. A backgrounded tab that
     // nobody is watching shouldn't keep invoking the presence function — that
     // was needless Vercel CPU. When hidden, we stop the interval; the server's
-    // short presence TTL (12s) then drops us as a real departure would. On
+    // short presence TTL then drops us as a real departure would. On
     // return to foreground we beat immediately (re-establishing presence / the
     // inactivity-kick signal) and restart the interval.
     let iv: ReturnType<typeof setInterval> | null = null;
@@ -694,7 +690,8 @@ export function useWatchParty(
     };
     const onVisible = () => {
       if (document.visibilityState === "visible") {
-        beat();
+        // Aller-retours rapides entre onglets : un signal recent suffit.
+        if (Date.now() - dernier >= PRESENCE_INTERVAL_MS / 2) beat();
         startInterval();
       } else {
         stopInterval();
@@ -729,7 +726,7 @@ export function useWatchParty(
       // re-join on the new page and dropped the member from the room ("pas dans
       // le groupe"). Genuine departure (tab close, navigate away) is covered by
       // the `pagehide` beacon above; if the beacon is missed, the presence key
-      // lapses via its short TTL (12s) so the member still vanishes quickly.
+      // lapses via its short TTL so the member still vanishes quickly.
     };
   }, [roomId, connectGate, rejectOnce]);
 

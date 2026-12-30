@@ -82,7 +82,7 @@ function applyToDocument(s: Settings) {
     }
     /* Les commandes sont la : jamais derriere elles. Au doigt, styles/mobile.css s'en charge. */
     .vds-player[data-controls]:not(.as-touch-player) .vds-captions {
-      bottom: max(${captionBottom}, 84px) !important;
+      bottom: max(${captionBottom}, 100px) !important;
     }
     .vds-player [data-part='cue'],
     .vds-player [data-part='cue-display'] {

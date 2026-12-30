@@ -22,7 +22,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (!isValidRoomId(roomId)) return res.status(400).json({ error: "valid roomId is required" });
 
   // Per-IP backstop (a guest userId is client-supplied). Legit heartbeat is
-  // 1 / 5s per client; 50/s/IP only trips on scripted abuse.
+  // 1 / 20 s per client; 50/s/IP only trips on scripted abuse.
   if (!(await allowByIp(req, "presence", "normal"))) {
     return res.status(429).json({ error: "Too many requests" });
   }
@@ -32,7 +32,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
        inactive, so reading before it would let a just-reaped user through for
        one more beat. Throttled to once every 30 s per room: MEMBER_TTL is five
        minutes, so nothing is decided any later than it used to be, and the
-       broadcast branch below reaps again via listMembers every ~6 s anyway.
+       broadcast branch below reaps again via listMembers anyway.
        Un-throttled, this ran on EVERY heartbeat of EVERY participant. */
     if (await acquireThrottle(roomId, "presence-reap", 30)) {
       await reapInactiveMembers(roomId);
@@ -61,18 +61,18 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(403).json({ error: "This room is full" });
     }
     /* An existing member gets the light beat (2 commands instead of 9); one
-       beat in twelve — about once a minute at one beat per 5 s — does the full
+       beat in twelve — every four minutes or so — does the full
        refresh, which is far inside the 6 h room TTL it re-arms. A non-member
        (re-admitted after a lapse) always gets the full write. */
     await touchPresence(roomId, user, {
       light: gate.member && Math.random() >= 1 / 12,
     });
 
-    // Throttled prune + broadcast: once every ~6s (per room), recompute the
+    // Throttled prune + broadcast: once every ~15 s (per room), recompute the
     // member list (which prunes anyone whose presence key lapsed — e.g. a tab
     // closed without the leave beacon) and push it so departed members vanish
     // for everyone promptly, instead of only on the next join/moderate action.
-    if (await acquireThrottle(roomId, "presence-broadcast", 6)) {
+    if (await acquireThrottle(roomId, "presence-broadcast", 15)) {
       const members = await listMembers(roomId);
       await publishEvent(roomId, {
         type: "presence",

@@ -6,6 +6,20 @@ megaplay, vidmoly...).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 30/12/2026 (9) - Audit de la page : menus, requetes, repos en pause
+
+- **Menu des sous-titres** : sans `data-placement`, Vidstack le prenait pour son panneau de telephone (centre, 480 px,
+  remonte de 24 px). Position, marges et animation annulees dans son style.
+- **Image au survol de la barre** : le premier survol parcourait tout l'episode, ~145 requetes au Worker, et continuait apres la
+  sortie (23 en 9 s). `HoverPreview` reecrit : un decodeur, un segment par image, 30 au plus. Piege hls.js : `maxBufferLength`
+  ne borne rien si `maxBufferSize` n'est pas a 0. La chauffe au survol (UniversalPlayer) est bornee aussi : 8 par episode.
+- **Salon** : un signal de presence toutes les 20 s au lieu de 5, hors ligne apres 50 s au lieu de 12 (`watch2gether/types.ts`).
+  Le depart normal reste immediat.
+- **Apercus et fiches** : plus rien ne part a la simple vue pendant la lecture (`lib/watch/surLecture.ts`), seulement au survol.
+- **Lecteur prouve absent** : pas redemande pendant 10 min dans l'onglet.
+- **Repos** : lumieres et plafond tournaient 60 fois par seconde video en pause (`lib/player/boucle.ts`). Vignettes fantomes de la
+  liste : immobiles hors de l'ecran. Bouton chapitres : surveille en salon seulement.
+
 ## 30/12/2026 (8) - Lumieres d'ambiance : une tablette Android plantait
 
 Lenovo Idea Tab Plus (Mali-G57), Black Clover S2 ep. 9, prod et dev. L'episode n'y est pour rien : la premiere minute de Frembed se decode

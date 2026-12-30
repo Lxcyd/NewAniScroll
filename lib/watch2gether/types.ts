@@ -2,6 +2,14 @@
 // CLIENT code (hook, components) can import these without ever pulling in
 // `redisRoom.ts` → `ioredis` (a Node-only module that crashes in the browser).
 
+/* La presence dans un salon : ces deux durees vont ensemble. Un signal = une fonction
+   Vercel et des commandes Redis ; toutes les 5 s cela faisait 720 fonctions par heure et
+   par personne (30/12/2026). Le depart normal reste immediat (`leave`) ; un onglet plante
+   passe hors ligne apres PRESENCE_TTL. Deux signaux par duree : un seul perdu ne compte pas. */
+export const PRESENCE_INTERVAL_MS = 20_000;
+/** En secondes. */
+export const PRESENCE_TTL = 50;
+
 export type PartyEventType =
   | "play"
   | "pause"

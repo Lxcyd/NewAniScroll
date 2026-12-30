@@ -225,6 +225,10 @@ const REPRISE_THROTTLE_MS = 5000;
    vivent dans lib/watch/watchProps.ts (10/12/2026) : la fiche calcule les memes
    pour les remettre au routeur avant le clic. */
 
+/** Lecteurs dont l'absence est prouvee, par episode : pas redemandes pendant 10 min. */
+const absencesVues = new Map();
+const ABSENCE_TTL_MS = 10 * 60_000;
+
 // ─────────────────────────────────────────────────────────────
 // SSR
 // ─────────────────────────────────────────────────────────────
@@ -2761,12 +2765,20 @@ export default function Watch({
       // were marked from the cache above and re-probing would only cost a
       // round-trip without changing the visible UI.
       if (cachedConfirmed.has(s.id) || cachedFailed.has(s.id)) return;
+      // Absence prouvee il y a moins de 10 min dans cet onglet : revenir sur
+      // l'episode ne la redemande pas.
+      const cleAbsence = `${probeCacheKey}.${s.id}`;
+      if (Date.now() - (absencesVues.get(cleAbsence) || 0) < ABSENCE_TTL_MS) {
+        cachedFailed.add(s.id);
+        return markFailed(s.id, ABSENCE_PROUVEE);
+      }
       /* Les sondes partent desormais avant la 1re image (ordinateur) : le
          catalogue frembed, charge au repos, a pu arriver depuis la
          construction de la liste — on le relit au dernier moment. */
       if (/^frembed/.test(s.id) && !frembedPossible(info?.id)) return;
       const first = await attemptProbe(s);
       if (first.v === "abort" || cancelled) return;
+      if (first.v === "fail-404") absencesVues.set(cleAbsence, Date.now());
       if (first.v === "provisoire") {
         // Pas encore copie : chip eteint pour cette visite, rien de publie.
         cachedFailed.add(s.id);

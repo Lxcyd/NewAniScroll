@@ -13,6 +13,7 @@
 import { redis } from "@/lib/redis";
 import { getAblyRest, ablyChannelName } from "./ably";
 import type { ChatMessage, Member, PartyEvent, RoomSnapshot } from "./types";
+import { PRESENCE_TTL } from "./types";
 
 // Re-export the shared types so existing `from "@/lib/watch2gether/redisRoom"`
 // type imports (API routes) keep working. The canonical home is ./types, which
@@ -20,10 +21,9 @@ import type { ChatMessage, Member, PartyEvent, RoomSnapshot } from "./types";
 export type { ChatMessage, Member, PartyEvent, PartyEventType, RoomSnapshot } from "./types";
 
 export const ROOM_TTL = 6 * 60 * 60; // 6h
-// Presence (ONLINE) TTL — short, refreshed by the client heartbeat. Its
+// PRESENCE_TTL (./types) — short, refreshed by the client heartbeat. Its
 // expiry no longer REMOVES a member; it only flips them to "offline" (e.g. a
 // phone that went to sleep). Membership itself is durable (see MEMBER_TTL).
-export const PRESENCE_TTL = 12; // seconds — refreshed by client heartbeat
 // Membership safety net. A member stays in the room (avatar shown, slot kept)
 // even while offline — through phone sleep, a backgrounded tab, etc. They're
 // only removed on an explicit leave / kick / ban, OR if no heartbeat has
@@ -405,7 +405,7 @@ export async function touchPresence(
   const profile = JSON.stringify({ name: member.name, image: member.image || "" });
   /* LIGHT beat — for a caller already in the member set (addMember wrote the
      profile, the set, the join order and their TTLs at join time). Only the two
-     things a 5 s heartbeat actually has to move: the ONLINE flag (12 s TTL) and
+     things a heartbeat actually has to move: the ONLINE flag (PRESENCE_TTL) and
      the last-seen score the MEMBER_TTL reap reads. Upstash bills each command
      of a pipeline, so 9 → 2 per beat per participant. The full refresh still
      runs on some beats (see presence.ts), which keeps the 6 h TTLs alive and
@@ -421,8 +421,7 @@ export async function touchPresence(
   /* NINE commands, one round-trip.
 
      These nine awaits were nine sequential HTTPS requests to Upstash, and nine
-     billed commands — for one heartbeat, which every participant sends every
-     five seconds. None of them depends on the result of the one before, so the
+     billed commands — for one heartbeat, which every participant sends. None of them depends on the result of the one before, so the
      sequencing bought nothing but latency and quota. The shim exposes a pipeline
      for exactly this (lib/redisRest.ts). Order within the batch is preserved,
      so the semantics below are unchanged. */

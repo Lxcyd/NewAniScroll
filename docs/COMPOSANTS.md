@@ -27,6 +27,8 @@ variante, on l'ajoute au composant.
 | Notice (petit message) | [noticeStore](../lib/notifications/noticeStore.ts), dessinée par [NoticeStack](../components/shared/NoticeStack.tsx) | |
 | Animation d'arrivée d'un badge | [arrivee.tsx](../components/shared/arrivee.tsx) | |
 | Télécommande de la télé (diffusion) | [Telecommande](../components/tele/Telecommande.tsx), réduite : [Reduite](../components/tele/Reduite.tsx) ; moteur : [seance.ts](../lib/tele/seance.ts) | `tele.mjs` |
+| Image au survol de la barre de lecture | [HoverPreview](../components/watch/primary/HoverPreview.tsx) : **ne charge que ce qui est regardé** (l'image visée, puis quatre voisines si la souris s'arrête), s'arrête 1 s après la sortie, 30 morceaux de vidéo au plus par épisode (30/12/2026) | |
+| Boucle d'animation du lecteur | [boucle](../lib/player/boucle.ts) : elle **se repose quand il n'y a rien à dessiner**. Jamais de `requestAnimationFrame` sans fin (30/12/2026) | |
 | Barre de progression à capsules, hors du lecteur | [BarreChapitres](../components/tele/BarreChapitres.tsx) | |
 | Boutons d'une carte de notification | `PLEIN` et `DOUX` dans [CarteNotif](../components/notifications/CarteNotif.tsx), icônes : [IconeNotif](../components/notifications/IconeNotif.tsx) ; rose et gris, icône à côté du texte, léger grossissement (4 %) au survol, **ni lueur, ni montée, ni rebond** (Luc, 29/12/2026) | |
 | Avatar de quelqu'un dans une liste (amis, demandes, recherche, affinité) | [FriendAvatar](../components/profile/FriendAvatar.tsx) : photo, cadrage **et cadre** choisis au studio, comme sur son profil (Luc, 29/12/2026) ; en grand : [FramedAvatar](../components/profile/FramedAvatar.tsx) | |

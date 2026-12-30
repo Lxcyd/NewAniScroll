@@ -22,6 +22,7 @@ import {
   type MediaProviderChangeEvent,
 } from "@vidstack/react";
 import { ICONES_LECTEUR, Icone, type NomIcone } from "./icones";
+import { boucle } from "@/lib/player/boucle";
 import HoverPreview from "./HoverPreview";
 import StoryboardLayout from "./StoryboardLayout";
 import type { Storyboard } from "@/lib/watch/planche";
@@ -623,7 +624,8 @@ function LiveAmbient({
        et on construisait deux moteurs pour en garder un. */
     void build(!vueRef.current.sansCors && vueRef.current.ecran !== "vignette");
 
-    let raf = 0;
+    /** Derniere peinture : la boucle se repose 1 s apres (lib/player/boucle). */
+    let peinteA = performance.now();
     let lastFrameTime = -1;
     let lastSampleAt = 0;
     let lastPoster = "";
@@ -675,6 +677,7 @@ function LiveAmbient({
     ) => {
       const e = engine;
       if (!e) return;
+      peinteA = performance.now();
       // Le moteur courant n'est pas celui que cette source demande : on le
       // remplace, la source sera dessinee au tour suivant.
       if (e.webGL !== webGLFor[kind]) return rebuild(webGLFor[kind]);
@@ -690,8 +693,6 @@ function LiveAmbient({
     };
 
     const tick = (now: number) => {
-      raf = requestAnimationFrame(tick);
-
       // Skip all work while hidden / off-screen — cheapest possible early-out.
       if (document.hidden || !onScreen || !engine || building) return;
       // Throttle to the ambient sample rate.
@@ -751,10 +752,16 @@ function LiveAmbient({
       paint(video!, video!.videoWidth, video!.videoHeight, "video");
     };
 
-    raf = requestAnimationFrame(tick);
+    const tourne = boucle((now) => {
+      tick(now);
+      return !document.hidden && onScreen && now - peinteA < 1000;
+    });
+    // `play` et `seeked` ne remontent pas : ecoutes en capture. Sans eux, un quart de seconde.
+    for (const e of ["play", "seeked"]) playerEl0?.addEventListener(e, tourne.reveille, true);
     return () => {
       disposed = true;
-      cancelAnimationFrame(raf);
+      tourne.arrete();
+      for (const e of ["play", "seeked"]) playerEl0?.removeEventListener(e, tourne.reveille, true);
       io?.disconnect();
       ancien?.destroy();
       engine?.destroy();
@@ -926,6 +933,13 @@ function FullscreenToggle({ active }: { active: boolean }) {
 const ETROIT_PX = 576;
 
 /** Cette touche appartient a une fenetre, a un menu ouvert ou au bouton vise au clavier : pas au lecteur. */
+/* Le bouton vise l'a-t-il ete avec Tab ? `:focus-visible` ne suffit pas : apres un clic, n'importe quelle
+   touche le rend vrai, et Espace rouvrait le menu au lieu de lancer la video. */
+let parTab = false;
+if (typeof window !== "undefined") {
+  window.addEventListener("keydown", (e) => { if (e.key === "Tab") parTab = true; }, true);
+  window.addEventListener("pointerdown", () => { parTab = false; }, true);
+}
 const FLECHES = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End"]);
 function toucheReservee(e: KeyboardEvent, cible: HTMLElement | null, pleinEcran: boolean): boolean {
   // Le plein ecran retient deja la page une fois.
@@ -942,7 +956,7 @@ function toucheReservee(e: KeyboardEvent, cible: HTMLElement | null, pleinEcran:
   }
   return (
     (e.key === " " || e.key === "Enter") &&
-    (!!menu?.contains(cible) || !!cible?.matches?.(":is(button, a, [role='button']):focus-visible"))
+    (!!menu?.contains(cible) || (parTab && !!cible?.closest?.("button, a, [role='button']")))
   );
 }
 
@@ -1180,13 +1194,19 @@ function SubtitleMenu({
       className="vds-menu-items as-own-menu"
       aria-hidden={!open}
       style={{
+        /* Sans `data-placement`, Vidstack le prend pour son panneau de telephone : centre,
+           480 px, remonte de 24 px. Ces valeurs l'annulent. */
         position: "absolute",
+        left: "auto",
+        margin: 0,
+        animation: "none",
         right: pos.right,
         bottom: pos.bottom,
         /* Au-dessus des commandes. Le gros bouton de lecture, lui, est HORS du lecteur : aucun
            z-index ne passe devant, il s'efface donc tant qu'un menu est ouvert. */
         zIndex: 10000,
-        minWidth: 240,
+        minWidth: 260,
+        maxWidth: 340,
         // Match Vidstack: max-height is 60% of player height (already
         // baked into pos.maxHeight via the geometry calc above).
         maxHeight: computedMaxHeight,
@@ -1622,9 +1642,11 @@ function CenterPlayButton({
         for (const e of EVENEMENTS) video?.addEventListener(e, relire);
       }
       relire();
+      // La lecture a commence : ce bouton ne reviendra plus.
+      if (video?.played.length) clearInterval(id);
     };
-    brancher();
     const id = setInterval(brancher, 250);
+    brancher();
     return () => {
       mort = true;
       clearInterval(id);
@@ -4608,14 +4630,14 @@ export default function UniversalPlayer({
     let hoverTimer = 0;
     const warmed = new Set<string>(); // dedupe by fragment URL this session
     let lastFireAt = 0;
-    /* Plafond par episode sur les sources DIRECTES seulement. Un segment pese
+    /* Plafond par episode sur les sources DIRECTES. Un segment pese
        ~6 Mo : quatre chauffes non suivies d'un clic coutent ~26 Mo, ce qui est
-       le prix qu'on accepte de payer pour des sauts instantanes. Les sources
-       proxifiees n'ont pas ce plafond — le cache edge est partage entre
-       visiteurs, donc une chauffe y sert a quelqu'un meme si celui qui l'a
-       declenchee ne clique pas. */
+       le prix qu'on accepte de payer pour des sauts instantanes. */
     const MAX_CHAUFFES_DIRECTES = 4;
-    let chauffesDirectes = 0;
+    /* Les sources proxifiees en ont un aussi depuis le 30/12/2026 : chaque chauffe
+       compte dans les 100 000 requetes gratuites du Worker. */
+    const MAX_CHAUFFES = 8;
+    let chauffes = 0;
 
     // Map a timestamp to the fragment covering it, using the level hls.js is
     // actually playing (its details hold the fragment list once parsed).
@@ -4652,11 +4674,12 @@ export default function UniversalPlayer({
          tout sur une connexion menagee. Un segment pese ~6 Mo : on chauffe
          l'endroit ou le curseur s'arrete, jamais ceux qu'il survole. */
       if (directPlaybackRef.current) {
-        if (chauffesDirectes >= MAX_CHAUFFES_DIRECTES) return;
+        if (chauffes >= MAX_CHAUFFES_DIRECTES) return;
         const co = (navigator as any)?.connection;
         if (co?.saveData) return;
         if (/(^|-)2g$/.test(String(co?.effectiveType || ""))) return;
       }
+      if (chauffes >= MAX_CHAUFFES) return;
       const url = fragmentAt(timeSec);
       if (!url || warmed.has(url)) return;
       // If it's already buffered we don't need to warm it.
@@ -4670,7 +4693,7 @@ export default function UniversalPlayer({
         }
       } catch {}
       warmed.add(url);
-      if (directPlaybackRef.current) chauffesDirectes++;
+      chauffes++;
       /* Chauffe a basse priorite, sans identifiants, corps jete. Source
          proxifiee : le Worker la range sous la cle que la vraie requete ira
          chercher. Source directe : c'est le cache HTTP du navigateur qui la
@@ -4692,11 +4715,8 @@ export default function UniversalPlayer({
       const rect = slider.getBoundingClientRect();
       const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
       const t = ratio * dur;
-      // Debounce: only warm after the cursor rests ~120ms on a spot, and never
-      // more than ~5 warms/sec, so dragging across the bar doesn't fire hundreds.
-      // Sur une source DIRECTE on attend nettement plus : un repos de 400 ms
-      // distingue « ou est-ce que je saute ? » d'un simple balayage, et c'est
-      // ce qui evite de reclamer 6 Mo au CDN pour chaque endroit survole.
+      // Un repos de 400 ms distingue « ou est-ce que je saute ? » d'un simple
+      // balayage : rien n'est reclame pour les endroits seulement survoles.
       const direct = directPlaybackRef.current;
       window.clearTimeout(hoverTimer);
       hoverTimer = window.setTimeout(() => {
@@ -4704,7 +4724,7 @@ export default function UniversalPlayer({
         if (now - lastFireAt < (direct ? 600 : 180)) return;
         lastFireAt = now;
         warmAt(t);
-      }, direct ? 400 : 120);
+      }, 400);
     };
 
     let pollId = 0;
@@ -6072,6 +6092,7 @@ export default function UniversalPlayer({
   // re-run via a MutationObserver because Vidstack rebuilds the controls bar
   // (resize / fullscreen), which would otherwise drop our marker. We tag it with
   // `.w2g-chapters-btn`; the CSS greys + disables it under `.w2g-playback-blocked`.
+  const enSalon = !!party;
   useEffect(() => {
     const playerEl = playerRef.current?.el as HTMLElement | undefined;
     if (!playerEl) return;
@@ -6122,6 +6143,8 @@ export default function UniversalPlayer({
     };
 
     tagChaptersBtn();
+    // Hors salon personne ne peut etre bloque : pas de surveillance.
+    if (!enSalon) return;
     // Re-tag whenever the controls DOM changes (bar rebuild, menu open/close).
     const obs = new MutationObserver(() => tagChaptersBtn());
     obs.observe(playerEl, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-label", "title"] });
@@ -6133,7 +6156,7 @@ export default function UniversalPlayer({
     };
     // Re-run on block toggle too, so the inline dim is applied/cleared (a React
     // state change doesn't trip the MutationObserver).
-  }, [streamData, party?.amPlaybackBlocked]);
+  }, [streamData, enSalon, party?.amPlaybackBlocked]);
 
   // Close the chapters menu the instant we become blocked (covers a menu left
   // open from before the block). Robust close: find any OPEN menu whose button
@@ -7839,10 +7862,8 @@ export default function UniversalPlayer({
           playerRef={playerRef}
           src={src}
           isM3U8={isM3U8}
-          // Direct CDN (vidmoly & co): keep the preview on ONE decoder. Same
-          // reason warmAt() bails on these — concurrent hits are what trigger
-          // their ERR_EMPTY_RESPONSE cutoff, and killing playback to fill a
-          // thumbnail strip is a terrible trade.
+          // Vidmoly & co coupent la connexion quand on insiste : l'image visee
+          // seulement, jamais ses voisines.
           direct={bestStream!.directUrl === true}
         />
       )}
@@ -8222,7 +8243,8 @@ function useActiveChapterTitle(
     }
 
     let cues: Array<{ startTime: number; endTime: number; text: string }> = [];
-    let raf = 0;
+    let attente = 0;
+    const limite = Date.now() + 10_000;
     let disposed = false;
 
     const findCues = () => {
@@ -8240,18 +8262,20 @@ function useActiveChapterTitle(
     };
 
     const update = () => {
-      if (disposed || cues.length === 0) return;
+      if (disposed) return;
+      if (cues.length === 0) cues = findCues() || [];
       const t = player.currentTime;
       const cue = cues.find((c) => t >= c.startTime && t < c.endTime);
       setTitle(cue?.text || "");
     };
 
-    // Poll until the track's cues are parsed, then compute once.
+    // Poll until the track's cues are parsed, then compute once. Dix secondes au plus :
+    // ensuite `timeupdate` regarde encore, sans boucle.
     const waitForCues = () => {
       if (disposed) return;
       const found = findCues();
       if (!found) {
-        raf = requestAnimationFrame(waitForCues);
+        if (Date.now() < limite) attente = window.setTimeout(waitForCues, 100);
         return;
       }
       cues = found;
@@ -8268,7 +8292,7 @@ function useActiveChapterTitle(
 
     return () => {
       disposed = true;
-      cancelAnimationFrame(raf);
+      window.clearTimeout(attente);
       videoEl?.removeEventListener("timeupdate", onTime);
       videoEl?.removeEventListener("seeked", onTime);
       videoEl?.removeEventListener("loadedmetadata", onTime);

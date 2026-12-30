@@ -1,4 +1,5 @@
 import { quandLibre } from "@/lib/ui/priorite";
+import { surLecture } from "@/lib/watch/surLecture";
 import { PREVIEW_ATTR } from "./anchor";
 import { fetchPreview } from "./previewStore";
 
@@ -77,7 +78,9 @@ export function startViewportPrefetch(): () => void {
   const io = new IntersectionObserver(
     (entries) => {
       for (const entry of entries) {
-        if (!entry.isIntersecting) continue;
+        // Pendant la lecture, defiler jusqu'aux recommandations n'est pas une intention
+        // (30/12/2026 : 9 apercus et 6 fiches pour rien). Le survol, lui, charge toujours.
+        if (!entry.isIntersecting || surLecture()) continue;
         io.unobserve(entry.target);
         const id = Number(entry.target.getAttribute(PREVIEW_ATTR));
         if (Number.isFinite(id) && id > 0) queue.push(id);

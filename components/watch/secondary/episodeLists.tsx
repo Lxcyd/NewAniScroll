@@ -396,7 +396,13 @@ function Thumb({ src, blurred }: { src: string; blurred: boolean }) {
     <>
       {/* Sous l'image, pas a la place : elle s'efface par-dessus la plaque, sans
           le vide d'une frame entre les deux. */}
-      {!loaded && <div className={`${rate > 1 ? "bg-white/[0.04]" : "as-epskel"} absolute inset-0 rounded-lg`} />}
+      {/* `content-visibility` : hors de l'ecran, la plaque ne respire pas (dix animations
+          tournaient sans fin pendant la lecture). */}
+      {!loaded && (
+        <div className="absolute inset-0" style={{ contentVisibility: "auto" }}>
+          <div className={`${rate > 1 ? "bg-white/[0.04]" : "as-epskel"} absolute inset-0 rounded-lg`} />
+        </div>
+      )}
       {ok && rate < 2 && <Image
         key={rate}
         src={touch && !rate ? vignetteEpisode(src) : src}
