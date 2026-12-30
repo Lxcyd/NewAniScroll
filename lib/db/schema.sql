@@ -76,6 +76,18 @@ CREATE TABLE IF NOT EXISTS anime_characters (
 );
 CREATE INDEX IF NOT EXISTS idx_anime_characters_expires ON anime_characters(expires_at);
 
+-- L'index inverse (30/12/2026) : « Apparaît dans » et « A aussi doublé » de la
+-- fenêtre d'un personnage. Recalculé chaque nuit de anime_characters par
+-- tools/cache/distribution.mjs, lu par lib/db/distribution.ts.
+CREATE TABLE IF NOT EXISTS perso_animes (
+  perso_id INTEGER PRIMARY KEY,              -- AniList Character.id
+  animes   TEXT NOT NULL                     -- [ids d'animes]
+);
+CREATE TABLE IF NOT EXISTS comedien_roles (
+  staff_id INTEGER PRIMARY KEY,              -- AniList Staff.id
+  roles    TEXT NOT NULL                     -- [[perso, nom, image, [ids d'animes]]…]
+);
+
 -- Bootstrap & cron progress markers (so we can resume scrapes mid-run)
 CREATE TABLE IF NOT EXISTS scrape_state (
   key       TEXT PRIMARY KEY,

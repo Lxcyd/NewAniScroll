@@ -1,25 +1,16 @@
 /**
  * OU APPARAIT UN PERSONNAGE, QUI UN COMEDIEN A DOUBLE (FenetrePerso ; Luc, 30/12/2026).
  *
- * Lu du navigateur, au clic : ni Vercel ni Turso. AniList rend 25 lignes par page et 30 demandes par minute : on lit
+ * D'abord notre base (/api/v2/distribution, refaite chaque nuit) : tout en une fois, AniList en panne ou pas. Sinon,
+ * AniList, lu du navigateur. Il rend 25 lignes par page et accepte 30 demandes par minute : on lit
  * donc 8 pages PAR DEMANDE (200 lignes ; 8 alias du meme champ, son plafond). Yuuki Kaji, 516 roles : 3 demandes au
  * lieu de 21. Les reponses restent en memoire le temps de la visite ; un echec n'est jamais garde.
  */
+import type { Apparition } from "@/lib/db/distribution";
 import { ANILIST_ENDPOINT } from "./endpoint";
 
+export type { Apparition };
 export type Langue = "JAPANESE" | "FRENCH";
-type Titre = { romaji?: string | null; english?: string | null; native?: string | null; userPreferred?: string | null };
-export type Apparition = {
-  /** L'anime, pour le lien. */
-  id: number;
-  title: Titre;
-  /** L'affiche de l'anime, ou l'image du personnage double. */
-  image: string | null;
-  format: string | null;
-  annee: number | null;
-  /** Seulement pour un comedien : qui il double. */
-  perso?: { id: number; nom: string };
-};
 export type Page = { lignes: Apparition[]; suite: boolean };
 
 const memoire = new Map<string, Promise<any>>();
@@ -61,8 +52,21 @@ const ligne = (n: any): Omit<Apparition, "image"> => ({
   annee: n.seasonYear ?? n.startDate?.year ?? null,
 });
 
+/** Notre base. `null` : elle ne sait pas, ou ne repond pas. */
+async function base(de: "perso" | "comedien", id: number): Promise<Page | null> {
+  try {
+    const r = await fetch(`/api/v2/distribution?${de}=${id}`);
+    const lignes: Apparition[] | null = r.ok ? (await r.json()).lignes : null;
+    return lignes && { lignes, suite: false };
+  } catch {
+    return null;
+  }
+}
+
 /** Les animes d'un personnage, du plus ancien au plus recent. */
 export async function animesDuPersonnage(perso: number, page: number): Promise<Page> {
+  const garde = page === 1 ? await base("perso", perso) : null;
+  if (garde) return garde;
   const d = await demande(
     `query ($id: Int) { Character(id: $id) { ${lot("media", "type: ANIME, sort: START_DATE", page, `node { ${ANIME} coverImage { large } }`)} } }`,
     { id: perso },
@@ -101,6 +105,8 @@ export async function personnagesDuComedien(
   de: { perso: number; anime: number; langue: Langue; nom: string; id?: number },
   page: number,
 ): Promise<Page> {
+  const garde = page === 1 && de.id ? await base("comedien", de.id) : null;
+  if (garde) return { ...garde, lignes: garde.lignes.filter((a) => a.perso?.id !== de.perso) };
   const id = de.id ?? (await comedien(de.perso, de.anime, de.langue, de.nom));
   if (id == null) return { lignes: [], suite: false };
   const d = await demande(

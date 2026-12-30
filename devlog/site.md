@@ -6,6 +6,14 @@ ani.zip, Fribb).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 30/12/2026 (12) - « Apparaît dans » et « A aussi doublé » en base
+
+Demande de Luc : la fenêtre d'un personnage ne doit plus dépendre d'AniList. Deux tables, `perso_animes` et `comedien_roles`, sont l'index inverse
+de `anime_characters` : `tools/cache/distribution.mjs` les recalcule à la fin du relevé de nuit, sans une seule demande à AniList. Tout est recalculé
+puis comparé, seules les lignes changées sont écrites (~180 000 lignes lues par nuit, 1 % du quota) ; si plus d'un dixième des lignes devait
+disparaître, rien n'est écrit. Titres et affiches viennent de `anime` à la lecture. La fenêtre passe par `/api/v2/distribution`, et retombe
+sur AniList quand la base ne sait pas. `FORMAT_DU` (refresh-characters.mjs) : l'avancer refait tout le catalogue quand le format gagne un champ.
+
 ## 30/12/2026 (11) - Fiche : les voix à la place des personnages
 
 Onglet Personnages : un choix « Personnages | Voix » remplace chaque personnage par la personne qui le double (demande de Luc), en japonais,

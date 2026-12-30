@@ -28,8 +28,11 @@
  * 10 pages à la fois. Tout le catalogue ≈ 550 requêtes.
  *
  * LES VOIX (30/12/2026, Luc) : avec chaque personnage, la personne qui le double
- * en japonais et en français. Une ligne d'avant ce jour a `voix` vide : elle
- * passe APRÈS les jamais relevés et les expirés, par popularité.
+ * en japonais et en français. Une ligne d'un format plus ancien (FORMAT_DU) passe
+ * APRÈS les jamais relevés et les expirés, par popularité.
+ *
+ * À LA FIN : « Apparaît dans » et « A aussi doublé », recalculés de cette table
+ * sans rien demander à AniList (distribution.mjs).
  *
  * Usage :
  *   node tools/cache/refresh-characters.mjs
@@ -42,6 +45,7 @@ config({ path: ".env.local" });
 config({ path: ".env" });
 
 import { createClient } from "@libsql/client";
+import { refaisDistribution } from "./distribution.mjs";
 
 const argv = process.argv.slice(2);
 const opt = (name, dflt) => {
@@ -62,6 +66,9 @@ const FOLLOW_CHUNK = 25; /* les animes à suite : réponses plus lourdes */
 const WINDOW = 8;
 const MAX_PAGES = 60; /* 1 500 personnages — One Piece en a ~820 */
 const REQUEST_DELAY_MS = 2100;
+/* Une ligne relevée avant ce moment n'a pas l'identifiant de ses comédiens : à
+   refaire, après les expirés. À avancer si le format gagne encore un champ. */
+const FORMAT_DU = Date.UTC(2026, 11, 30, 19, 30) / 1000;
 
 const url = process.env.TURSO_DATABASE_URL;
 const authToken = process.env.TURSO_AUTH_TOKEN;
@@ -160,6 +167,9 @@ function compact(e) {
   const vf = voix(e.fr);
   if (vj) out.vj = vj;
   if (vf) out.vf = vf;
+  /* Les autres voix (remplaçants, enfance, autres doublages) : leur id seul, pour comedien_roles. */
+  const autres = [...(e.ja ?? []).slice(1), ...(e.fr ?? []).slice(1)].map((v) => v?.id).filter(Boolean);
+  if (autres.length) out.o = [...new Set(autres)];
   return out;
 }
 const isDefault = (c) => /(^|\/)default\.(jpg|png)$/.test(c.f || c.l || "");
@@ -275,17 +285,17 @@ async function main() {
   if (ONLY_IDS.length) {
     queue = ONLY_IDS;
   } else {
-    /* Les jamais relevés d'abord, puis les expirés, puis ceux dont on n'a pas
-       encore les voix ; les plus populaires en tête
+    /* Les jamais relevés d'abord, puis les expirés, puis ceux d'un
+       format plus ancien (FORMAT_DU) ; les plus populaires en tête
        de chaque groupe — un relevé coupé par le temps a fait ceux qu'on regarde. */
     const r = await db.execute({
       sql: `SELECT a.id FROM anime a
               LEFT JOIN anime_characters c ON c.ani_id = a.id
              WHERE (a.type IS NULL OR a.type = 'ANIME')
-               AND (c.ani_id IS NULL OR c.expires_at < ? OR c.voix IS NULL)
+               AND (c.ani_id IS NULL OR c.expires_at < ? OR c.fetched_at < ?)
              ORDER BY CASE WHEN c.ani_id IS NULL THEN 0 WHEN c.expires_at < ? THEN 1 ELSE 2 END, a.popularity DESC NULLS LAST
              LIMIT ?`,
-      args: [now, now, MAX_ROWS],
+      args: [now, FORMAT_DU, now, MAX_ROWS],
     });
     queue = r.rows.map((row) => Number(row.id));
   }
@@ -315,7 +325,7 @@ async function main() {
         r.missing.map((id) => ({
           sql: `INSERT INTO anime_characters (ani_id, total, with_image, complete, data, fetched_at, expires_at, voix)
                 VALUES (?, 0, 0, 0, '[]', ?, ?, 0)
-                ON CONFLICT(ani_id) DO UPDATE SET expires_at = excluded.expires_at, voix = COALESCE(voix, 0)`,
+                ON CONFLICT(ani_id) DO UPDATE SET fetched_at = excluded.fetched_at, expires_at = excluded.expires_at, voix = COALESCE(voix, 0)`,
           args: [id, now, now + 7 * DAY],
         })),
         "write",
@@ -333,6 +343,7 @@ async function main() {
   const dt = Math.round((Date.now() - t0) / 1000);
   console.log(`└─ ${done} relevés (${chars} personnages), ${missing} inconnus garés, ${capped} plafonnés à ${MAX_PAGES} pages`);
   console.log(`   en ${Math.floor(dt / 60)}m${dt % 60}s — table : ${total.rows[0].n} animes, ${total.rows[0].c} personnages`);
+  if (!ONLY_IDS.length) await refaisDistribution(db);
 }
 
 main().catch((e) => {

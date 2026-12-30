@@ -446,6 +446,32 @@ const CASES = [
     max: 10,
   },
   {
+    name: "animés d'un personnage (perso_animes)",
+    db: "cache",
+    source: ["lib/db/distribution.ts", "SELECT animes FROM perso_animes WHERE perso_id = ?"],
+    sql: "SELECT animes FROM perso_animes WHERE perso_id = ?",
+    args: [40882], // Eren Yeager
+    max: 5,
+  },
+  {
+    name: "rôles d'un comédien (comedien_roles)",
+    db: "cache",
+    source: ["lib/db/distribution.ts", "SELECT roles FROM comedien_roles WHERE staff_id = ?"],
+    sql: "SELECT roles FROM comedien_roles WHERE staff_id = ?",
+    args: [95672], // Yuuki Kaji
+    max: 5,
+  },
+  {
+    name: "titres et affiches de 200 animés (fenêtre d'un personnage)",
+    db: "cache",
+    source: ["lib/db/distribution.ts", "json_extract(data, '$.coverImage.large') AS cover"],
+    sql: `SELECT id, format, season_year, popularity, json_extract(data, '$.title') AS title,
+                 json_extract(data, '$.coverImage.large') AS cover, json_extract(data, '$.startDate') AS debut
+            FROM anime WHERE id IN (${ph(200)}) AND is_adult = 0`,
+    args: top,
+    max: 1_000,
+  },
+  {
     name: "comptes de personnages de 200 animés (character-counts)",
     db: "cache",
     source: ["lib/db/animeCharacters.ts", "SELECT ani_id, with_image, total, complete FROM anime_characters"],

@@ -26,7 +26,7 @@ dossiers **par chemin** : avant d'en déplacer un, chercher son chemin dans
 
 | Dossier | Contenu | Appelé par |
 | --- | --- | --- |
-| `cache/` | caches Redis/Upstash et Turso : `refresh-cache`, `warm-cache`, `warm-images`, `warm-pages`, `refresh-fribb`, `refresh-characters`, purges des saisons, test de panne Redis | workflows de cache, à la main |
+| `cache/` | caches Redis/Upstash et Turso : `refresh-cache`, `warm-cache`, `warm-images`, `warm-pages`, `refresh-fribb`, `refresh-characters` (puis `distribution`), purges des saisons, test de panne Redis | workflows de cache, à la main |
 | `anilist/` | catalogue AniList ; `feed-backfill` = fil des comptes liés inactifs | `anilist-catalog`, `badges-rattrapage` |
 | `fanarts/` | pipeline fanarts (récupération, classification WD14) | `refresh-fanarts` |
 | `wallhaven/`, `fonds/` | catalogue des fonds (`catalogue` → `etiquette` → `attribuer`), fonds animés | `wallhaven`, à la main |
