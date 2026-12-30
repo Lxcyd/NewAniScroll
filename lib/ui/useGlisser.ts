@@ -1,7 +1,7 @@
 import { useEffect, useRef, type MouseEvent as ClicReact, type RefObject } from "react";
 
 /**
- * TIRER UNE RANGEE A LA SOURIS. Sorti de components/home/content.tsx le 29/12/2026 : toutes les
+ * TIRER UNE RANGEE A LA SOURIS. Sorti de l'ancien carrousel de l'accueil le 29/12/2026 : toutes les
  * rangees de l'accueil le partagent. Rend le `onClickCapture` de la rangee, qui avale le clic d'un
  * glissement. `fin` : une rangee a crans (`scroll-snap`), lachee apres `dx` pixels, partie de `depart` ;
  * les crans sont coupes tant que la souris la tient.

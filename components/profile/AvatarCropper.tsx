@@ -87,7 +87,6 @@ export default function AvatarCropper({
 
   const pill =
     "flex items-center gap-1.5 rounded-full bg-white/[0.06] px-3 py-1.5 font-karla text-[12px] font-bold text-white/75 ring-1 ring-white/10 transition-colors enabled:hover:bg-white/[0.1] enabled:hover:text-white disabled:opacity-40";
-  const zoomPct = ((c.zoom - AVATAR_ZOOM_MIN) / (AVATAR_ZOOM_MAX - AVATAR_ZOOM_MIN)) * 100;
 
   return (
     <div className="as-crop flex flex-col gap-3 rounded-2xl bg-white/[0.035] px-4 py-3 ring-1 ring-white/10">

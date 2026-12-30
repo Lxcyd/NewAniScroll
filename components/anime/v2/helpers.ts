@@ -1,4 +1,4 @@
-import { AniListInfoTypes, Edge } from "@/lib/types/info/AnilistInfoTypes";
+import { AniListInfoTypes } from "@/lib/types/info/AnilistInfoTypes";
 import type { TFunction } from "i18next";
 import i18n from "i18next";
 import { formatLabel, seasonLabel } from "@/lib/i18n/mediaLabel";

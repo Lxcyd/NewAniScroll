@@ -84,7 +84,6 @@ import {
   ProfileBadges,
   ProfileFriends,
   ProfileList,
-  ProfileStatsPanel,
   preloadProfileTabs,
   preloadProfileTab,
 } from "@/components/profile/lazyTabs";

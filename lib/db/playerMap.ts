@@ -50,7 +50,6 @@ export interface PlayerMapRow {
   expiresAt: number;            // re-verification deadline (epoch seconds)
 }
 
-const HOUR = 3600;
 const DAY = 86400;
 
 /**

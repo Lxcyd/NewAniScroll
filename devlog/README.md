@@ -380,6 +380,7 @@ construit depuis `git log --since=<derniere release>`.
 
 ### Infra, cout, cache & releases — [`devlog/infra.md`](infra.md)
 
+- 2026-12-31 — **Audit général** : `_app` 181 → 134 Ko, synchro sans renvoyer ce que l'appareil a déjà (`?revs=`), lectures du compte en double
 - 2026-12-28 — Audit des crons et des correspondances
 - 2026-11-26 — **Profil, passe vitesse serveur** : ligne « profil prêt » par compte (Turso `profile_digest`, refaite en arrière-plan au-delà de 5 min, plus d'attente AniList après expiration Upstash), fil AniList en parallèle, `Server-Timing` sur le profil ; props identiques vérifiées (2 comptes, 3 chemins) ; réglage « privé » copié sur `users` (Prisma = 2/3 du rendu) ; blocs de l'aperçu par vagues : TBT mobile 2,7 → 1,4 s
 - 2026-11-25 — **Passe vitesse 2, ce qui part AVANT l'image principale** (avant-lcp.mjs) : prechargement next/link au viewport coupe sur tactile, lecteur plus precharge par la fiche, arbre de franchise a l'approche, Decouvrir carte visible d'abord ; mobile Decouvrir 21 -> 9,3 s, fiche 10 -> 8,2 s ; plan docs/PERF-PLAN.md

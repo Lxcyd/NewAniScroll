@@ -20,6 +20,7 @@ import { resolveSeasonChain } from "@/lib/anilist/seasonChain";
 import { isRecapTitle } from "@/lib/anilist/seasonDetection";
 import { getEpisodeParts } from "@/lib/multipartEpisodes";
 import { sleep } from "@/lib/utils/sleep";
+import { boundedSet } from "@/lib/boundedSet";
 
 /* Per-provider trace logger. Off by default â€” set DEBUG_SOURCE=1 in
    .env.local to see the chatty `[anime-sama]` / `[voiranime]` /
@@ -1730,7 +1731,7 @@ async function detectSeasonNumber(aniId, mediaOpts = {}) {
   try {
     const chain = await resolveSeasonChain(Number(aniId));
     if (chain && chain.number != null) {
-      seasonCache.set(cacheKey, chain.number);
+      boundedSet(seasonCache, cacheKey, chain.number, 5000);
       return chain.number;
     }
   } catch {
@@ -1743,7 +1744,7 @@ async function detectSeasonNumber(aniId, mediaOpts = {}) {
   try {
     const r = await resolveSeasonNumber(Number(aniId));
     if (r && r.number != null && r.confidence !== "low") {
-      seasonCache.set(cacheKey, r.number);
+      boundedSet(seasonCache, cacheKey, r.number, 5000);
       return r.number;
     }
   } catch {
@@ -1821,7 +1822,7 @@ async function detectSeasonNumber(aniId, mediaOpts = {}) {
   // the title carries no number at all.
   const season = titleSeason != null ? titleSeason : walkSeason;
 
-  seasonCache.set(cacheKey, season);
+  boundedSet(seasonCache, cacheKey, season, 5000);
   return season;
 }
 
@@ -1896,7 +1897,7 @@ async function computeSeasonSizes(aniId, mediaOpts = {}) {
 
   const sizes = sizesNearestFirst.reverse(); // farthest-first: [S1, …, S(n-1)]
   const result = { sizes, complete };
-  seasonSizesCache.set(cacheKey, result);
+  boundedSet(seasonSizesCache, cacheKey, result, 5000);
   return result;
 }
 
@@ -2127,7 +2128,7 @@ async function findAnimeSamaSlug(title, aniId, mediaOpts = {}) {
       const raw = await redis.get(shareKey);
       if (raw) {
         const { s: cached } = JSON.parse(raw);
-        slugCache.set(cacheKey, cached);
+        boundedSet(slugCache, cacheKey, cached, 5000);
         return cached;
       }
     } catch {
@@ -2357,7 +2358,7 @@ async function findAnimeSamaSlug(title, aniId, mediaOpts = {}) {
     throw new TransientSourceError("anime-sama catalogue search unreachable");
   }
 
-  slugCache.set(cacheKey, chosen);
+  boundedSet(slugCache, cacheKey, chosen, 5000);
   /* On n'arrive ici que sur un verdict FERME : le `throw` ci-dessus a deja
      ecarte le cas « recherche injoignable », qui ne dit rien sur anime-sama et
      ne doit donc jamais etre partage. */
@@ -3603,7 +3604,7 @@ async function findVoiranimeSlug(title, aniId, isVF, seasonNum, mediaOpts = {}) 
     // Earliest candidate in the batch that exists wins (preserves priority).
     const hit = results.find((r) => r.exists === "yes");
     if (hit) {
-      voirSlugCache.set(cacheKey, hit.cand);
+      boundedSet(voirSlugCache, cacheKey, hit.cand, 5000);
       return hit.cand;
     }
     if (results.some((r) => r.exists === "unknown")) sawInconclusive = true;
@@ -3668,7 +3669,7 @@ async function findVoiranimeSlug(title, aniId, isVF, seasonNum, mediaOpts = {}) 
 
       if (candidates.length > 0 && candidates[0].score >= 20) {
         const chosen = candidates[0];
-        voirSlugCache.set(cacheKey, chosen.slug);
+        boundedSet(voirSlugCache, cacheKey, chosen.slug, 5000);
         return chosen.slug;
       }
     } catch {}
@@ -3677,7 +3678,7 @@ async function findVoiranimeSlug(title, aniId, isVF, seasonNum, mediaOpts = {}) 
   // Cache the failure too — avoid hammering search on every probe. EXCEPT when a
   // probe was inconclusive (Worker/voir-anime 5xx/429/timeout): the slug might
   // be valid, so don't pin a permanent "missing" — let the next request retry.
-  if (!sawInconclusive) voirSlugCache.set(cacheKey, null);
+  if (!sawInconclusive) boundedSet(voirSlugCache, cacheKey, null, 5000);
   // The in-memory cache was already careful here, but the VERDICT still left as
   // a bare null — so the caller reported a clean absence and the chip got buried
   // in the 6h availability snapshot anyway. An inconclusive search is retryable,

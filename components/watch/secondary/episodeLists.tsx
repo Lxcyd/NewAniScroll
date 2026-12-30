@@ -46,7 +46,7 @@ import ScrollGrip from "@/components/shared/ScrollGrip";
 import ViewModeIcon from "@/components/shared/ViewModeIcon";
 import { DEFAULT_SERVER_ID } from "@/lib/servers";
 import { airedAhead, subscribeAiredAhead } from "@/lib/watch/airedAhead";
-import { getPrefetchedSeasons } from "@/lib/watch/seasonsPrefetch";
+import { getPrefetchedSeasons, setPrefetchedSeasons } from "@/lib/watch/seasonsPrefetch";
 import { assemble, dureeAmbigue, fusionDe, numeroAffiche, type Reel } from "@/lib/anilist/saisonsFusionnees";
 import { prefetchEpisodeList } from "@/lib/watch/episodePrefetch";
 
@@ -842,7 +842,10 @@ export default function EpisodeLists({
     let alive = true;
     fetch(`/api/v2/seasons/${aniId}`)
       .then((r) => (r.ok ? r.json() : []))
-      .then((rows) => alive && setSeasons(Array.isArray(rows) ? rows : []))
+      .then((rows) => {
+        setPrefetchedSeasons(rows);
+        if (alive) setSeasons(Array.isArray(rows) ? rows : []);
+      })
       .catch(() => {});
     return () => {
       alive = false;

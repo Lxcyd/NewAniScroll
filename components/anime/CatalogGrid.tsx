@@ -12,7 +12,6 @@
 
 import { ChevronLeftIcon } from "@heroicons/react/24/solid";
 import Head from "next/head";
-import Image from "next/image";
 import Link from "next/link";
 import { Fragment, useEffect, useState } from "react";
 import Skeleton from "react-loading-skeleton";

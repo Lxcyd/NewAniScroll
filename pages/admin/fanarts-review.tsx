@@ -578,10 +578,6 @@ function ReviewImage({ url, alt }: { url: string; alt: string }) {
   );
 }
 
-function Badge({ color, children }: { color: string; children: React.ReactNode }) {
-  return <span className={`px-3 py-1 rounded-full ${color}`}>{children}</span>;
-}
-
 function FilterBadge({
   color,
   active,

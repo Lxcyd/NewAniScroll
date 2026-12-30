@@ -150,8 +150,6 @@ function goodness(c: Crit, v: number): number {
 const isKnownServer = (id: string) =>
   (SERVERS as { id: string }[]).some((s) => s.id === id);
 
-const EMPTY: Store = { v: SCHEMA_VERSION, s: {} };
-
 function isEntry(e: unknown): e is Entry {
   return (
     Array.isArray(e) &&

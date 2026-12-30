@@ -323,7 +323,9 @@ export function saveProgress(
   emitTick({ aniId, episode, time, duration });
   const { w: watched, s: session } = trackPlayed(progressKey(aniId, episode), time);
   if (time < MIN_SAVE_SECONDS) return;
-  const known = readMap()[progressKey(aniId, episode)];
+  /* Une seule lecture de la table : appele toutes les 3 s pendant la lecture. */
+  const map = readMap();
+  const known = map[progressKey(aniId, episode)];
   if (known && !opts.force) {
     /* RIEN REGARDÉ SUR CETTE PAGE, RIEN DE RÉÉCRIT (24/11/2026, Luc). Rouvrir
        un vieil onglet replace la vidéo au point de reprise : ce saut remonte une
@@ -341,15 +343,13 @@ export function saveProgress(
      Luc : « on est d'accord, une minute minimum avant »). Ni point de reprise,
      ni date, ni ligne d'historique : un episode ouvert puis quitte n'a rien
      laisse. Un episode deja connu continue d'etre suivi. */
-  if (watched < GLANCE_SECONDS && !readMap()[progressKey(aniId, episode)]) return;
+  if (watched < GLANCE_SECONDS && !known) return;
   if (Number.isFinite(duration) && duration > 0 && time >= duration - END_THRESHOLD_SECONDS) {
     // In the end zone — let the natural-end / next-episode path mark it
     // complete rather than storing a near-the-end resume point.
     return;
   }
-  const map = readMap();
-  const prev = map[progressKey(aniId, episode)];
-  if (isCompleted(prev) && !rewatching(map, aniId, episode, watched)) return;
+  if (isCompleted(known) && !rewatching(map, aniId, episode, watched)) return;
   map[progressKey(aniId, episode)] = {
     time,
     duration: Number.isFinite(duration) && duration > 0 ? duration : 0,

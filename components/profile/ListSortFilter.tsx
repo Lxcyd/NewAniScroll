@@ -335,7 +335,6 @@ export default function ListSortFilter({
   const slider = ({ k, label, step = 1, hist }: { k: RangeKey; label: string; step?: number; hist?: boolean }) => {
     const [lo, hi] = bounds[k];
     const [a, b] = f.ranges[k];
-    const span = hi - lo || 1;
     const full = rangeIsFull(f, bounds, k);
     /* L'histogramme de l'année (gardé de la maquette) : une barre par année de
        la liste, la plage choisie en rose. */

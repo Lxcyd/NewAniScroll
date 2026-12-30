@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { idIci } from "./push";
-import { GENRES, type Filtre, type Notif } from "./types";
+import { GENRES, type Notif } from "./types";
 
 /**
  * LA BOITE, cote navigateur (docs/NOTIFICATIONS.md) : ce que la cloche montre, et l'historique

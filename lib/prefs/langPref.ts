@@ -18,7 +18,6 @@
  * reste vivante.
  */
 
-import { useEffect, useState } from "react";
 import SERVERS from "@/lib/servers";
 import { getAnimeLang } from "./animeLangPref";
 import { serverPerfRankFrozen } from "@/lib/watch/serverPerf";

@@ -40,7 +40,6 @@ import {
   getTvImages,
   tmdbEnabled,
   tmdbImageUrl,
-  type TmdbImages,
 } from "./client";
 import { pickBackdrop, pickLogo } from "./pick";
 import { healLater, isOffline, noteBlocked } from "@/lib/anilist/offline";

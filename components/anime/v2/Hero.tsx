@@ -10,8 +10,6 @@ import {
   compactNumber,
   extractSeasonFromTitle,
   formatAiredRange,
-  prettySeason,
-  prettyStatus,
   statusLabel as statusLabelI18n,
   listLabel,
   SeasonInfo,
@@ -76,7 +74,6 @@ export default function Hero({
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const title = pickTitle(info.title, titlePref);
-  const seasonPill = prettySeason(info);
 
   const studios = (info.studios?.edges || []).filter((e) => e.isMain);
   const producers = (info.studios?.edges || []).filter((e) => !e.isMain);

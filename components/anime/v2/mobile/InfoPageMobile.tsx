@@ -35,7 +35,6 @@ import {
   malDetails,
 } from "../helpers";
 import { useTranslation } from "react-i18next";
-import type { TFunction } from "i18next";
 import { genreLabel } from "@/lib/i18n/genreLabel";
 import { useVoileBanniere } from "@/lib/mobile/useVoileBanniere";
 import { useTrailerBlocked } from "@/lib/preview/useTrailerBlocked";

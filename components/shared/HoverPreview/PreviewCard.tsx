@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { openFicheFromPreview } from "./openFromPreview";
 import dynamic from "next/dynamic";
 import { useSession } from "next-auth/react";
@@ -14,7 +13,6 @@ import {
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 
-import { animeHref } from "@/lib/prefs/clickTarget";
 import { useDataSaver } from "@/lib/prefs/dataSaver";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
 import { peekLocalEntry, useLocalList } from "@/lib/list/localList";

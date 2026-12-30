@@ -37,8 +37,6 @@ import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import { shortcutIcon } from "./shortcutIcons";
 import { usePlayerPrefs } from "@/lib/prefs/playerPrefs";
 
-const ACCENT = "#E94560";
-
 const KNOWN_ACTIONS = new Set<string>(ACTION_CATALOG.map((a) => a.id));
 
 // A key definition: `code` = lower-cased `event.code` (physical position) we

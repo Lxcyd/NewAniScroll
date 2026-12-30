@@ -6,6 +6,26 @@ crons de rafraichissement, usage-monitor, analytics, et les releases
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 2026-12-31 — Audit général : moins de code partout, moins de lectures du compte
+
+Demande de Luc : optimiser tout le site, à comportement identique.
+
+- **`_app` : 181 → 134 Ko compressés** (JS commun à toutes les pages : 347 → 300 Ko). La cloche importait `languesDe`
+  depuis `useLangues`, qui amène `lanceLecture`, donc tout le code de lecture. Sorti dans `lib/watch/languesCourtes.ts`.
+  Même cause pour deux constantes : `STATUS_TO_LIST` (`lib/list/statusToList.ts`) amenait `v2/helpers`,
+  `AVATAR_FOCUS_Y` (`lib/profile/avatarFocus.ts`) amenait `dressing`. Avant d'importer depuis `_app`, regarder ce que
+  le fichier importe lui-même. Fiche et lecture : +3 Ko, mêmes modules, compressés en plus de morceaux.
+- **Synchro** : l'appareil annonce ses révisions (`?revs=list:12,…`), une catégorie inchangée revient `same`, sans
+  contenu. Jamais pour `prefs`, ni sans copie locale, sans état commun, avec un envoi en attente ou des réglages à part.
+  Sans le paramètre, réponse d'avant. `check-sync.ts` joue aussi un serveur d'avant.
+- **`getAllData`** ramenait le journal AniList, l'instantané et le résumé du profil (jusqu'à 3 Mo) pour les jeter.
+- **Journal AniList** relu à chaque chargement pour un seul drapeau (`cDone`) : retenu sur l'appareil, une semaine.
+- **Amis** : revenir sur l'onglet lisait deux fois. **Anisongs** : une seule adresse (`lib/music/anisongsUrl.ts`).
+- **Mémoire** : caches de `/source` et de `vaPage` bornés ; `saveProgress` ne lit sa table qu'une fois.
+- **Retirés** (importés nulle part) : `home/content.tsx`, `home/genres.js`, `getUpcomingAnime.js`, `mobile/BottomSheet.tsx`.
+- **Laissés exprès** : la liste AniList lue plusieurs fois à l'accueil (quota du visiteur, fusion risquée), l'anglais
+  dans `_app` (langue de secours), le sondage des amis à 20 s.
+
 ## 2026-12-28 — Audit des crons et des correspondances
 
 - **refresh-cache** : 12 passages sur 25 coupes a 2 h ; `warm-fiches` repartait de zero. Arret propre a 100 min et reprise par curseur (`sondes_curseur`, cle `warm-fiches`). **resolve-oped-youtube** : coupe a 5 h, tout perdu ; limite de 200 min, ecriture par anime fini. Les deux tournent sur `main` (PR #63).

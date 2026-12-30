@@ -17,7 +17,6 @@ import {
 import {
   fuzzyToInput,
   inputToFuzzy,
-  type FuzzyDate,
 } from "@/lib/list/types";
 import { useSyncPrefs } from "@/lib/prefs/syncPrefs";
 import { clearSent, isRetryable, queueFavourite, queueSave } from "@/lib/list/anilistOutbox";

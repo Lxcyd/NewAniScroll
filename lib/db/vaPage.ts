@@ -1,3 +1,4 @@
+import { boundedSet } from "../boundedSet";
 import { getTursoClient } from "./turso";
 
 /**
@@ -39,7 +40,7 @@ export async function getVaPage(slug: string): Promise<VaPage | null> {
     const page = row
       ? { slug: String(row.slug), numMin: Number(row.num_min) || 1, episodes: JSON.parse(String(row.episodes)) }
       : null;
-    parSlug.set(slug, { t: Date.now(), page });
+    boundedSet(parSlug, slug, { t: Date.now(), page }, 500);
     return page;
   } catch {
     return null; // table absente ou Turso indisponible : le chemin d'avant prend le relais
@@ -89,7 +90,7 @@ export async function getVaSlugParAncre(aniId: number, langue: "vf" | "vostfr"):
     const slug = choisirPageAncree(
       r.rows.map((x) => ({ slug: String(x.slug), num_min: x.num_min, num_max: x.num_max, nb_ep: x.nb_ep })),
     );
-    parAncre.set(k, { t: Date.now(), slug });
+    boundedSet(parAncre, k, { t: Date.now(), slug }, 2000);
     return slug;
   } catch {
     return null;

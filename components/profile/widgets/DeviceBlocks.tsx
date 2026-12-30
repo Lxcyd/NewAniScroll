@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { extractSeasonFromTitle } from "@/components/anime/v2/helpers";
+import { getPrefetchedSeasons, setPrefetchedSeasons } from "@/lib/watch/seasonsPrefetch";
 import { readHistory, watchHref, type HistoryRow } from "@/lib/profile/history";
 import {
   decorateRows,
@@ -158,9 +159,10 @@ function useSeasonNumber(aniId: number | null, title: string | null): number | n
     setFetched(null);
     if (!aniId || fromTitle != null) return;
     let cancelled = false;
-    fetch(`/api/v2/seasons/${aniId}`)
-      .then((r) => (r.ok ? r.json() : null))
+    const deja = getPrefetchedSeasons(aniId);
+    (deja ? Promise.resolve(deja) : fetch(`/api/v2/seasons/${aniId}`).then((r) => (r.ok ? r.json() : null)))
       .then((list) => {
+        if (!deja) setPrefetchedSeasons(list);
         if (cancelled || !Array.isArray(list) || list.length < 2) return;
         const mine = list.find((s) => Number(s?.id) === aniId);
         if (mine?.number > 0) setFetched(Number(mine.number));

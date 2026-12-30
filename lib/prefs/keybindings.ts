@@ -244,8 +244,6 @@ export function resetKeybindings(): Keybindings {
 
 // ── Key combo normalization / display ──────────────────────────────────────
 
-const MOD_ORDER = ["ctrl", "alt", "shift", "meta"] as const;
-
 /**
  * Build a normalized combo string from a KeyboardEvent.
  *

@@ -37,7 +37,6 @@ import { getGreetingKey } from "@/lib/utils/getGreetings";
 import { redis } from "@/lib/redis";
 import { Navbar } from "@/components/shared/NavBar";
 import { useNavFondu } from "@/components/anime/v2/CalqueBarre";
-import { useRouter } from "next/router";
 import { loadFanarts } from "@/lib/db/fanarts";
 import {
   pickHeroLogo,

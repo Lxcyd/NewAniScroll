@@ -105,7 +105,7 @@ import {
 } from "@/lib/watch/progress";
 import { avecReprise, estMegaplay, ouvrePont } from "@/lib/watch/megaplayBridge";
 import { recordWatchToday } from "@/lib/stats/streak";
-import { bandwidthKey, FREMBED_BW_KEY, plancherQualite, saveBandwidth, startEstimate } from "@/lib/watch/hlsBandwidth";
+import { bandwidthKey, FREMBED_BW_KEY, saveBandwidth } from "@/lib/watch/hlsBandwidth";
 import { rememberAnimeHost } from "@/lib/prefs/animeHostMemory";
 import { oublieEchecs } from "@/lib/prefs/echecsLecture";
 import { VIDMOLY_HOST_RE } from "@/lib/player/vidmolyDomains";
