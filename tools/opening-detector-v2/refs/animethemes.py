@@ -13,6 +13,7 @@ API : GraphQL (graphql.animethemes.moe) depuis le 02/12/2026 ; on reste sous
 from __future__ import annotations
 
 import json
+import random
 import subprocess
 import threading
 import time
@@ -79,11 +80,12 @@ def _pace() -> None:
 # ramene a la forme JSON:API : le cache (cache/refs/api, ecrit avant ce jour
 # par le JSON:API) et l'analyse ci-dessous ne changent pas. Verifie sur Death
 # Note : 7 videos identiques champ par champ.
+# Fin 12/2026 : schema renomme par eux (docs/RESSOURCES.md) ; la forme du cache reste.
 GRAPHQL = "https://graphql.animethemes.moe/"
-_GQL_QUERY = """query($id: [Int!]) { findAnimeByExternalSite(site: MAL, id: $id) {
-  slug animethemes { type sequence slug song { title { romaji } }
-    animethemeentries { version episodes
-      videos(first: 100) { nodes { basename link nc overlap source resolution
+_GQL_QUERY = """query($id: [Int!]) { filterAnimeByExternalSite(site: MAL, id: $id) {
+  slug themes { type sequence slug song { title { romaji } }
+    entries { version episodes
+      videos { nodes { basename link nc overlap source resolution
         audio { basename link } } } } } } }"""
 # Le GraphQL ecrit ses enums en capitales (NONE, TRANS, OVER) ; decide.py
 # compare `overlap` a "None", comme le JSON:API l'ecrivait.
@@ -92,7 +94,9 @@ _OVERLAP = {"NONE": "None", "TRANS": "Transition", "OVER": "Over"}  # enum Video
 
 def _graphql(mal_id: int) -> dict:
     body = json.dumps({"query": _GQL_QUERY, "variables": {"id": [int(mal_id)]}}).encode()
-    for attempt in range(4):
+    # 429 a `Retry-After: 1` une fois sur deux (30/12/2026) : ils ont leurs propres essais.
+    attempt = limited = 0
+    while True:
         _pace()
         req = urllib.request.Request(GRAPHQL, data=body, headers={
             "User-Agent": UA, "Content-Type": "application/json", "Accept": "application/json"})
@@ -102,26 +106,29 @@ def _graphql(mal_id: int) -> dict:
             break
         except urllib.error.HTTPError as e:
             if e.code == 429:
-                time.sleep(float(e.headers.get("Retry-After") or 60))
+                limited += 1
+                if limited >= 15:
+                    raise RuntimeError(f"AnimeThemes GraphQL : trop de 429 pour MAL {mal_id}") from e
+                time.sleep(float(e.headers.get("Retry-After") or 60) + random.random())
                 continue
             if e.code >= 500 and attempt < 3:
-                time.sleep(2 * (attempt + 1))
+                attempt += 1
+                time.sleep(2 * attempt)
                 continue
             raise
         except (urllib.error.URLError, TimeoutError):
             if attempt == 3:
                 raise
-            time.sleep(2 * (attempt + 1))
-    else:
-        raise RuntimeError(f"AnimeThemes GraphQL : trop de 429 pour MAL {mal_id}")
+            attempt += 1
+            time.sleep(2 * attempt)
     if out.get("errors"):
         raise RuntimeError(f"AnimeThemes GraphQL : {out['errors'][0].get('message')}")
     anime = []
-    for a in (out.get("data") or {}).get("findAnimeByExternalSite") or []:
+    for a in (out.get("data") or {}).get("filterAnimeByExternalSite") or []:
         themes = []
-        for t in a.get("animethemes") or []:
+        for t in a.get("themes") or []:
             entries = []
-            for e in t.get("animethemeentries") or []:
+            for e in t.get("entries") or []:
                 vids = []
                 for v in ((e.get("videos") or {}).get("nodes") or []):
                     vids.append(dict(v, overlap=_OVERLAP.get(v.get("overlap"), v.get("overlap"))))
