@@ -10,9 +10,9 @@ import { deFamille, FAMILLES, type Famille } from "@/lib/playlists";
 import { cherche } from "@/lib/playlists/recherche";
 
 /** Retenu dans l'onglet : en revenant d'une playlist, sa tuile est la et l'image y retourne (envol.ts). */
-const memoire = { q: "", ouvertes: [] as Famille[] };
+const memoire = { q: "", reduites: [] as Famille[] };
 
-/** Une categorie : une ligne de tuiles, ou toutes (Luc, 30/12/2026). */
+/** Une categorie, sans boite : un filet, un grand titre, ses tuiles. Toutes, ou une ligne si on la reduit (Luc, 30/12/2026). */
 function Categorie({ f, ouverte, bascule }: { f: Famille; ouverte: boolean; bascule: () => void }) {
   const { t } = useTranslation();
   const section = useRef<HTMLElement>(null);
@@ -48,6 +48,7 @@ function Categorie({ f, ouverte, bascule }: { f: Famille; ouverte: boolean; basc
           tete
         )}
       </h2>
+      <p className="as-pl-cat-sous">{t(`playlists.famillesSous.${f}`)}</p>
       <div className="as-tuiles" id={`liste-${f}`}>
         {l.map((p) => (
           <Tuile key={p.cle} p={p} />
@@ -62,14 +63,14 @@ function Categorie({ f, ouverte, bascule }: { f: Famille; ouverte: boolean; basc
   );
 }
 
-/** TOUTES LES PLAYLISTS (docs/COMPOSANTS.md) : une recherche, une carte par categorie. */
+/** TOUTES LES PLAYLISTS (docs/COMPOSANTS.md) : une recherche, des raccourcis, les categories depliees. */
 export default function Playlists() {
   const { t } = useTranslation();
   const [q, setQ] = useState(memoire.q);
-  const [ouvertes, setOuvertes] = useState(memoire.ouvertes);
+  const [reduites, setReduites] = useState(memoire.reduites);
   const champ = useRef<HTMLInputElement>(null);
   const ecrit = (v: string) => setQ((memoire.q = v));
-  const bascule = (f: Famille) => setOuvertes((memoire.ouvertes = ouvertes.includes(f) ? ouvertes.filter((x) => x !== f) : [...ouvertes, f]));
+  const bascule = (f: Famille) => setReduites((memoire.reduites = reduites.includes(f) ? reduites.filter((x) => x !== f) : [...reduites, f]));
   const trouvees = useMemo(() => (q.trim() ? cherche(q, (f) => t(`playlists.familles.${f}`)) : null), [q, t]);
   return (
     <>
@@ -100,10 +101,19 @@ export default function Playlists() {
             )}
           </div>
         </div>
+        {!trouvees && (
+          <nav className="as-seg scrollbar-hide" aria-label={t("playlists.allerA")}>
+            {FAMILLES.map((f) => (
+              <button key={f} type="button" onClick={() => document.getElementById(f)?.scrollIntoView({ block: "start", behavior: "smooth" })}>
+                {t(`playlists.familles.${f}`)}
+              </button>
+            ))}
+          </nav>
+        )}
         <p className="sr-only" role="status">
           {trouvees && t("playlists.resultats", { count: trouvees.length })}
         </p>
-        {!trouvees && FAMILLES.map((f) => <Categorie key={f} f={f} ouverte={ouvertes.includes(f)} bascule={() => bascule(f)} />)}
+        {!trouvees && FAMILLES.map((f) => <Categorie key={f} f={f} ouverte={!reduites.includes(f)} bascule={() => bascule(f)} />)}
         {!!trouvees?.length && (
           <section data-rangee="recherche">
             <h2>

@@ -3713,6 +3713,16 @@
       "envies": "Envies",
       "themes": "Thèmes",
       "studios": "Studios",
+    "allerA": "Aller à une catégorie",
+    "famillesSous": {
+      "genres": "Le ton et le rythme que tu cherches.",
+      "envies": "Selon ton humeur et le temps que tu as.",
+      "themes": "Un monde, un métier, une idée de départ.",
+      "studios": "Ceux qui les ont dessinés.",
+      "univers": "Toute une saga au même endroit.",
+      "plateformes": "Ce que chaque service propose.",
+      "epoques": "Les classiques, décennie par décennie."
+    },
       "univers": "Univers",
       "plateformes": "Plateformes",
       "epoques": "Époques"

@@ -1,5 +1,5 @@
 // Usage : node tools/browser-check/playlists.mjs <site> <largeur> <port cdp> [page de depart] [dossier de captures] [ralenti]
-// Variables : TUILE (rang), RETOUR (croix|echap|retour), DEFILE=1 (page defilee avant), OUVRE (categorie depliee), CHERCHE (texte cherche), ARRIVEE (premiere page visitee), CPU (ralentissement).
+// Variables : TUILE (rang), RETOUR (croix|echap|retour), DEFILE=1 (page defilee avant), CHERCHE (texte cherche), ARRIVEE (premiere page visitee), CPU (ralentissement).
 // L'OUVERTURE D'UNE PLAYLIST (lib/playlists/envol.ts) : depart sur la tuile, arrivee sur la page, retour sur la
 // tuile, au pixel pres ; images par seconde ; clic puis Retour en plein vol. Une visite par execution : ne pas boucler.
 import { spawn } from "node:child_process";
@@ -36,11 +36,10 @@ await dors(3000);
 for (let i = 0; i < 12 && (await ev(`(() => { const b = [...document.querySelectorAll('[role=dialog] button, .as-sheet-root button')].find((b) => /Compris|Got it/.test(b.innerText)); b?.click(); return !b })()`)); i++) await dors(300);
 await dors(900);
 await cdp("Animation.enable"); if (ralenti !== "1") await cdp("Animation.setPlaybackRate", { playbackRate: 1 / +ralenti });
-const { OUVRE, CHERCHE } = process.env;
-if (OUVRE) await ev(`document.querySelector("#${OUVRE} h2 button").click()`);
+const { CHERCHE } = process.env;
 if (CHERCHE) await ev(`(() => { const c = document.querySelector(".as-pl-cherche input"); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(c, ${JSON.stringify(CHERCHE)}); c.dispatchEvent(new Event("input", { bubbles: true })); })()`);
 await dors(400);
-if ((OUVRE && !(await ev(`!!document.querySelector("#${OUVRE} .as-pl-cat-bas")`))) || (CHERCHE && (await ev(`document.querySelectorAll("[data-rangee=recherche] .as-tuile").length > 0`)) !== true)) { console.log("RATE OUVRE ou CHERCHE sans effet"); chrome.kill(); process.exit(1); }
+if (CHERCHE && (await ev(`document.querySelectorAll("[data-rangee=recherche] .as-tuile").length > 0`)) !== true) { console.log("RATE CHERCHE sans effet"); chrome.kill(); process.exit(1); }
 // Une categorie reduite cache ses dernieres tuiles : seulement celles qu'on voit.
 await ev(`window.__vues = () => [...document.querySelectorAll("[data-playlist]")].filter((e) => e.getBoundingClientRect().width > 0)`);
 const choisie = await ev(`(() => { const t = (__vues()[+(${JSON.stringify(process.env.TUILE || "20")})]); t.scrollIntoView({ block: "center" }); return t.dataset.playlist })()`); await dors(700);

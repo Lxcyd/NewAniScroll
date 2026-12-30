@@ -272,11 +272,12 @@ variante, on l'ajoute au composant.
 - **`transform` et `opacity` seulement** pour ce vol, jamais `clip-path` : il saccadait. Voile et fondu suivent le cadre, sans bord visible.
 - **Aucune ligne entre l'image et le noir** (Luc, 30/12/2026) : coupés au même bord, entre deux pixels, image et dégradé en laissaient
   une, claire. L'image de la page s'arrête 2 px plus haut, sous le noir plein ; pendant le vol, `.as-envol-bord` couvre le bord.
-- **« Toutes les playlists »** ([playlists.tsx](../pages/en/playlists.tsx) ; Luc, 30/12/2026) : une carte par catégorie, **4 grandes tuiles
-  par ligne** (3 sur tablette, 2 au téléphone). À l'arrivée, **une ligne chacune** ; « Tout voir » ouvre, « Réduire » referme, en haut comme en bas.
-  Recherche ([recherche.ts](../lib/playlists/recherche.ts)) par nom, catégorie et phrase, sans accents. Ce qui est ouvert et cherché est retenu
+- **« Toutes les playlists »** ([playlists.tsx](../pages/en/playlists.tsx) ; Luc, 30/12/2026) : **jamais de boîtes** : des sections ouvertes,
+  séparées par un filet, un grand titre et une phrase. **Tout est déplié à l'arrivée**, 4 grandes tuiles par ligne (3 sur tablette, 2 au téléphone) ;
+  « Réduire » ramène à une ligne, en haut comme en bas. Des raccourcis sous le titre descendent à une section.
+  Recherche ([recherche.ts](../lib/playlists/recherche.ts)) par nom, catégorie et phrase, sans accents. Ce qui est réduit et cherché est retenu
   au retour, sinon l'image ne retrouve pas sa tuile.
-- Test ciblé : `tools/browser-check/playlists.mjs` (`RETOUR=croix|echap|retour`, `DEFILE=1`, `ARRIVEE=/fr/schedule`, `OUVRE=themes`,
+- Test ciblé : `tools/browser-check/playlists.mjs` (`RETOUR=croix|echap|retour`, `DEFILE=1`, `ARRIVEE=/fr/schedule`,
   `CHERCHE=magie`) ; la ligne : `playlists-bord.mjs`.
 
 ## L'accueil (Luc, 29 et 30/12/2026)

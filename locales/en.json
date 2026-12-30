@@ -3713,6 +3713,16 @@
       "envies": "Moods",
       "themes": "Themes",
       "studios": "Studios",
+    "allerA": "Go to a category",
+    "famillesSous": {
+      "genres": "The tone and pace you are after.",
+      "envies": "For your mood and the time you have.",
+      "themes": "A world, a trade, a starting idea.",
+      "studios": "The people who drew them.",
+      "univers": "A whole saga in one place.",
+      "plateformes": "What each service offers.",
+      "epoques": "The classics, decade by decade."
+    },
       "univers": "Universes",
       "plateformes": "Platforms",
       "epoques": "Eras"
