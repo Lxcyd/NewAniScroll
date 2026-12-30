@@ -355,20 +355,7 @@ async function handle(request, env, ctx) {
     /megaplay\.buzz/i.test(finalReferer || "") &&
     !/\.m3u8(\?|$)/i.test(targetUrl)
   ) {
-    const miroir = await cdnMegaplay(true);
-    try {
-      const u = new URL(currentUrl);
-      if (miroir && u.hostname !== miroir.fallback) {
-        u.hostname = miroir.fallback;
-        const r2 = await serializedFetch(u.toString(), {
-          headers: currentHeaders,
-          redirect: "follow",
-        });
-        if (r2.ok) response = r2;
-      }
-    } catch {
-      /* on garde la premiere reponse */
-    }
+    response = (await repriseMegaplay(currentUrl, response.status, currentHeaders)) || response;
   }
 
   // Helper that stores the final response under the normalised cache key
@@ -655,6 +642,30 @@ async function cdnMegaplay(frais = false) {
   return cdnMemo;
 }
 
+/* `nekotube.cc` refuse souvent NOTRE relais (429 : 9 morceaux sur 14 le 30/12/2026, Overgeared 1), et
+   leur `fallback` du moment rendait 403. Cet hote-ci a les memes chemins : 14 sur 14 au meme instant,
+   et 6 titres sur 6 verifies. Un refus 429 l'essaie en premier ; une panne, le miroir officiel d'abord. */
+const MIROIR_FIXE = "fetch.nexabloom.top";
+/** Le meme segment chez un autre hote de megaplay, ou `null` si aucun ne le donne. */
+async function repriseMegaplay(adresse, statut, entetes) {
+  const officiel = (await cdnMegaplay(true))?.fallback;
+  const hotes = statut === 429 ? [MIROIR_FIXE, officiel] : [officiel, MIROIR_FIXE];
+  const u = new URL(adresse);
+  const depart = u.hostname;
+  for (const hote of new Set(hotes)) {
+    if (!hote || hote === depart) continue;
+    u.hostname = hote;
+    try {
+      const r = await fetch(u.toString(), { headers: entetes, redirect: "follow" });
+      if (r.ok) return r;
+      await r.body?.cancel();
+    } catch {
+      /* hote suivant */
+    }
+  }
+  return null;
+}
+
 const LECTURE_AVANCE = 3;
 
 /* Segments chauffes par playlist de segments : 6, tous en parallele — six
@@ -701,12 +712,7 @@ async function lireEnAvance(cibles, referer, base, combien = LECTURE_AVANCE) {
         let r = await fetch(cible, { headers: entetes });
         if (!r.ok) {
           // meme reprise que le chemin principal : CDN mort → miroir du moment
-          const miroir = await cdnMegaplay(true);
-          const u = new URL(cible);
-          if (miroir && u.hostname !== miroir.fallback) {
-            u.hostname = miroir.fallback;
-            r = await fetch(u.toString(), { headers: entetes });
-          }
+          r = (await repriseMegaplay(cible, r.status, entetes)) || r;
         }
         if (!r.ok) return;
         const c = await corrigeTypeVideo(r.body, r.headers.get("content-type") || "", cible);

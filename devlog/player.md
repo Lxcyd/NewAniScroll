@@ -6,6 +6,13 @@ megaplay, vidmoly...).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 30/12/2026 (13) - Megaplay « ne repond pas » : le relais refuse par l'hebergeur
+
+Overgeared 1 : l'episode existe et se lit en direct, mais `nekotube.cc` rend 429 a notre relais sur 9 morceaux sur 14. Deux refus
+avant la premiere image et le lecteur abandonne. Le `fallback` officiel (`check_domain.json`) rendait 403. `fetch.nexabloom.top` a les
+memes chemins et repond 14 fois sur 14 : `repriseMegaplay` (worker/src/index.js) l'essaie d'abord sur un 429.
+**Piege** : le relais n'est pas dans le deploiement Vercel, `npx wrangler deploy --env dev` (puis sans `--env` pour la prod).
+
 ## 30/12/2026 (12) - Sous-titres : « Autres langues », et AniZone hors ligne
 
 - Menu : francais, anglais, puis « Autres langues » au-dela de 5 pistes (`partageLangues`). Les index restent ceux de la liste recue.
