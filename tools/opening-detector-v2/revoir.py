@@ -19,7 +19,7 @@ VERSION = 104
 # "" : personne ; "films" : les films ; "tout" : films et series.
 ETAPE = os.environ.get("OPED_REVOIR", "films")
 ESSAIS = 2                # lancements rates avant de garder l'ancien pour de bon
-BOUGE_S = 0.5             # borne deja servie : au-dela, l'ancienne reste
+BOUGE_S = 0.5             # borne deja servie : elle reste ; au-dela, l'ecart est note
 MEME_FICHIER_S = 0.5
 MEME_HORLOGE_S = 0.02
 # Page d'un film chez voir-anime, mal lue jusqu'au 30/12/2026 (resolve.mjs).
@@ -87,18 +87,18 @@ def absence_a_revoir(entry: dict, rec: dict | None, h: str, vu: str) -> bool:
     return not durees or max(durees) > film_end.FILM_MIN_S
 
 
-def rate(vieux: dict, run_id: str, definitif: bool = False) -> dict:
+def rate(vieux: dict, run_id: str, pourquoi: str, definitif: bool = False) -> dict:
     """La reprise n'a pas abouti : l'ancien resultat, et combien de lancements
     ont rate. `definitif` : le lecteur n'a plus cet episode, inutile d'insister."""
     n = vieux.get("revu_rates", 0) + (vieux.get("revu_run") != run_id)
-    e = {**vieux, "revu_rates": n, "revu_run": run_id}
+    e = {**vieux, "revu_rates": n, "revu_run": run_id, "revu_pourquoi": pourquoi[:160]}
     if definitif or n >= ESSAIS:
         e["revu"] = VERSION
     return e
 
 
 def _propre(e: dict) -> dict:
-    return {k: v for k, v in e.items() if k not in ("revu_rates", "revu_run")}
+    return {k: v for k, v in e.items() if k not in ("revu_rates", "revu_run", "revu_pourquoi")}
 
 
 def fusion(vieux: dict, neuf: dict) -> dict:
@@ -107,7 +107,7 @@ def fusion(vieux: dict, neuf: dict) -> dict:
     sert = lambda e, k: bool(e.get(k)) and e[k].get("serve") is not False
     meme = (abs((vieux.get("duration") or 0) - (neuf.get("duration") or 0)) <= MEME_FICHIER_S
             and abs((vieux.get("clock_offset") or 0) - (neuf.get("clock_offset") or 0)) <= MEME_HORLOGE_S)
-    renomme = decide.SAME_SONG in (neuf.get("notes") or [])
+    renomme = decide.SAME_SONG in (neuf.get("notes") or []) or mauvais_nom(vieux)
     out, garde = copy.deepcopy(neuf), {}
     for k, autre in (("op", "ed"), ("ed", "op")):
         if not sert(vieux, k):
@@ -119,8 +119,16 @@ def fusion(vieux: dict, neuf: dict) -> dict:
             garde[k] = ["perdu"]
         elif meme:
             debut, fin = abs(a["start"] - b["start"]), abs(a["end"] - b["end"])
-            if debut > BOUGE_S or fin > BOUGE_S and not (k == "ed" and b.get("film_end") == "fin"):
+            fin_de_film = k == "ed" and b.get("film_end") == "fin"
+            if debut > BOUGE_S or fin > BOUGE_S and not fin_de_film:
                 garde[k] = ["bouge", b["start"], b["end"]]
+            else:
+                # Essai du 30/12 : selon le lecteur compare, Your Name bougeait de
+                # 0,25 s. Rien n'y est meilleur : l'ancienne borne reste, sauf la
+                # fin d'un film.
+                out[k] = copy.deepcopy(a)
+                if fin_de_film:
+                    out[k].update({x: b[x] for x in ("end", "from_end_end", "film_end") if x in b})
     if not garde:
         return out
     # Les bornes sont a l'horloge d'UN fichier : si le lecteur en sert un autre,

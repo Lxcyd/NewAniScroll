@@ -454,7 +454,7 @@ def test_reprise_ne_perd_ni_ne_bouge():
     op, ed = _t(10, 100), _t(1300, 1390)
     v, f = _vieux(op=op, ed=ed), lot.revoir.fusion
     r = f(v, _vieux(op=_t(10.2, 100.1)))
-    assert r["ed"] == ed and r["op"]["start"] == 10.2 and r["garde"] == {"ed": ["perdu"]}
+    assert r["ed"] == ed and r["op"] == op and r["garde"] == {"ed": ["perdu"]}
     r = f(v, _vieux(op=_t(20, 100), ed=ed))
     assert r["op"] == op and r["garde"]["op"][0] == "bouge"
     r = f(v, _vieux(op=op, ed=_t(1300, 1400, film_end="fin")))
@@ -472,6 +472,8 @@ def test_meme_chanson_op_et_ed():
     assert lot.revoir.mauvais_nom(v) and not lot.revoir.mauvais_nom(_vieux(ed=_t(1250, 1399), cands=[_c("op", 1250, 1399), _c("ed", 1250, 1399)]))
     r = lot.revoir.fusion(v, _vieux(op=_t(0.4, 150.2)) | {"notes": [lot.decide.SAME_SONG]})
     assert "ed" not in r and r["op"]["start"] == 0.4 and "garde" not in r
+    r = lot.revoir.fusion(v, _vieux(op=_t(0.4, 150.2)))  # ep515 : l'OP gagne tout seul, sans la note
+    assert "ed" not in r and "garde" not in r, r
 
     import numpy as np
     from match.ber import Occurrence

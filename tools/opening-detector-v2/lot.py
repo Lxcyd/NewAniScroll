@@ -1008,7 +1008,7 @@ class Lot:
             if self.hosts.dead_for(h, mal):
                 why = str(self.hosts.last_error.get(h, ""))[-120:]  # la fin : le code HTTP y est
                 if h in vieux:
-                    ph[h] = revoir.rate(vieux[h], self.run_id)
+                    ph[h] = revoir.rate(vieux[h], self.run_id, f"anime_en_panne: {why}")
                 else:
                     ph[h] = self.failed(prev, h, {"detect_error": f"anime_en_panne: {BREAKER_FAILS} echecs d'affilee sur cet anime — {why}"})
                 if h in exige:
@@ -1042,7 +1042,7 @@ class Lot:
                 if transient and "unreachable or decoy" in why:
                     transient = False
                 if h in vieux:
-                    rec["per_host"][h] = revoir.rate(vieux[h], self.run_id, definitif=not transient)
+                    rec["per_host"][h] = revoir.rate(vieux[h], self.run_id, why, definitif=not transient)
                     if transient:
                         self.note(h, f"resolution: {why}", entry, season, ep)
                     continue
@@ -1058,7 +1058,7 @@ class Lot:
                 if attempt:
                     e["retried"] = attempt
                 if h in vieux:
-                    x = revoir.rate(vieux[h], self.run_id) if "detect_error" in e else revoir.fusion(vieux[h], e)
+                    x = revoir.rate(vieux[h], self.run_id, e["detect_error"]) if "detect_error" in e else revoir.fusion(vieux[h], e)
                 else:
                     x = self.failed(prev, h, e) if "detect_error" in e else e
                 rec["per_host"][h] = signe(h, x)
