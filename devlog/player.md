@@ -6,16 +6,6 @@ megaplay, vidmoly...).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
-## 31/12/2026 (3) - Tablette Lenovo : essais par lien pour trouver la piece fautive
-
-Le correctif des lumieres (30/12 (8)) n'a rien regle : c'est **toute la tablette** qui tombe, lumieres coupees comprises, et une autre
-serie saccade. La relecture de la video par les lumieres n'est donc pas la seule cause. Cause toujours inconnue.
-
-- `?essai=0..5` ([essaiLecteur.ts](../lib/player/essaiLecteur.ts)) : 0 = video nue, puis une piece de plus a chaque numero (lecteur,
-  gros tampons, coins decoupes, pixels relus, seconde video). Etiquette en haut de page. `?essai=non` en sort. **A retirer ensuite.**
-- Decouvert : lumieres coupees, `Plafond` lit encore la video. Et la marque « page tuee » est en `localStorage`, ecrit sur le disque
-  avec retard : si l'appareil tombe, elle peut manquer.
-
 ## 31/12/2026 (2) - Animations manquantes du lecteur
 
 Releve sur dev, interaction par interaction, avec les animations reduites du PC de Luc (evenements `transitionrun` et `animationstart`) :

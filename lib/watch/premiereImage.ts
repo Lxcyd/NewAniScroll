@@ -16,7 +16,6 @@
  */
 
 import { FragCopie } from "./segmentPreload";
-import { permis } from "@/lib/player/essaiLecteur";
 import { getLoaderMemoire, loadHlsLibrary } from "./playerCode";
 
 export type PremiereImage = {
@@ -79,7 +78,6 @@ export function jugePixels(data: ArrayLike<number>): "noire" | "image" | "rien" 
 }
 
 export function lisImage(source: HTMLVideoElement | HTMLCanvasElement): Lecture {
-  if (!permis("pixels")) return "illisible";
   try {
     const canvas = document.createElement("canvas");
     canvas.width = LARGEUR;
@@ -101,7 +99,6 @@ const noireDepuis = new WeakMap<HTMLVideoElement, number>();
     peint, ou un noir a confirmer — rappeler un peu plus tard. `sur` : la video
     a deja ete vue a l'ecran, un noir n'a pas a etre confirme. */
 export function retiensImage(cle: string, pos: number, v: HTMLVideoElement, sur = false): boolean {
-  if (!permis("pixels")) return false;
   const w = v.videoWidth;
   const h = v.videoHeight;
   if (!w || !h) return false;
@@ -174,7 +171,7 @@ export function adopteImageDepart(): void {
  * son a part a attendre (frembed). A appeler quand le segment est en memoire.
  */
 export async function prepareImage(cle: string, playlist: string, pos: number): Promise<void> {
-  if (typeof window === "undefined" || !permis("pixels") || premiereImage(cle, pos)) return;
+  if (typeof window === "undefined" || premiereImage(cle, pos)) return;
   const id = `${cle}@${pos}`;
   if (enCours?.cle === id) return;
   abandonneImage();

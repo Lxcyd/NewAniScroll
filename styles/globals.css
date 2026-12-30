@@ -1065,17 +1065,6 @@ a {
 .vds-player:not([data-fullscreen])[data-menu-ouvert] > .as-plafond {
   clip-path: inset(0 round 0 0 var(--video-border-radius, 12px) var(--video-border-radius, 12px));
 }
-/* PROVISOIRE (lib/player/essaiLecteur) : la video sans aucune decoupe. */
-.vds-player.as-essai-sans-decoupe,
-.vds-player.as-essai-sans-decoupe > * {
-  clip-path: none !important;
-}
-.vds-player.as-essai-sans-decoupe [data-media-provider] {
-  isolation: auto !important;
-}
-.vds-player.as-essai-sans-decoupe [data-media-provider]::before {
-  display: none;
-}
 .vds-player [data-media-provider],
 .vds-player .vds-controls[data-visible],
 .vds-player .as-cover {

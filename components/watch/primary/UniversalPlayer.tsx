@@ -143,8 +143,6 @@ import { AmbilightEngine } from "./ambilightEngine";
 import AmbiantBandes from "./AmbiantBandes";
 import Plafond from "./Plafond";
 import AmbiantLeger from "./AmbiantLeger";
-import { EssaiVideoNue, EtiquetteEssai } from "./EssaiLecteur";
-import { permis, tamponsEssai } from "@/lib/player/essaiLecteur";
 import { douces, sobres, veille } from "@/lib/player/lumieresDouces";
 import { useOuverture, type Ecran } from "@/lib/watch/ouverture";
 import { cadreOuVignette } from "@/lib/watch/cadreOuVignette";
@@ -1708,7 +1706,6 @@ export default function UniversalPlayer({
           pLoader: getLoaderMemoire(),
           fLoader: FragAvecMemoire,
         }),
-        ...tamponsEssai(),
       };
       if (reprise?.hls && provider.video === reprise.video && srcMemoRef.current)
         donneHls(provider, reprise, srcMemoRef.current.value.src);
@@ -2773,7 +2770,7 @@ export default function UniversalPlayer({
   // + blur, the heaviest visual work the player does).
   const dataSaver = useDataSaver();
   const auDoigt = useTouchUI();
-  const ambientOn = ambient && ctxAmbient && !dataSaver && permis("lumieres");
+  const ambientOn = ambient && ctxAmbient && !dataSaver;
   /* Android et Chromebook : jamais le moteur du PC, meme si un clavier les fait passer pour un PC. */
   const lumieresLegeres = auDoigt || douces();
   const lumieres = usePresence(ambientOn, 400);
@@ -3034,7 +3031,7 @@ export default function UniversalPlayer({
      voit donc jamais la vignette puis l'image. */
   const [composee, setComposee] = useState<HTMLCanvasElement | null>(null);
   const lancee = useMediaState("started", playerRef);
-  const aComposer = permis("pixels") && !autoplay && !!poster && (image ? image.lit === null : firstFrameLit === null);
+  const aComposer = !autoplay && !!poster && (image ? image.lit === null : firstFrameLit === null);
   useEffect(() => {
     if (!aComposer || !poster) return;
     // Sans image preparee, une reprise montrerait celle de 0:00.
@@ -6682,13 +6679,6 @@ export default function UniversalPlayer({
     };
   }
   const playerSrc = srcMemoRef.current.value;
-  if (!permis("lecteur"))
-    return (
-      <>
-        <EssaiVideoNue src={src} hlsjs={isM3U8 && !nativeM} />
-        <EtiquetteEssai lecteur={serverId} />
-      </>
-    );
   if (repriseRef.current === undefined) {
     const depart = cibleDepart(serverId, aniListId, episodeNumber).at;
     const g =
@@ -7263,7 +7253,6 @@ export default function UniversalPlayer({
         />
       )}
 
-      <EtiquetteEssai lecteur={serverId} />
       {tele.mounted && (
         <SurLaTele etat={tele.state} image={poster} memeEpisode={memeQueTele} onDiffuse={requestCast} />
       )}
@@ -7277,7 +7266,7 @@ export default function UniversalPlayer({
         // No bg-black here, deliberately — see the `.vds-player` background
         // rule in globals.css. The picture already paints its own black box;
         // a second one behind it only showed through the rounded corners.
-        className={`vds-player relative z-10 h-full w-full overflow-visible${isTouch ? " as-touch-player" : ""}${permis("decoupe") ? "" : " as-essai-sans-decoupe"}`}
+        className={`vds-player relative z-10 h-full w-full overflow-visible${isTouch ? " as-touch-player" : ""}`}
         src={playerSrc}
         // Lecture native (anizone) : hls.js ne peut rien lire sur ce CDN.
         preferNativeHLS={!!nativeM}
@@ -7448,13 +7437,13 @@ export default function UniversalPlayer({
         {ambientOn && auDoigt && isFullscreen && !sobres() && (
           <AmbiantBandes playerRef={playerRef} ecran={ecranLumiere} image={vueComposee ?? image} />
         )}
-        {permis("pixels") && <Plafond aveugle={sobres()} playerRef={playerRef} ecran={ecranLumiere} image={vueComposee ?? image} />}
+        <Plafond aveugle={sobres()} playerRef={playerRef} ecran={ecranLumiere} image={vueComposee ?? image} />
 
         <StoryboardLayout
           storyboard={bestStream!.noCors ? bestStream!.storyboard : undefined}
           chapitres={{
             // iPhone et iPad : pas essaye, une 2e video peut y couper la lecture.
-            cle: bestStream!.noCors || isIOS || !isM3U8 || !permis("apercus") ? null : `${aniListId}-${episodeNumber}-${serverId}`,
+            cle: bestStream!.noCors || isIOS || !isM3U8 ? null : `${aniListId}-${episodeNumber}-${serverId}`,
             segments: skipTimes,
             duree: videoDuration,
             joueur: playerElState,
@@ -7790,7 +7779,7 @@ export default function UniversalPlayer({
           timeout, verified), so a seek to mid-episode never decodes a frame.
           Playback of these stays direct & fast; they simply have no scrubber
           preview (same trade-off as sibnet). CORS streams (megaplay HLS) keep it. */}
-      {!bestStream!.noCors && permis("apercus") && (
+      {!bestStream!.noCors && (
         <HoverPreview
           playerRef={playerRef}
           src={src}
