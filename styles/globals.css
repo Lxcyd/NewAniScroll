@@ -143,7 +143,7 @@ html.tab-hidden *::after {
   outline-offset: 2px;
 }
 
-/* SA FENETRE (FenetrePerso ; Luc, 30/12/2026) : le personnage a gauche, sa voix a droite, toujours les deux. */
+/* SA FENETRE (FenetrePerso ; Luc, 30/12/2026) : le personnage et sa voix, toujours les deux. */
 .as-fp-panneau {
   position: relative;
   display: flex;
@@ -191,17 +191,32 @@ html.tab-hidden *::after {
   object-fit: cover;
   object-position: 50% 20%;
 }
+/* Rien de net : chaque photo se fond dans le milieu, et la banniere dans le fond de la fenetre. */
+.as-fp-tete::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 36%;
+  background: linear-gradient(to top, var(--as-fp-bas, #15151c), transparent);
+  pointer-events: none;
+}
 .as-fp-tete > .as-fp-photo {
+  --vers: right;
   flex: none;
   width: 150px;
   height: 100%;
+  -webkit-mask-image: linear-gradient(to var(--vers), #000 72%, transparent);
+  mask-image: linear-gradient(to var(--vers), #000 72%, transparent);
+}
+.as-fp-tete > div ~ .as-fp-photo {
+  --vers: left;
 }
 .as-fp-tete > div {
   flex: 1;
   min-width: 0;
   padding: 0 20px;
 }
-.as-fp-tete > .as-fp-voix {
+.as-fp-tete > div ~ div {
   text-align: right;
 }
 .as-fp-tete b {
@@ -291,6 +306,7 @@ html.tab-hidden *::after {
   display: none;
 }
 .as-sheet .as-fp-tete {
+  --as-fp-bas: #17171f; /* le fond de .as-sheet */
   border-radius: 20px 20px 0 0;
 }
 .as-sheet .as-fp-corps {

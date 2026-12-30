@@ -16,6 +16,7 @@ et en français quand AniList l'a. `anime_characters` garde maintenant les voix 
 La carte qui se retourne au survol a été essayée puis refusée (30/12). À la place, un clic ouvre une fenêtre (`FenetrePerso`) : le personnage et sa
 voix en bannière, puis les animés du personnage ou les autres rôles du comédien. AniList est lu du navigateur au clic (`lib/anilist/distribution.ts`) :
 ni Vercel ni Turso. Notre base n'a pas l'identifiant du comédien ; il est retrouvé par le personnage et le nom.
+À gauche de la bannière, celui de la section d'où l'on vient ; photos et bas en dégradé, page floutée derrière sur PC (`as-voile-flou`).
 
 ## 30/12/2026 (10) - Rien ne défile derrière une fenêtre
 

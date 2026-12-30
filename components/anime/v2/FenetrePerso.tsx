@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
@@ -114,20 +114,27 @@ function Liste({ c, onClose }: { c: Choisi; onClose: () => void }) {
 
 /**
  * LA FENETRE D'UN PERSONNAGE OU D'UNE VOIX (docs/COMPOSANTS.md ; Luc, 30/12/2026). En haut, toujours la meme
- * banniere : le personnage a gauche, qui le double a droite. Dessous, les animes du personnage, ou les autres
+ * banniere, le personnage et qui le double ; a gauche, celui de la section d'ou l'on vient. Dessous, les animes du personnage, ou les autres
  * personnages du comedien.
  */
 export default function FenetrePerso({ choisi: c, open, onClose }: { choisi: Choisi; open: boolean; onClose: () => void }) {
   const { t } = useTranslation();
-  const nom = c.vue === "voix" && c.voix ? c.voix.nom : c.perso.nom;
+  const perso = { nom: c.perso.nom, image: c.perso.image, mot: c.perso.role, principal: c.perso.principal };
+  const voix = c.voix && {
+    nom: c.voix.nom,
+    image: c.voix.image,
+    mot: t(c.voix.langue === "FRENCH" ? "anime.castVoiceFr" : "anime.castVoiceJa"),
+    principal: false,
+  };
+  const cotes = !voix ? [perso] : c.vue === "voix" ? [voix, perso] : [perso, voix];
   /* Hors de la fiche : son en-tete et ses onglets passeraient par-dessus. */
   return createPortal(
     <AdaptiveDialog
       open={open}
       onClose={onClose}
       escape
-      label={nom}
-      overlayClassName={DIALOG_OVERLAY_FICHE}
+      label={cotes[0].nom}
+      overlayClassName={`${DIALOG_OVERLAY_FICHE} as-voile-flou`}
       panelClassName="as-dialog as-fp-panneau"
       sheetClassName="pb-5"
       sheetHandle={false}
@@ -135,20 +142,17 @@ export default function FenetrePerso({ choisi: c, open, onClose }: { choisi: Cho
       <div className="as-fp-tete" data-sheet-grip>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {c.perso.image && <img className="as-fp-fond" src={c.perso.image} alt="" />}
-        <Photo src={c.perso.image} nom={c.perso.nom} tot />
-        <div>
-          <small data-principal={c.perso.principal || undefined}>{c.perso.role}</small>
-          <b>{c.perso.nom}</b>
-        </div>
-        {c.voix && (
-          <>
-            <div className="as-fp-voix">
-              <small>{t(c.voix.langue === "FRENCH" ? "anime.castVoiceFr" : "anime.castVoiceJa")}</small>
-              <b>{c.voix.nom}</b>
+        {/* La section d'ou l'on vient est a gauche. */}
+        {cotes.map((x, i) => (
+          <Fragment key={x.nom + i}>
+            {i === 0 && <Photo src={x.image} nom={x.nom} tot />}
+            <div>
+              <small data-principal={x.principal || undefined}>{x.mot}</small>
+              <b>{x.nom}</b>
             </div>
-            <Photo src={c.voix.image} nom={c.voix.nom} tot />
-          </>
-        )}
+            {i === 1 && <Photo src={x.image} nom={x.nom} tot />}
+          </Fragment>
+        ))}
       </div>
       <button type="button" onClick={onClose} aria-label={t("anime.close")} className={`${CLOSE_BTN} as-fp-croix`}>
         {X_ICON}
