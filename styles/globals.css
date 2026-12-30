@@ -191,7 +191,7 @@ html.tab-hidden *::after {
   object-fit: cover;
   object-position: 50% 20%;
 }
-/* Rien de net : chaque photo se fond dans le milieu, et la banniere dans le fond de la fenetre. */
+/* La banniere se fond dans la fenetre ; le bord des photos reste net (Luc, 30/12/2026). */
 .as-fp-tete::after {
   content: "";
   position: absolute;
@@ -201,15 +201,9 @@ html.tab-hidden *::after {
   pointer-events: none;
 }
 .as-fp-tete > .as-fp-photo {
-  --vers: right;
   flex: none;
   width: 150px;
   height: 100%;
-  -webkit-mask-image: linear-gradient(to var(--vers), #000 72%, transparent);
-  mask-image: linear-gradient(to var(--vers), #000 72%, transparent);
-}
-.as-fp-tete > div ~ .as-fp-photo {
-  --vers: left;
 }
 .as-fp-tete > div {
   flex: 1;
