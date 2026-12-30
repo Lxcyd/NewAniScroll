@@ -1,5 +1,6 @@
 import type { MediaPlayerInstance } from "@vidstack/react";
 import { useEffect, useRef, type RefObject } from "react";
+import { pixels } from "@/lib/player/lumieresDouces";
 import { sourceAmbiante } from "./sourceAmbiante";
 
 /**
@@ -118,7 +119,7 @@ export default function AmbiantLeger({
         const s = prends();
         if (s) {
           try {
-            cc.drawImage(s, 0, 0, VL, VH);
+            cc.drawImage(pixels(s), 0, 0, VL, VH);
             reste = 30;
           } catch {
             /* image pas encore decodee : au tour suivant */

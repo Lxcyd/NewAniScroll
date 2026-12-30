@@ -1,6 +1,7 @@
 import type { MediaPlayerInstance } from "@vidstack/react";
 import { useEffect, useRef, type RefObject } from "react";
 import { cadreZoom, recaleZoom } from "@/lib/player/zoomPlein";
+import { LECTURE_MS, douces, pixels } from "@/lib/player/lumieresDouces";
 import { sourceAmbiante, type VueAmbiante } from "./sourceAmbiante";
 
 /**
@@ -65,7 +66,8 @@ export default function AmbiantBandes({ playerRef, ecran, image }: { playerRef: 
     copie.x.imageSmoothingQuality = "medium"; // la seule grande reduction
     recaleZoom(lecteur); // montee sur un ecran deja rempli
 
-    let tient = !!centre && "requestVideoFrameCallback" in HTMLVideoElement.prototype;
+    // Android : les bandes seules, jamais l'image entiere a chaque image (lib/player/lumieresDouces).
+    let tient = !douces() && !!centre && "requestVideoFrameCallback" in HTMLVideoElement.prototype;
     let montree = false;
     let peinteA = 0; // l'heure de la video sur l'image peinte
     let taille = [0, 0];
@@ -86,7 +88,7 @@ export default function AmbiantBandes({ playerRef, ecran, image }: { playerRef: 
         peinteA = video.currentTime;
         source = plan; // jamais la video une seconde fois : elle a pu changer d'image
       }
-      copie.x!.drawImage(source, 0, 0, COPIE_L, COPIE_H);
+      copie.x!.drawImage(pixels(source), 0, 0, COPIE_L, COPIE_H);
       sorties.forEach((x, droite) => {
         grande.x!.drawImage(copie.c, droite ? COPIE_L - BORD : 0, 0, BORD, COPIE_H, 0, 0, BORD, COPIE_H);
         for (const [de, vers] of [[grande, moyenne], [moyenne, petite], [petite, moyenne], [moyenne, grande]])
@@ -101,6 +103,7 @@ export default function AmbiantBandes({ playerRef, ecran, image }: { playerRef: 
     let peinte = ""; // la source deja a l'ecran
     let temps = -1;
     let aRefaire = true;
+    let faite = 0;
     let cout = 0;
     let rang = 0;
     /** Debout ou rempli, pas de bande ; pendant le pincement, elles se rouvrent. */
@@ -121,6 +124,8 @@ export default function AmbiantBandes({ playerRef, ecran, image }: { playerRef: 
       const image = tient ? video : null;
       if (nouvelleImage && !image && rang++ % Math.min(3, 1 + Math.floor(cout / TROP_LONG))) return;
       const t0 = performance.now();
+      if (video && douces() && t0 - faite < LECTURE_MS) return; // le tour lent la reprend
+      faite = t0;
       try {
         peins(s.source, image);
       } catch {

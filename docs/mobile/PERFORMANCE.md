@@ -57,6 +57,9 @@ Contrôle : `check-copie-profil.ts`. Banc : `mobile-copie.mjs`, sur un build.
   image de la vidéo et s'arrête en pause ou quand l'image remplit l'écran. Il repeint aussi l'image
   elle-même, pour qu'elle change avec les bandes ; si le téléphone ne suit pas (12 ms par image, ou une
   sur cinq manquée), il ne garde que les bandes. Coût : `SEUL=cadence node tools/browser-check/mobile-lecteur.mjs`.
+- **Lumières sur Android** ([lumieresDouces.ts](../../lib/player/lumieresDouces.ts)) : la vidéo est lue cinq fois par
+  seconde au plus, une fois pour toutes les lumières. Page morte pendant une lecture : 30 jours de lumières tirées de
+  l'image de l'épisode, sans lire la vidéo. Toute nouvelle lecture de la vidéo passe par `pixels()`.
 - **Pendant un geste, écrire sur les éléments qui bougent**, jamais une variable CSS sur leur conteneur :
   tout ce qui est dedans serait recalculé (`lib/player/zoomPlein.ts`).
 - **Pas d'iframe agrandi puis réduit** (le ×200 qui cache l'interface de YouTube sur
