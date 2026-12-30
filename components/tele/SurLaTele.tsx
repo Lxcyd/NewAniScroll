@@ -5,12 +5,12 @@ import { loadHlsLibrary } from "@/lib/watch/playerCode";
 import { Icone } from "./icones";
 
 /** Pose sur le lecteur de la page pendant une diffusion : la video d'ici est en pause. */
-export default function SurLaTele({ image, memeEpisode, onDiffuse }: { image?: string | null; memeEpisode: boolean; onDiffuse: () => void }) {
+export default function SurLaTele({ image, memeEpisode, onDiffuse, etat }: { etat?: "in" | "out"; image?: string | null; memeEpisode: boolean; onDiffuse: () => void }) {
   const { t } = useTranslation();
   const appareil = useTele((e) => e.appareil);
   const attend = useTele(enConnexion);
   return (
-    <div className="absolute inset-0 z-20 grid place-items-center overflow-hidden rounded-card bg-[#0e0e16] text-white">
+    <div data-state={etat} className="as-fondu absolute inset-0 z-20 grid place-items-center overflow-hidden rounded-card bg-[#0e0e16] text-white">
       {image && <img src={image} alt="" className="absolute inset-0 h-full w-full object-cover opacity-30" />}
       <div className="relative flex flex-col items-center gap-3 px-4 text-center">
         <Icone nom="tele" taille={34} />

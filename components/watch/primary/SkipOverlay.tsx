@@ -576,6 +576,7 @@ const btnStyle: React.CSSProperties = {
   WebkitBackdropFilter: "blur(8px)",
   border: "1px solid rgba(255,255,255,0.18)",
   color: "white",
+  fontFamily: "var(--font-karla, Karla), sans-serif",
   fontWeight: 600,
   fontSize: 14,
   letterSpacing: "0.02em",

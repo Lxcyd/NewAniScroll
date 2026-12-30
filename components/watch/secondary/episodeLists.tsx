@@ -1318,7 +1318,7 @@ export default function EpisodeLists({
         {/* ── Header: season · range · view mode ── */}
         <div
           ref={headRef}
-          className="as-eptools relative z-[1] flex shrink-0 items-center gap-2 px-2.5 py-2.5 transition-shadow duration-200 data-[scrolled]:shadow-[0_10px_14px_-10px_rgba(0,0,0,0.85)]"
+          className="as-eptools font-karla relative z-[1] flex shrink-0 items-center gap-2 px-2.5 py-2.5 transition-shadow duration-200 data-[scrolled]:shadow-[0_10px_14px_-10px_rgba(0,0,0,0.85)]"
         >
           {/* Le bouton retour (11/12/2026, Luc) : a gauche de la saison. */}
           {!onPick && <PageBackButton fallbackHref={info?.id ? `/en/anime/${info.id}` : "/en"} />}

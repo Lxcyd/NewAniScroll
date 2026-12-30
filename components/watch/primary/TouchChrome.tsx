@@ -66,7 +66,7 @@ export default function TouchChrome({
           <IconeSaut side={-1} seconds={seekStep} />
         </button>
         <button type="button" className="as-tc-play" onClick={toggle} aria-label={t("shortcuts.actions.playPause")}>
-          <Icone name={ended ? "replay" : paused ? "play" : "pause"} />
+          <Icone key={ended ? "replay" : paused ? "play" : "pause"} name={ended ? "replay" : paused ? "play" : "pause"} className="as-bascule" />
         </button>
         <button type="button" className="as-tc-jump" onClick={() => jump(1)} aria-label={`+${seekStep} s`}>
           <IconeSaut side={1} seconds={seekStep} />

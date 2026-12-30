@@ -762,37 +762,8 @@ html.as-vt-commit .as-route-skeleton {
   animation: as-chip-in-solo 0.52s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-/* Ces entrees servent a montrer qu'une liste s'est REFAITE — liste d'episodes
-   qui change de vue, rangee de lecteurs qui change de langue. Pour qui demande
-   moins de mouvement, le glissement n'apporte rien et le decalage d'apparition
-   tient le meme discours : on garde le fondu, on retire le deplacement.
-   `both` est conserve, sinon les elements retardes clignoteraient a l'envers. */
-@media (prefers-reduced-motion: reduce) {
-  @keyframes as-view-in {
-    from {
-      opacity: 0;
-    }
-    to {
-      opacity: 1;
-    }
-  }
-  @keyframes as-chip-in {
-    from {
-      opacity: 0;
-    }
-    to {
-      opacity: 1;
-    }
-  }
-  @keyframes as-chip-in-solo {
-    from {
-      opacity: 0;
-    }
-    to {
-      opacity: 1;
-    }
-  }
-}
+/* Ces deux entrees jouent AUSSI sous `prefers-reduced-motion` (31/12/2026, Luc : « il manque des
+   animations ») : 6 a 14 px, lancees par un clic, sous la limite de la regle du haut du fichier. */
 
 /* Disable native drag of images everywhere on the page. We use
    `useDraggable` from react-use-draggable-scroll for click-and-drag
@@ -1341,7 +1312,24 @@ a {
   transform: translate(-50%, -50%);
   animation: as-indique 0.8s ease-out both !important;
 }
+.as-indication[data-suite] {
+  animation-name: as-indique-suite !important;
+}
 @keyframes as-indique {
+  0% {
+    opacity: 0;
+    scale: 0.85;
+  }
+  15%,
+  70% {
+    opacity: 1;
+    scale: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes as-indique-suite {
   0%,
   70% {
     opacity: 1;
@@ -1349,6 +1337,56 @@ a {
   100% {
     opacity: 0;
   }
+}
+
+/* ── LE LECTEUR NE FAIT RIEN APPARAITRE NI DISPARAITRE D'UN COUP (31/12/2026, Luc) ──
+   Jouees aussi sous `prefers-reduced-motion` : courtes, lancees par un clic. */
+/* La barre de commandes s'eteignait net : Vidstack passe `visibility` a `hidden` au debut du fondu. */
+.vds-player {
+  --media-controls-out-transition: opacity 0.2s ease-out, visibility 0s linear 0.2s;
+}
+/* Lecture/pause, son, plein ecran : le nouveau dessin arrive en grandissant. Chaque dessin est un
+   autre <svg> (une `key`), l'animation repart donc toute seule. */
+.vds-player :is(.vds-play-button, .vds-mute-button) > .vds-icon,
+.as-bascule {
+  animation: as-bascule 0.16s var(--as-ease-out);
+}
+@keyframes as-bascule {
+  from {
+    opacity: 0.2;
+    scale: 0.7;
+  }
+}
+/* Un calque pose sur la video (attente, « sur la tele ») : `data-state` de usePresence. */
+.as-fondu {
+  animation: as-fade-in var(--as-dur-2) var(--as-ease-out);
+}
+.as-fondu[data-state="out"] {
+  animation: as-fade-out 120ms var(--as-ease-in) both;
+  pointer-events: none;
+}
+/* Le gros bouton de lecture : il arrive en grandissant, et s'agrandit en s'effacant au clic. */
+.as-start {
+  animation: as-start-entre var(--as-dur-2) var(--as-ease-out);
+}
+.as-start[data-state="out"] {
+  animation: as-start-sort 0.22s ease-out both;
+}
+@keyframes as-start-entre {
+  from {
+    opacity: 0;
+    scale: 0.8;
+  }
+}
+@keyframes as-start-sort {
+  to {
+    opacity: 0;
+    scale: 1.35;
+  }
+}
+/* Lumieres d'ambiance coupees : elles s'effacent avec leur propre fondu (style pose par le moteur). */
+[data-eteint] {
+  opacity: 0 !important;
 }
 
 /* La vignette elle-meme, dans ce calque. `cover` comme la video. Effacee tant

@@ -3,6 +3,7 @@ import { enConnexion, lisEtat, useTele } from "@/lib/tele/etat";
 import { actionTele } from "@/lib/tele/raccourcis";
 import { agrandis, demandeDiffusion, installe, poseTraduction, prendsDerniere, prepare as prepareTele, surLaTele } from "@/lib/tele/seance";
 import SurLaTele from "@/components/tele/SurLaTele";
+import { usePresence } from "@/lib/hooks/usePresence";
 import { Curseur } from "@/components/shared/Curseur";
 import { SettingsActionRow, SettingsRadioRow, SettingsToggleRow, TogglePill } from "./settingsRows";
 import { codeLangue } from "@/lib/watch/langueSousTitres";
@@ -609,8 +610,11 @@ function LiveAmbient({
   image,
   sansCors,
   blur,
+  eteint,
 }: {
   playerRef: React.RefObject<MediaPlayerInstance>;
+  /** On vient de les couper : elles s'effacent avant d'etre retirees. */
+  eteint: boolean;
   /** Flou, sur l'echelle de l'extension (leur `blur2`, 5-100). */
   blur: number;
   ecran: Ecran;
@@ -824,6 +828,7 @@ function LiveAmbient({
     <div
       ref={rootRef}
       aria-hidden
+      data-eteint={eteint || undefined}
       className="pointer-events-none absolute inset-0"
       /* L'opacite est pilotee par le moteur (style direct) : React ne la
          reecrit pas, sa valeur ici ne change jamais. */
@@ -956,7 +961,7 @@ function FullscreenToggle({ active }: { active: boolean }) {
       className={ICON_BTN_CLS}
       style={ICON_BTN_STYLE}
     >
-      <Icone name={active ? "fullscreenExit" : "fullscreen"} className="vds-icon" />
+      <Icone key={active ? "sortir" : "entrer"} name={active ? "fullscreenExit" : "fullscreen"} className="vds-icon as-bascule" />
     </button>
   );
 }
@@ -1444,11 +1449,12 @@ function CenterPlayButton({
   // affordance). With autoplay ON the video launches itself, so the big button
   // has no reason to appear — EXCEPT in a party, where the guest's sync-play is
   // gated behind this button so a &party= link never auto-launches the anime.
-  if (autoplay && !inParty) return null;
   // Gone once playback has ever started; hidden while the media is still
   // loading (Vidstack draws its buffering spinner then).
-  if (everStarted) return null;
-  if (!paused || !canPlay) return null;
+  const visible = (!autoplay || inParty) && !everStarted && paused && canPlay;
+  /* Le bouton clique grandit en s'effacant (`as-start`, globals.css) : il disparaissait d'un coup. */
+  const sortie = usePresence(visible && pretALire, 220);
+  if (!visible && !sortie.mounted) return null;
   /* Un menu ouvert reste AU-DESSUS : ce calque est hors du lecteur, il s'efface donc (en fondu). */
   const efface: React.CSSProperties = { zIndex: 15, opacity: menuOpen ? 0 : 1, transition: "opacity 150ms ease" };
   /* Pas encore jouable : une roue a la place du bouton. Elle ne double pas
@@ -1457,11 +1463,11 @@ function CenterPlayButton({
      premier segment ne montrait rien du tout. Le chien de garde de la page
      (« pas de premiere image ») borne cette roue : elle ne peut pas tourner
      indefiniment sur un flux mort. */
-  if (!pretALire) {
+  if (!sortie.mounted) {
     if (couvert) return null;
     return (
       <div
-        className="pointer-events-none absolute inset-0 grid place-items-center"
+        className="as-fondu pointer-events-none absolute inset-0 grid place-items-center"
         style={efface}
         aria-label={t("player.loading", { defaultValue: "Loading" })}
         role="status"
@@ -1491,12 +1497,13 @@ function CenterPlayButton({
 
   return (
     <div
+      data-state={sortie.state}
       className="as-start pointer-events-none absolute inset-0 grid place-items-center"
       style={efface}
     >
       <button
         type="button"
-        disabled={menuOpen}
+        disabled={menuOpen || sortie.state === "out"}
         onClick={start}
         aria-label={t("player.play", { defaultValue: "Play" })}
         className="pointer-events-auto grid place-items-center rounded-full transition-transform duration-150 hover:scale-105 active:scale-95 disabled:pointer-events-none"
@@ -1969,6 +1976,7 @@ export default function UniversalPlayer({
   // "stats for nerds" panel are both toggled from the settings menu / hotkeys.
   const [shortcutEditorOpen, setShortcutEditorOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
+  const statsVues = usePresence(statsOpen);
   /* Ecran tactile sans souris : pas de clavier non plus, en pratique. Les
      actions qui n'existent qu'en raccourci (stats, capture, lien horodate,
      rotation) passent alors dans le menu Reglages, et l'editeur de raccourcis en
@@ -2763,6 +2771,7 @@ export default function UniversalPlayer({
   const ambientOn = ambient && ctxAmbient && !dataSaver;
   /* Android et Chromebook : jamais le moteur du PC, meme si un clavier les fait passer pour un PC. */
   const lumieresLegeres = auDoigt || douces();
+  const lumieres = usePresence(ambientOn, 400);
   useEffect(() => {
     if (!ambientOn) return;
     return veille(() => {
@@ -3205,6 +3214,7 @@ export default function UniversalPlayer({
     (e) => e.media?.aniId === Number(aniListId) && e.media?.episode === Number(episodeNumber),
   );
   const surTele = (castConnected || castJoint) && !party;
+  const tele = usePresence(surTele);
   surTeleRef.current = surTele && memeQueTele;
   /** La video d'ici jouait quand on a diffuse, et la tele n'a encore rien lu. */
   const reprendIci = useRef(false);
@@ -7111,8 +7121,9 @@ export default function UniversalPlayer({
   // shortcut or the settings-menu row. Built once here because it renders in
   // two positions (see the render site below) and the props were duplicated
   // verbatim between them.
-  const statsHud = statsOpen ? (
+  const statsHud = statsVues.mounted ? (
     <VideoStats
+      etat={statsVues.state}
       playerRef={playerRef}
       hlsRef={hlsRef}
       serverName={serverId}
@@ -7226,11 +7237,12 @@ export default function UniversalPlayer({
          s'arretent a ses bords (styles/mobile.css). */
       style={{ isolation: "isolate", "--as-ratio": videoRatio || ratioImage(image) || "16/9" } as React.CSSProperties}
     >
-      {ambientOn && lumieresLegeres && !isFullscreen && (
-        <AmbiantLeger playerRef={playerRef} ecran={ecranLumiere} image={vueComposee ?? image} blur={ctxAmbientBlur} />
+      {lumieres.mounted && lumieresLegeres && !isFullscreen && (
+        <AmbiantLeger eteint={!ambientOn} playerRef={playerRef} ecran={ecranLumiere} image={vueComposee ?? image} blur={ctxAmbientBlur} />
       )}
-      {ambientOn && !lumieresLegeres && !isFullscreen && (
+      {lumieres.mounted && !lumieresLegeres && !isFullscreen && (
         <LiveAmbient
+          eteint={!ambientOn}
           playerRef={playerRef}
           ecran={ecranLumiere}
           image={vueComposee ?? image}
@@ -7239,8 +7251,8 @@ export default function UniversalPlayer({
         />
       )}
 
-      {surTele && (
-        <SurLaTele image={poster} memeEpisode={memeQueTele} onDiffuse={requestCast} />
+      {tele.mounted && (
+        <SurLaTele etat={tele.state} image={poster} memeEpisode={memeQueTele} onDiffuse={requestCast} />
       )}
 
       <MediaPlayer
@@ -7737,7 +7749,13 @@ export default function UniversalPlayer({
               /* Opens the visual keyboard shortcut editor overlay. */
               <SettingsActionRow
                 label={t("shortcuts.configure")}
-                onClick={() => setShortcutEditorOpen(true)}
+                onClick={() => {
+                  // Comme « Personnaliser » : le menu se ferme, il restait ouvert derriere la fenetre.
+                  settingsHostRef.current
+                    ?.closest(".vds-settings-menu-items")
+                    ?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+                  setShortcutEditorOpen(true);
+                }}
                 icon="keyboard"
               />
             )}

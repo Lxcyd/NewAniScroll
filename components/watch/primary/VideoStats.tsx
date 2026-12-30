@@ -103,7 +103,10 @@ export default function VideoStats({
   serverName,
   perf,
   onClose,
+  etat,
 }: {
+  /** De `usePresence` : le panneau s'ouvre et se ferme comme un menu. */
+  etat: "in" | "out";
   playerRef: React.RefObject<MediaPlayerInstance>;
   hlsRef: React.MutableRefObject<any>;
   serverName?: string;
@@ -360,10 +363,10 @@ export default function VideoStats({
 
   return (
     <div
-      className="pointer-events-auto absolute left-3 top-3 z-[30] w-[248px] select-none rounded-lg text-[11px] leading-relaxed text-white shadow-2xl"
+      data-state={etat}
+      className="as-menu origin-top-left pointer-events-auto absolute left-3 top-3 z-[30] w-[248px] select-none rounded-lg text-[11px] leading-relaxed text-white shadow-2xl"
       style={{
-        background: "rgba(10,12,16,0.86)",
-        backdropFilter: "blur(6px)",
+        background: "rgba(10,12,16,0.92)",
         border: "1px solid rgba(255,255,255,0.1)",
         fontFamily:
           "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",

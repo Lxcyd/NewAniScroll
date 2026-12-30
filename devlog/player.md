@@ -6,6 +6,19 @@ megaplay, vidmoly...).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 31/12/2026 (2) - Animations manquantes du lecteur
+
+Releve sur dev, interaction par interaction, avec les animations reduites du PC de Luc (evenements `transitionrun` et `animationstart`) :
+
+- **Tous les menus du PC s'ouvraient en 0,00001 s** : une regle de `mobile.css` pour le panneau du bas, sans condition d'appareil.
+- **La barre de commandes s'eteignait net** : Vidstack cache (`visibility`) au debut de son fondu, pas a la fin.
+- Rien du tout sur : statistiques, icones lecture, son et plein ecran, gros bouton (sortie), lumieres coupees, « sur la tele »,
+  arrivee des indications du clavier. Puces des lecteurs et vue des episodes : fondu seul, le glissement est revenu.
+- Le menu des reglages restait ouvert derriere la fenetre des raccourcis. Police systeme sur « Passer l'intro » et l'en-tete des
+  episodes : Karla.
+
+**Piege** : un evenement `animationstart` ne prouve rien, il part aussi pour 0,01 ms. Lire `animationDuration`.
+
 ## 31/12/2026 - Lecteur saccade : 29 images par seconde sur AniZone
 
 Mesure dans Chrome avec la puce graphique du PC, video en lecture : 29 images/s, chaque clic affiche en 100 a 200 ms alors que son

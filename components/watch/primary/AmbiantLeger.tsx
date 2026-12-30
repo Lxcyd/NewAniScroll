@@ -42,7 +42,10 @@ export default function AmbiantLeger({
   ecran,
   image,
   blur,
+  eteint,
 }: {
+  /** On vient de les couper : elles s'effacent avant d'etre retirees. */
+  eteint?: boolean;
   playerRef: RefObject<MediaPlayerInstance>;
   ecran: "noir" | "image" | "vignette" | "video";
   image: { canvas: HTMLCanvasElement } | null;
@@ -159,6 +162,7 @@ export default function AmbiantLeger({
       width={TL}
       height={TH}
       aria-hidden
+      data-eteint={eteint || undefined}
       className="as-ambiant-leger pointer-events-none absolute"
       style={{
         zIndex: -1,
