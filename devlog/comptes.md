@@ -7,6 +7,16 @@ sauvegarde serveur des donnees du visiteur. Couvre `lib/auth/*`,
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 2026-12-30 — Un compte neuf ne pouvait rien enregistrer sur son profil
+
+- **Cause** : le studio n'envoyait l'habillage que s'il avait un fond. Un compte neuf a une liste vide, donc pas de fond
+  automatique : « Enregistrer » fermait l'édition sans rien envoyer ni rien dire. `normalizeDressing` jetait la même
+  chose à l'écriture et à la relecture. L'invité sans liste avait le même défaut.
+- Un habillage sans fond est maintenant valable dès qu'un réglage est posé (`aDesReglages`) ; `poseSurAuto` remet
+  dessous le fond automatique quand la liste en donne un.
+- Un fond envoyé mais refusé reste un 400. Une coupure de réseau remet l'ancien profil et le dit (elle était muette).
+- `check-habillage.ts` : la vraie route, un compte qui vient de naître, base jetable.
+
 ## 2026-12-26 — Réglages communs, ou propres à l'appareil
 
 - Éteint, l'appareil n'envoie ni ne reçoit plus ses réglages d'affichage et de lecteur (`cloudSync.ts`, `D_APPAREIL`).

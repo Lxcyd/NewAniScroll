@@ -57,7 +57,7 @@ import {
 } from "@/lib/profile/sources";
 import { bannerCandidates, rankCandidates, studioOrder } from "@/lib/profile/favorite";
 import { useOwnLiveEntries } from "@/lib/profile/liveEntries";
-import { normalizeDressing, type Dressing } from "@/lib/profile/dressing";
+import { hasOwnPlate, normalizeDressing, poseSurAuto, type Dressing } from "@/lib/profile/dressing";
 import { packEntries, unpackEntries, type PackedEntries } from "@/lib/profile/packEntries";
 import { resolveFavoriteBanner, type KnownArt } from "@/lib/profile/resolve";
 import { DEFAULT_BLOCKS, DEFAULT_LAYOUT, blockType, parseLayout } from "@/lib/profile/blocks";
@@ -528,10 +528,16 @@ function ProfileView({
       setBanner(choice);
       setPinned(true);
     } else {
-      setBanner(initialBanner);
+      /* `initialBanner` est l'habillage retiré quand le profil en portait un. */
+      setBanner(initialPinned ? { url: null, animeId: null, title: null } : initialBanner);
       setPinned(false);
     }
     closeEditor();
+    const annule = () => {
+      setBanner(before.banner);
+      setPinned(before.pinned);
+      notify.error(t("profile.studioSaveError"));
+    };
     try {
       const r = await fetch("/api/v2/account/profile-banner", {
         method: choice ? "PUT" : "DELETE",
@@ -541,16 +547,14 @@ function ProfileView({
       /* Un refus (400, 401) n'est pas une panne reseau : sans ce test, la plaque
          restait changee a l'ecran et l'ancienne revenait au rechargement. */
       if (!r.ok) {
-        setBanner(before.banner);
-        setPinned(before.pinned);
-        notify.error(t("profile.studioSaveError"));
+        annule();
       } else {
         oublieCopie();
         /* La barre lit l'avatar et le cadre dans la session (08/11/2026). */
         void refreshSession();
       }
     } catch {
-      /* the plate is already swapped locally; a failed write just isn't kept */
+      annule();
     }
   }
 
@@ -1790,7 +1794,7 @@ export async function getServerSideProps(context: any) {
     isOwner
       ? tm.wrap("trailers", borne(trailersFor(entries.filter((e) => !e.trailer).map((e) => e.mediaId)), 1500, null))
       : null,
-    pinnedBanner || autoRanged !== undefined
+    hasOwnPlate(pinnedBanner) || autoRanged !== undefined
       ? null
       : tm.wrap("banner", borne(resolveFavoriteBanner(bannerCandidates(entries, meanScoreOf), known), 2500, null)),
   ]);
@@ -1914,12 +1918,13 @@ export async function getServerSideProps(context: any) {
   const ownBanner: string | null = derived?.ownBanner || null;
 
   const auto = autoRanged !== undefined ? autoRanged : resolved ? autoOf(resolved) : null;
+  const plaque: HeroBanner = auto ?? { url: ownBanner, animeId: null, title: null, source: "anilist" };
   const banner: HeroBanner = pinnedBanner
     ? /* Servi tel qu'il a été rangé : le type de fond, la couleur, la musique
          et le flou font partie de l'habillage, et les jeter ici est ce qui
          ferait porter une vidéo comme une image fixe. */
-      pinnedBanner
-    : auto ?? { url: ownBanner, animeId: null, title: null, source: "anilist" };
+      poseSurAuto(pinnedBanner, plaque)
+    : plaque;
 
   /* What the picker may offer. Only the owner ever opens it, so it is only
      computed — and only shipped — for them. */

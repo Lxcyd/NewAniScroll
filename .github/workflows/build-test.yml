@@ -111,6 +111,10 @@ jobs:
         # sortir ce qu'il regarde (cf. tools/checks/check-amis.ts).
         run: npx --yes tsx tools/checks/check-amis.ts
 
+      - name: Enregistrer son profil (pages/api/v2/account/profile-banner.ts)
+        # Echoue si un compte neuf, sans fond, reperd son cadre ou son avatar.
+        run: npx --yes tsx tools/checks/check-habillage.ts
+
       - name: Lecteurs preferes et interdits (lib/prefs/lecteursPref.ts)
         # La regle existe en trois copies : la page, la preparation, le script du <head>.
         run: npx --yes tsx tools/checks/check-choix-lecteur.ts
