@@ -1,0 +1,87 @@
+# ESSAI de la reprise (30/12/2026) : environ 60 animes. Les resultats restent
+# dans des artefacts : jamais dans oped-data, donc jamais en base.
+name: "[OP/ED] oped-revue (essai)"
+on:
+  push:
+    branches: [oped-revue]
+    paths: [".github/workflows/oped-revue.yml"]
+permissions:
+  contents: read
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 200
+    strategy:
+      fail-fast: false
+      matrix:
+        k: [0, 1, 2, 3]
+    env:
+      OPED_DIRECT: "1"
+      OPED_TMP: /tmp/oped
+      OPED_REVOIR: tout
+      OPED_LAISSE: anizone
+      OPED_ANIZONE_BASE_SEULE: "1"
+      PYTHONUNBUFFERED: "1"
+      TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+      TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: code
+          sparse-checkout: |
+            tools/opening-detector-v2
+            tools/anime-sama
+            lib
+      - uses: actions/checkout@v4
+        with:
+          ref: oped-data
+          path: data
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: disque, ffmpeg, dependances
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc || true
+          for i in 1 2 3; do
+            sudo timeout 240 apt-get update -qq && sudo timeout 240 apt-get install -y -qq ffmpeg > /dev/null && break
+            sleep 20
+          done
+          ffmpeg -hide_banner -muxers 2>/dev/null | grep -qi chromaprint
+          npm i --prefix code/tools/opening-detector-v2/bridge --no-save --no-package-lock --silent @libsql/client
+          pip install -q -r code/tools/opening-detector-v2/requirements.txt cryptography
+      - name: garde-fous
+        working-directory: code/tools/opening-detector-v2
+        run: OPED_LAISSE= python -m eval.test_lot
+      - name: essai
+        working-directory: code/tools/opening-detector-v2
+        run: |
+          mkdir -p /tmp/sortie/catalogue
+          python - <<'P'
+          import json, os, shutil
+          w = os.environ["GITHUB_WORKSPACE"]
+          for a in json.load(open("essai/catalogue.json")):
+              p = f"{w}/data/catalogue/{a['mal_id']}.jsonl"
+              if os.path.exists(p):
+                  shutil.copy(p, "/tmp/sortie/catalogue/")
+          shutil.copytree("/tmp/sortie/catalogue", "/tmp/sortie/avant")
+          P
+          set +e
+          python lot.py --anime-list essai/catalogue.json --out /tmp/sortie/catalogue --parts /tmp/sortie/parts.json --repartir 4
+          python lot.py --anime-list essai/catalogue.json --out /tmp/sortie/catalogue --parts /tmp/sortie/parts.json --tranche "${{ matrix.k }}/4" \
+            --no-archive --no-canary --sans-pause --workers 3 --max-minutes 160 > /tmp/sortie/lot.log 2>&1
+          echo "code de sortie : $?"
+          grep -cE ' ep[0-9]+ ' /tmp/sortie/lot.log; tail -5 /tmp/sortie/lot.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: essai-${{ matrix.k }}
+          path: |
+            /tmp/sortie/catalogue
+            /tmp/sortie/avant
+            /tmp/sortie/parts.json
+            /tmp/sortie/lot.log
+          retention-days: 14
