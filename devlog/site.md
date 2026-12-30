@@ -6,6 +6,13 @@ ani.zip, Fribb).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 30/12/2026 (7) - Accueil : les meilleurs de la saison en classement
+
+Choisi par Luc dans l'artefact « Amis et meilleurs de la saison » : une bannière par rang (n° 1 à 9), l'image de l'anime choisi derrière
+toute la carte, et au clic l'affiche qui s'agrandit (`lib/ui/morphe.ts`, `transform` seul). Sort des onglets d'« En ce moment », dont les
+panneaux ont tous la même hauteur. Le lot de l'accueil (`index_server_v6`) garde en plus les images TMDB et les logos des neuf : lus une
+fois toutes les 2 h, et un titre lent n'efface plus les images des autres.
+
 ## 30/12/2026 (6) - Steel Ball Run : une saison 7 de 12 épisodes
 
 - AniList coupe la saison en trois fiches (190327 : 1 épisode ; 210482 : 11 ; 220622 : partie 2, juin 2027). Le site en
@@ -1762,7 +1769,6 @@ Voir aussi `devlog/comptes.md` pour les trois etats d'identite dont cette page
 est desormais la vitrine — et, meme date, la panne AniList qui cassait la
 connexion en silence.
 
-
 ## 2026-08-29 — Deux "Season 1" a la file : le garde qui empechait de compter
 
 **Le symptome**, vu sur la fiche Jujutsu Kaisen : le selecteur de saisons
@@ -1907,7 +1913,6 @@ maintenant une URL par anime, 24 h, plus un mémo par instance qui indexe TOUS
 les membres de la franchise (l'arbre est identique depuis n'importe quelle
 page — vérifié). Le nombre de requêtes AniList en amont est inchangé.
 
-
 ## 2026-08-10 — Graphe de franchise : le reste du chantier
 
 Fin des cinq points laissés ouverts sur `RelationsGraph`, plus un bug de calque.
@@ -1970,7 +1975,6 @@ comble les trous de TMDB, et non l'inverse.
 la laisser se composer au `??` sur les deux appels SSR, qui pouvaient diverger.
 
 ---
-
 
 ## 2026-08-03 (suite 2) — « Pourquoi on a pas les bonnes vignettes ? » — Fribb ne connaît qu'un tiers des ids Simkl
 
@@ -2895,11 +2899,9 @@ reellement ouverts repaient un fan-out, une fois.
 
 - Accordéon : ouvrir un animé repliait celui d'avant ; s'il était au-dessus, la colonne « remontait » et la ligne cliquée sortait de vue. Ancre `data-anchor` notée au clic et défilement recalé avant peinture (`useBeforePaint`) : la ligne / l'en-tête reste au pixel près sous le pointeur (vérifié : 252 px avant, après ouverture, après chargement, après repli).
 
-
 ## 2026-10-14 — Studio : chercher un animé hors de sa liste
 
 - Image / Bannière : dès 3 lettres, la recherche interroge aussi AniList DEPUIS LE NAVIGATEUR (`STUDIO_SEARCH`, 12 résultats, debounce 350 ms, sans fonction Vercel ni limiteur partagé). Les titres hors liste viennent après les siens, marqués « Pas dans ta liste », et se déplient comme les autres ; la ligne ouverte survit à une recherche qui ne la trouve plus (`vus`). La section « Autres animés » est retirée de ces deux onglets (doublon). Vérifié en local : « berserk » → 6 titres, Kenpuu Denki Berserk → 32 illustrations.
-
 
 ### 14/10/2026 — Studio Image/Bannière : comptes en sous-titre, galerie plus rapide
 - Lignes d'animés en affiche (portrait), sous-titre = nombre d'illustrations de l'onglet, ligne grisée « Aucune illustration disponible » à 0 ; animé ouvert dans un cadre teinté à l'accent ; « Montrer plus » en vrai bouton sous les 6 premières.

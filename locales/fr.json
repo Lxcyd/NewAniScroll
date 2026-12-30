@@ -758,7 +758,7 @@
     "enTout_one": "{{count}} épisode, {{duree}}",
     "enTout_other": "{{count}} épisodes, {{duree}} en tout",
     "lancer1": "Lancer l'épisode 1",
-    "meilleursSaison": "Meilleurs de la saison",
+    "meilleursSaison": "Les meilleurs de la saison",
     "selonAnilist": "{{saison}} {{annee}}, d'après les notes AniList",
     "saisons": {
       "WINTER": "Hiver",

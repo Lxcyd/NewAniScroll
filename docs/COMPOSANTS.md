@@ -33,6 +33,7 @@ variante, on l'ajoute au composant.
 | Tuile de playlist (image, titre ou logo) | [Tuile](../components/playlists/Tuile.tsx), ouverture : [envol.ts](../lib/playlists/envol.ts), page : [Ouverte](../components/playlists/Ouverte.tsx) | `check-playlists` |
 | Rangée de l'accueil | [Rangee](../components/home/Rangee.tsx) | |
 | Bloc à onglets de l'accueil | [Bloc](../components/home/Bloc.tsx) | |
+| Petite image qui s'agrandit jusqu'à une grande | [morphe](../lib/ui/morphe.ts) | |
 | Ce qui défile sur l'accueil (doigt, souris, flèches) | `Defile` dans [Rangee](../components/home/Rangee.tsx) ; `cran` : une grande carte à la fois | |
 | Image fixe en haut de page, qui s'éteint au défilement | `as-hero-fixe` (globals.css), [useVoileBanniere](../lib/mobile/useVoileBanniere.ts) au doigt | |
 | Amis qui regardent un anime, sur sa fiche | [AmisFiche](../components/anime/v2/AmisFiche.tsx) : sous « Partager », PC et téléphone. Un ami : son épisode et depuis quand ; plusieurs : leurs photos, la liste au clic ; aucun : rien. Les mêmes portes fermées que l'accueil, sans limite de date (Luc, 30/12/2026) | |
@@ -259,7 +260,7 @@ variante, on l'ajoute au composant.
 
 ## L'accueil (Luc, 29 et 30/12/2026)
 
-- **L'ordre** ([index.tsx](../pages/en/index.tsx)) : Vu récemment, En cours, Pour toi, Playlists, En ce moment, Tes amis regardent,
+- **L'ordre** ([index.tsx](../pages/en/index.tsx)) : Vu récemment, En cours, Pour toi, Playlists, En ce moment, Les meilleurs de la saison, Tes amis regardent,
   Incontournables, Un film ce soir, le genre de la semaine.
 - **« Vu récemment » sert à reprendre** : pas de grande carte « Reprendre » à côté, c'était deux fois la même chose. Épisode entamé :
   il reprend là ; fini : la carte mène au suivant.
@@ -275,6 +276,11 @@ variante, on l'ajoute au composant.
 - **Tailles des cartes** : `--as-poster-l`, `--as-large-l`, `--as-tuile-l` en tête de [playlists.css](../styles/playlists.css) ; Luc les veut grandes.
 - Aucune raison inventée. Sans compte ni liste, la carte dit « Parmi les mieux notés de la saison ».
 - Les flèches ne sont que pour la souris ; au doigt, on fait glisser.
+- **« Les meilleurs de la saison »** ([MeilleursSaison](../components/home/MeilleursSaison.tsx) ; Luc, 30/12/2026) : un vrai classement,
+  du n° 1 au n° 9, avec une bannière par rang (petite affiche, titre, note), grise, qui prend ses couleurs au survol et quand elle est choisie.
+  **Au clic**, jamais au survol, son affiche s'agrandit jusqu'à remplir la carte, puis le chiffre et le vrai logo arrivent.
+  **L'image va d'un bord à l'autre de la carte**, derrière les bannières : la carte a la forme de l'image (1 250 px au plus), jamais de
+  bande unie à côté. Au doigt, les bannières sont sous l'image et toucher un rang y remonte. Test : `tools/browser-check/meilleurs.mjs`.
 - **« Tes amis regardent » montre l'image de l'épisode**, déjà en cache (`readEpisodeStills`), sinon la bannière ; aussi quand
   l'appareil masque les images d'épisodes.
 - **« Tes amis regardent » se complète** (Luc, 30/12/2026) avec des animes que tes amis aiment, favoris puis notes de 8 et plus, jusqu'à 12

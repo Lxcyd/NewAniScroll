@@ -92,6 +92,7 @@ export const PANNEAUX = [
   ["Graphe des relations", "components/anime/v2/RelationsGraph.tsx", "fiche, aperçu"],
   ["Bande-annonce", "components/anime/v2/TrailerVidstack.tsx", "fiche, aperçu"],
   ["Notes par épisode", "components/anime/v2/ScoresTab.tsx", "fiche, notes"],
+  ["Les amis qui regardent", "components/anime/v2/AmisFiche.tsx", "fiche"],
   ["Image en plein écran", "components/anime/v2/Artworks.tsx", "fiche, visuels"],
   ["Trier et filtrer", "components/profile/ListSortFilter.tsx", "profil, liste"],
   ["Gérer les listes", "components/profile/ListManager.tsx", "profil, liste"],

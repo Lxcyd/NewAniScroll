@@ -15,7 +15,7 @@ import { couleur, Note, Titre, type Anime } from "./Cartes";
 import { Defile, useImages, useMaintenant } from "./Rangee";
 
 /** Les infos d'un anime (grande image, resume, episodes), les memes que l'apercu au survol. `actif` : pas avant. */
-function useApercu(id: number, actif: boolean): PreviewData | null {
+export function useApercu(id: number, actif: boolean): PreviewData | null {
   const [d, setD] = useState<PreviewData | null>(() => peekPreview(id) ?? null);
   useEffect(() => {
     if (!actif || d) return;

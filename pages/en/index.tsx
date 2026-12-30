@@ -23,7 +23,8 @@ const loadMotionFeatures = () => import("@/lib/ui/framerFeatures").then((r) => r
 import { signOut, useSession } from "next-auth/react";
 import { ImagesApres } from "@/components/home/Rangee";
 import PourToi from "@/components/home/PourToi";
-import EnCeMoment, { type Saison } from "@/components/home/EnCeMoment";
+import EnCeMoment from "@/components/home/EnCeMoment";
+import MeilleursSaison, { type Saison } from "@/components/home/MeilleursSaison";
 import Amis from "@/components/home/Amis";
 import { EnCours, Vus } from "@/components/home/TesSeries";
 import { ALHonneur, BlocPlaylists, Films } from "@/components/home/Playlists";
@@ -95,37 +96,48 @@ const HERO_SLOTS = 8;
    v3 → v4 (2026-12-26): `airing`. Redis is shared with prod, whose older code keeps
    rewriting v3 without it: waiting for the TTL never fixes it.
    v4 → v5 (2026-12-29): best / upcoming / finished / larges ; popular, genre,
-   thisSeason and movies are gone. */
-const HOME_KEY = "index_server_v5";
+   thisSeason and movies are gone.
+   v5 → v6 (2026-12-30): `larges` for the nine best of the season, `logos`. */
+const HOME_KEY = "index_server_v6";
 const HOME_TTL = 60 * 60 * 2;
 
 /* The same payload built WITHOUT AniList (Turso fallback: no heroPool, no
    season, no movies). Separate key so it can never overwrite a healthy blob,
    short TTL so it can never outlive the outage by more than two minutes. */
-const HOME_KEY_DEGRADED = "index_server_v5:degraded";
+const HOME_KEY_DEGRADED = "index_server_v6:degraded";
 const HOME_TTL_DEGRADED = 120;
 
 /** Un genre en vedette par semaine, la science-fiction d'abord (lundi 28/12/2026). */
 const VEDETTES = ["scifi", "romance", "horreur", "fantastique", "sport", "psy", "aventure", "comedie", "mystere", "mecha", "drame", "surnat", "musique", "action", "thriller", "tranche", "magical"];
 const enVedette = () => VEDETTES[Math.max(0, Math.floor((Date.now() - Date.UTC(2026, 11, 28)) / (7 * 86_400_000))) % VEDETTES.length];
 
-/** Les grandes images TMDB du premier de la saison et des films : lues une fois, gardees avec le lot. */
-async function grandesImages(ids: number[]): Promise<Record<number, string>> {
-  const l = await Promise.race([
-    Promise.all(ids.map((id) => getTmdbAnimeImages(id).then((i) => [id, i.backdrop] as const).catch(() => [id, null] as const))),
-    new Promise<[]>((ok) => setTimeout(() => ok([]), 4000)),
-  ]);
-  return Object.fromEntries(l.filter((x) => x[1]).map(([id, u]) => [id, u!.replace("/w1280/", "/w780/")]));
+/** Les meilleurs de la saison montres par l'accueil. */
+const CLASSES = 9;
+
+/** Les grandes images TMDB des meilleurs de la saison et des films, et les logos des premiers : lus une fois,
+    gardes avec le lot. Un titre lent n'emporte pas les autres. */
+async function grandesImages(classes: number[], films: number[]): Promise<{ larges: Record<number, string>; logos: Record<number, string> }> {
+  const larges: Record<number, string> = {}, logos: Record<number, string> = {};
+  const lit = async (id: number, logo: boolean) => {
+    const i = await getTmdbAnimeImages(id).catch(() => null);
+    if (i?.backdrop) larges[id] = i.backdrop.replace("/w1280/", "/w780/");
+    const l = logo && (i?.logo ?? pickHeroLogo(await loadFanarts(id).catch(() => null))?.url);
+    if (l) logos[id] = l;
+  };
+  await Promise.race([Promise.all([...classes.map((id) => lit(id, true)), ...films.map((id) => lit(id, false))]), new Promise((ok) => setTimeout(ok, 4000))]);
+  return { larges: { ...larges }, logos: { ...logos } };
 }
 
+/** Les mieux notes, dans l'ordre. */
+const classe = (best: any[] | undefined) => (best ?? []).filter((a) => a?.averageScore).slice(0, CLASSES);
+
 /** Ce que la page recoit du lot (Redis ou AniList) et des playlists. */
-function rangees(lot: { best?: any[]; upcoming?: any[]; finished?: any[]; airing?: any; larges?: Record<number, string> }) {
+function rangees(lot: { best?: any[]; upcoming?: any[]; finished?: any[]; airing?: any; larges?: Record<number, string>; logos?: Record<number, string> }) {
   const { season, seasonYear } = saisonNotee();
   const large = (a: any) => ({ ...a, large: lot.larges?.[a.id] ?? null });
-  const l = (lot.best ?? []).filter((a) => a?.averageScore).slice(0, 8);
   const cle = enVedette();
   return {
-    saison: { saison: season, annee: seasonYear, l: l.map((a, i) => (i ? { ...a, bannerImage: null } : { ...large(a), large: lot.larges?.[a.id]?.replace("/w780/", "/w1280/") ?? null })) },
+    saison: { saison: season, annee: seasonYear, l: classe(lot.best).map(({ bannerImage, ...a }) => ({ ...a, large: lot.larges?.[a.id] ?? bannerImage ?? null, logo: lot.logos?.[a.id] ?? null })) },
     /* Seulement un premier episode dont on connait l'heure : sans elle, pas de rappel. */
     aVenir: (lot.upcoming ?? [])
       .filter((a) => a?.nextAiringEpisode?.episode === 1)
@@ -287,7 +299,7 @@ export async function getServerSideProps(ctx: any) {
       upcoming: batch.upcoming,
       finished: batch.finished,
       airing: batch.airing.props,
-      larges: await grandesImages([...batch.best.slice(0, 1), ...contenu("film", 10)].map((a: any) => a.id)),
+      ...(await grandesImages(classe(batch.best).map((a) => a.id), contenu("film", 10).map((a) => a.id))),
     };
 
     /* Un lot DEGRADE s'ecrit AUSSI, mais brievement et a part.
@@ -1335,7 +1347,8 @@ export default function Home(pageProps: HomeProps) {
             <EnCours suivis={maListe.suivis} enCours={enCours} user={userSession} />
             <PourToi liste={maListe} saison={saison.l} attend={attend} />
             <BlocPlaylists />
-            <EnCeMoment tendances={detail?.data ?? []} saison={saison} aVenir={aVenir} finies={finies} />
+            <EnCeMoment tendances={detail?.data ?? []} aVenir={aVenir} finies={finies} />
+            <MeilleursSaison saison={saison} />
             {userSession?.uid && <Amis qui={userSession.uid} />}
             <ALHonneur cle="incont" l={honneur} />
             <Films l={films} lien={adresse(playlist("film"))} />

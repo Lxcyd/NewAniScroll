@@ -192,6 +192,7 @@ flowchart LR
 | [Graphe des relations](../../components/anime/v2/RelationsGraph.tsx) | fiche, aperçu | vu |
 | [Bande-annonce](../../components/anime/v2/TrailerVidstack.tsx) | fiche, aperçu | vu |
 | [Notes par épisode](../../components/anime/v2/ScoresTab.tsx) | fiche, notes | vu |
+| [Les amis qui regardent](../../components/anime/v2/AmisFiche.tsx) | fiche | à revoir |
 | [Image en plein écran](../../components/anime/v2/Artworks.tsx) | fiche, visuels | vu |
 | [Trier et filtrer](../../components/profile/ListSortFilter.tsx) | profil, liste | vu |
 | [Gérer les listes](../../components/profile/ListManager.tsx) | profil, liste | vu |

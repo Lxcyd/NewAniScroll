@@ -10,8 +10,6 @@ import Bloc from "./Bloc";
 import { Affiche, Note } from "./Cartes";
 import { Defile, useMaintenant } from "./Rangee";
 
-export type Saison = { saison: string; annee: number; l: any[] };
-
 /** Le meme rappel que sur la page de lecture (lib/prefs/episodeAlerts). */
 function Rappel({ a }: { a: any }) {
   const { t } = useTranslation();
@@ -41,10 +39,10 @@ function Rappel({ a }: { a: any }) {
   );
 }
 
-type Props = { tendances: any[]; saison: Saison; aVenir: any[]; finies: any[] };
+type Props = { tendances: any[]; aVenir: any[]; finies: any[] };
 
-/** EN CE MOMENT : ce qui marche, les mieux notes de la saison, ce qui arrive, ce qui vient de finir. */
-export default function EnCeMoment({ tendances, saison: s, aVenir, finies }: Props) {
+/** EN CE MOMENT : ce qui marche, ce qui arrive, ce qui vient de finir. */
+export default function EnCeMoment({ tendances, aVenir, finies }: Props) {
   const { t, i18n } = useTranslation();
   const l = i18n.language;
   const m = useMaintenant();
@@ -65,29 +63,6 @@ export default function EnCeMoment({ tendances, saison: s, aVenir, finies }: Pro
             <Defile id="tendances" n={tendances.length}>
               {tendances.slice(0, 15).map((a) => (
                 <Affiche key={a.id} a={a} sur={<Note note={a.averageScore} l={l} />} />
-              ))}
-            </Defile>
-          ),
-        },
-        s.l.length > 3 && {
-          id: "saison",
-          nom: t("home.meilleursSaison"),
-          sous: t("home.selonAnilist", { saison: t(`home.saisons.${s.saison}`), annee: s.annee }),
-          lien: `/en/search/anime?season=${s.saison.toLowerCase()}&year=${s.annee}`,
-          texteLien: t("home.toutVoir"),
-          rend: () => (
-            <Defile id="saison" n={s.l.length}>
-              {s.l.map((a, i) => (
-                <Affiche
-                  key={a.id}
-                  a={a}
-                  sur={
-                    <>
-                      <strong className="as-rang">{i + 1}</strong>
-                      <Note note={a.averageScore} l={l} />
-                    </>
-                  }
-                />
               ))}
             </Defile>
           ),
