@@ -764,6 +764,10 @@ a {
   .vds-player [data-bulle][aria-pressed]:hover::after {
     transform: none;
   }
+  /* Un menu ouvert dit deja ce qu'il est : pas de bulle derriere lui. */
+  .vds-player:has(.vds-menu-items[data-open]) [data-bulle]::after {
+    display: none;
+  }
 }
 .vds-player .vds-time[data-type="current"] {
   margin-right: 0;
