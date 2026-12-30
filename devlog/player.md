@@ -74,15 +74,6 @@ code prend 1 a 2 ms. Megaplay : 59 images/s. Trois causes :
 - **Repos** : lumieres et plafond tournaient 60 fois par seconde video en pause (`lib/player/boucle.ts`). Vignettes fantomes de la
   liste : immobiles hors de l'ecran. Bouton chapitres : surveille en salon seulement.
 
-## 30/12/2026 (8) - Lumieres d'ambiance : une tablette Android plantait
-
-Lenovo Idea Tab Plus (Mali-G57), Black Clover S2 ep. 9, prod et dev. L'episode n'y est pour rien : la premiere minute de Frembed se decode
-sans erreur, au meme format que l'episode 8. **Cause non prouvee** : rien ne se reproduit sur PC, ou relire la video coute moins de 0,5 ms.
-Suspect retenu, le seul commun aux deux versions du site : les lumieres relisent la video 1080p. `lib/player/lumieresDouces.ts` :
-une lecture partagee toutes les 200 ms au lieu de deux toutes les 100 ms, plus d'image entiere repeinte en plein ecran, et un filet
-(page morte pendant la lecture = lumieres tirees de l'image de l'episode, 30 jours). iPhone et PC : rien ne change.
-Si ca plante encore lumieres coupees, chercher ailleurs : tampon hls.js (100 Mo et plus), second decodage des images de chapitres.
-
 ## 30/12/2026 (7) - L'assombrissement derriere les boutons, aussi avant la lecture
 
 Sur la vignette, boutons blancs sur blanc (A Silent Voice). Le plafond de lumiere etait bien la, mais calculait une vignette

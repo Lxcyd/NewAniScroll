@@ -143,7 +143,6 @@ import { AmbilightEngine } from "./ambilightEngine";
 import AmbiantBandes from "./AmbiantBandes";
 import Plafond from "./Plafond";
 import AmbiantLeger from "./AmbiantLeger";
-import { douces, sobres, veille } from "@/lib/player/lumieresDouces";
 import { useOuverture, type Ecran } from "@/lib/watch/ouverture";
 import { cadreOuVignette } from "@/lib/watch/cadreOuVignette";
 import PremiereImage, { AttenteImage, ImageComposee, ratioImage } from "./PremiereImage";
@@ -2771,16 +2770,7 @@ export default function UniversalPlayer({
   const dataSaver = useDataSaver();
   const auDoigt = useTouchUI();
   const ambientOn = ambient && ctxAmbient && !dataSaver;
-  /* Android et Chromebook : jamais le moteur du PC, meme si un clavier les fait passer pour un PC. */
-  const lumieresLegeres = auDoigt || douces();
   const lumieres = usePresence(ambientOn, 400);
-  useEffect(() => {
-    if (!ambientOn) return;
-    return veille(() => {
-      const v = (playerRef.current?.el as HTMLElement | undefined)?.querySelector("video");
-      return !!v && !v.paused;
-    });
-  }, [ambientOn]);
 
   /* Le flux joue-t-il sans en-tete CORS ? Alors le canvas se teinte et ses
      pixels sont illisibles — voir `noCors`. La question se pose alors a une
@@ -7239,10 +7229,10 @@ export default function UniversalPlayer({
          s'arretent a ses bords (styles/mobile.css). */
       style={{ isolation: "isolate", "--as-ratio": videoRatio || ratioImage(image) || "16/9" } as React.CSSProperties}
     >
-      {lumieres.mounted && lumieresLegeres && !isFullscreen && (
+      {lumieres.mounted && auDoigt && !isFullscreen && (
         <AmbiantLeger eteint={!ambientOn} playerRef={playerRef} ecran={ecranLumiere} image={vueComposee ?? image} blur={ctxAmbientBlur} />
       )}
-      {lumieres.mounted && !lumieresLegeres && !isFullscreen && (
+      {lumieres.mounted && !auDoigt && !isFullscreen && (
         <LiveAmbient
           eteint={!ambientOn}
           playerRef={playerRef}
@@ -7434,10 +7424,10 @@ export default function UniversalPlayer({
         </MediaProvider>
 
         {/* Plein ecran au doigt : la lumiere DEVANT le noir des bandes, sous les commandes. */}
-        {ambientOn && auDoigt && isFullscreen && !sobres() && (
+        {ambientOn && auDoigt && isFullscreen && (
           <AmbiantBandes playerRef={playerRef} ecran={ecranLumiere} image={vueComposee ?? image} />
         )}
-        <Plafond aveugle={sobres()} playerRef={playerRef} ecran={ecranLumiere} image={vueComposee ?? image} />
+        <Plafond playerRef={playerRef} ecran={ecranLumiere} image={vueComposee ?? image} />
 
         <StoryboardLayout
           storyboard={bestStream!.noCors ? bestStream!.storyboard : undefined}

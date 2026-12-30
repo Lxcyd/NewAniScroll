@@ -190,7 +190,6 @@ construit depuis `git log --since=<derniere release>`.
 
 ### Lecteur video & lecteurs distants — [`devlog/player.md`](player.md)
 
-- 2026-12-30 (8) — **Lumières d’ambiance : une tablette Android plantait** (`lib/player/lumieresDouces.ts`), filet après un plantage → [player](player.md)
 - 2026-12-30 (7) — **Assombrissement derrière les boutons, aussi sur la vignette** avant la lecture (`Plafond.tsx`) → [player](player.md)
 - 2026-12-30 (4) — **Plus de toute petite bulle** : 8 s ou moins collées à un générique en font partie → [player](player.md)
 - 2026-12-30 (6) — **Écran blanc dans les images des chapitres** (bandes noires comptées comme du contenu), fondu, coins noirs du menu → [player](player.md)

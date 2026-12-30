@@ -1,7 +1,6 @@
 import type { MediaPlayerInstance } from "@vidstack/react";
 import { useEffect, useRef, type RefObject } from "react";
 import { boucle } from "@/lib/player/boucle";
-import { pixels } from "@/lib/player/lumieresDouces";
 import { zoomVu } from "@/lib/player/zoomPlein";
 import { sourceAmbiante, type VueAmbiante } from "./sourceAmbiante";
 
@@ -144,7 +143,7 @@ export default function Plafond({
         const cle = s && !v?.seeking ? `${s.cle} ${v?.currentTime} ${haut} ${lecteur.clientWidth}` : "";
         if (s && haut && cle && cle !== vues) {
           try {
-            copie(pixels(s.source));
+            copie(s.source);
             vues = cle;
             reste = 20;
           } catch {
