@@ -3,7 +3,7 @@ import { useSession } from "next-auth/react";
 import { useTranslation } from "react-i18next";
 import Sheet from "@/components/mobile/Sheet";
 import { CLOSE_BTN, X_ICON } from "@/components/fiche/closeButton";
-import { enleve, marqueLues, remets, type Ligne, usePret } from "@/lib/notifications/boite";
+import { enleve, marqueLues, rafraichis, remets, type Ligne, usePret } from "@/lib/notifications/boite";
 import { CartesGrises } from "./Attente";
 import { prendsVisee, vise, VISE_EVENT } from "@/lib/notifications/cloche";
 import { proposePush, VEUT } from "@/lib/notifications/push";
@@ -42,6 +42,7 @@ export function useCloche({ open, onClose, onAuth, pc, onSuivie = pc ? rien : on
 
   useEffect(() => {
     if (!open) return;
+    rafraichis(10_000);
     setFiltre("tout");
     setFiltres(false);
     setNeuves(new Set());

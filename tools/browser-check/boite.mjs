@@ -1,7 +1,7 @@
 /**
  * Banc de la cloche (docs/NOTIFICATIONS.md) contre un serveur LOCAL et ses bases `file:` :
  *   BASE=http://localhost:3124 node tools/browser-check/boite.mjs [dossier des photos]
- * Meme env que notifs.mjs. `SEUL=appuis|gestes|panneau|amis|activer|accueil|badges|droits|essais|rappel|vise|enchaine|demande|alertes|vitesse|charge|largeur|gris|retard` : une partie ; `DEPART=0|1|2` pour les appuis.
+ * Meme env que notifs.mjs. `SEUL=appuis|gestes|panneau|amis|activer|accueil|badges|droits|essais|rappel|vise|enchaine|demande|prod|alertes|vitesse|charge|largeur|gris|retard` : une partie ; `DEPART=0|1|2` pour les appuis.
  */
 import { execFileSync } from "node:child_process";
 import { createClient } from "@libsql/client";
@@ -31,6 +31,7 @@ const u = createClient({ url: TURSO_USERS_URL });
 const db = createClient({ url: TURSO_NOTIFS_URL });
 await Promise.all([u, db].map((c) => c.execute("PRAGMA busy_timeout = 5000"))); // le serveur ecrit en meme temps
 for (const n of N) await u.execute({ sql: "INSERT OR IGNORE INTO users (id, tag, username, username_lower, created_at, last_seen_at) VALUES (?,?,?,?,?,?)", args: [`boite-${n}`, tagDe(n), `Boite${n}`, `boite${n}`, Date.now(), Date.now()] });
+await boite(1); // base neuve : les tables des notifications naissent a la premiere lecture d'un compte connu
 await db.batch(["DELETE FROM boite WHERE user_id LIKE 'boite-%'", "DELETE FROM appareils", "DELETE FROM rappels WHERE user_id LIKE 'boite-%'"], "write");
 await u.batch(["DELETE FROM auth_throttle WHERE key LIKE 'friend-%boite-%'", "DELETE FROM friend_blocks WHERE user_id LIKE 'boite-%'", "DELETE FROM friends WHERE user_id LIKE 'boite-%'", "DELETE FROM user_data WHERE user_id LIKE 'boite-%'"], "write");
 /* La vraie commande de remplissage, un compte inscrit a la fois. */
@@ -891,6 +892,45 @@ const parties = {
         v("profil prive : rien pour les autres", !(await t2.lis("!!document.querySelector('[data-reponds]')")) && !/888006/.test(await t2.lis("document.getElementById('__NEXT_DATA__').textContent.replace(/Boite6-888006/g,'')")));
       } finally { await t2.ferme(); }
     } finally { await t.ferme(); await u.execute("UPDATE users SET profile_private=NULL WHERE id IN ('boite-4','boite-5','boite-6')"); }
+  },
+
+  /* DEMANDE VENUE DE LA PROD (30/12/2026, Luc) : elle n'a pas la base des notifications, seules les
+     lignes `friends` s'ecrivent. La cloche doit suivre l'onglet Amis, sans recharger. */
+  async prod() {
+    const demande = (de, a) => { const t = Date.now(); return u.batch([["out", de, a], ["in", a, de]].map(([e, x, y]) => ({ sql: "INSERT INTO friends (user_id, friend_id, state, created_at, updated_at) VALUES (?,?,?,?,?)", args: [`boite-${x}`, `boite-${y}`, e, t, t] })), "write"); };
+    const nonLues = "document.querySelector('[data-cloche-pc] .as-bell-n')?.textContent??''";
+    const onglet = async () => {
+      const t = await ouvre(10, { pc: true });
+      try {
+        await t.va(`${BASE}/en/profile/Boite10-888010#friends`);
+        await t.tranche();
+        await dors(4000);
+        const avant = await t.lis(nonLues);
+        for (const quoi of ["premiere demande", "refusee puis redemandee"]) {
+          const t0 = Date.now();
+          await demande(9, 10);
+          v(`prod, ${quoi} : dans l'onglet Amis`, await t.attends("/Boite9/.test(document.querySelector('main, #__next').innerText)", 25000));
+          v(`prod, ${quoi} : la cloche sonne aussitot`, await t.attends(`(${nonLues})!==${JSON.stringify(avant)}`, 5000), await t.lis(nonLues));
+          console.log(`  ${quoi} : ${Math.round((Date.now() - t0) / 1000)} s apres l'envoi`);
+          if (photos) await t.photo(join(photos, `prod-${quoi.split(" ")[0]}.png`));
+          if (quoi[0] !== "p") break;
+          await t.lis(`fetch('/api/v2/account/friends',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'remove',tag:'888009'})}).then(()=>window.dispatchEvent(new Event('aniscroll:friends')))`);
+          v("prod, refusee : la cloche s'eteint", await t.attends(`(${nonLues})===${JSON.stringify(avant)}`, 6000), await t.lis(nonLues));
+        }
+      } finally { await t.ferme(); }
+    };
+    const ailleurs = async () => {
+      const t = await ouvre(8, { pc: true });
+      try {
+        await t.va(`${BASE}/en/settings`);
+        await t.tranche();
+        await dors(12000);
+        await demande(4, 8);
+        await t.cloche();
+        v("prod, hors de l'onglet Amis : ouvrir la cloche montre la demande", await t.attends("/Boite4/.test(document.querySelector('.as-panneau [data-cloche]')?.innerText??'')", 5000));
+      } finally { await t.ferme(); }
+    };
+    await Promise.all([onglet(), ailleurs()]);
   },
 
   /* L'IPHONE QUI NE DIT RIEN (25/12/2026, Luc : « une fois sur cinq »). App deja lancee, iOS la remet a

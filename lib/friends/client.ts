@@ -4,6 +4,7 @@
  * Amis et le widget « Affinité de goûts ».
  */
 
+import { rafraichis } from "@/lib/notifications/boite";
 import type { AvatarCrop } from "@/lib/profile/dressing";
 
 export type FriendState = "out" | "in" | "friend" | "blocked";
@@ -38,8 +39,19 @@ async function get<T>(qs: string): Promise<T | null> {
   }
 }
 
-export function myFriends() {
-  return get<{ friends: FriendCard[]; incoming: FriendCard[]; outgoing: FriendCard[]; blocked?: FriendCard[] }>("");
+/* L'onglet Amis se relit toutes les 20 s, la cloche non : une demande y apparaissait sans sonner
+   (30/12/2026, Luc). Les demandes recues ont change : la cloche se relit aussitot. */
+let demandesVues = "";
+export async function myFriends() {
+  const r = await get<{ friends: FriendCard[]; incoming: FriendCard[]; outgoing: FriendCard[]; blocked?: FriendCard[] }>("");
+  if (r) {
+    const la = r.incoming.map((x) => `${x.tag}:${x.since}`).sort().join();
+    if (la !== demandesVues) {
+      demandesVues = la;
+      rafraichis(0);
+    }
+  }
+  return r;
 }
 
 export async function friendsOf(tag: string) {

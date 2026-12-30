@@ -57,6 +57,8 @@ une base muette n'affirme rien (`suisVf`, `vfNeuves`). Un rappel posé à la mai
   identifiant interne, son nom relu dans la base des comptes à l'affichage.
 - **Une demande d'ami sans carte en reçoit une à la lecture** (`rattrapeDemandes`, lib/auth/friends.ts) : envoyée depuis
   la prod (sans base de notifications) ou pendant une panne, elle restait muette. La table `friends` fait foi.
+- **La cloche se relit** (`rafraichis`, lib/notifications/boite.ts) à son ouverture, au retour sur l'onglet du navigateur et dès
+  que les demandes reçues changent dans l'onglet Amis, en plus de la synchro du compte.
 - La carte **Bienvenue** (le « 1 » de la première visite) appartient à l'appareil, jamais au compte.
 - **Toute clé `aniscroll:ici:*` reste sur l'appareil** : la synchro du compte l'ignore.
 - Remplir la cloche du seul compte inscrit : `tools/notifs/remplis.ts cloche`, `alertes 8` ou `images`.

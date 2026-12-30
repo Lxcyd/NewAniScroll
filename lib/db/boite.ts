@@ -172,7 +172,7 @@ const menage = (userId: string, now: number) => [
 ];
 
 /** Une notification ecrite par le serveur. `de` = l'identifiant interne d'un ami. */
-type Depot = { de?: string; retire?: number | null; /** Deja la, meme lue ou enlevee : ne pas y toucher. */ siAbsente?: boolean; /** L'alerte part tout de suite, sans `alerte()`. */ pousse?: number };
+type Depot = { de?: string; retire?: number | null; /** Deja la, meme lue ou enlevee : ne pas y toucher. */ siAbsente?: boolean; /** N'ecrase qu'une carte plus vieille : deux depots du meme fait n'en font qu'un. */ siNouvelle?: boolean; /** L'alerte part tout de suite, sans `alerte()`. */ pousse?: number };
 export const depose = (userId: string, n: Notif, o: Depot = {}) => deposeTout(userId, [{ n, ...o }]);
 export async function deposeTout(userId: string, l: ({ n: Notif } & Depot)[]): Promise<void> {
   const db = await notifsDb();
@@ -185,7 +185,7 @@ function depot(userId: string, { n, ...o }: { n: Notif } & Depot, now: number) {
   return {
     sql: `INSERT INTO boite (user_id, cle, genre, ani_id, donnees, cree_le, lu_le, retire_le, maj, pousse_le) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           ON CONFLICT(user_id, cle) DO ${o.siAbsente ? "NOTHING" : `UPDATE SET genre = excluded.genre, donnees = excluded.donnees, cree_le = excluded.cree_le,
-            lu_le = excluded.lu_le, retire_le = excluded.retire_le, maj = excluded.maj, pousse_le = excluded.pousse_le`}`,
+            lu_le = excluded.lu_le, retire_le = excluded.retire_le, maj = excluded.maj, pousse_le = excluded.pousse_le${o.siNouvelle ? " WHERE boite.cree_le < excluded.cree_le" : ""}`}`,
     args: [userId, cle, genre, d.oeuvre?.id ?? null, JSON.stringify(o.de ? { ...d, de: o.de } : d), creeLe, luLe ?? null, o.retire ?? null, now, o.pousse ?? null],
   };
 }

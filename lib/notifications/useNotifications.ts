@@ -2,7 +2,7 @@ import { useEffect, useMemo } from "react";
 import { LOCAL_LIST_EVENT } from "@/lib/list/localList";
 import { EPISODE_ALERTS_EVENT } from "@/lib/prefs/episodeAlerts";
 import { genreVoulu, NOTIF_PREFS_EVENT, useNotifPrefs, type NotifPrefs } from "@/lib/prefs/notifPrefs";
-import { ajoute, enleve, quandPret, toutes, useActives, type Ligne } from "./boite";
+import { ajoute, enleve, quandPret, rafraichis, toutes, useActives, type Ligne } from "./boite";
 import { computeNotifications, entreesLocales, heuresRappels, prochaineSortie, trouveBanniere } from "./computeNotifications";
 import { envoieRappels, eteintRappels } from "./rappels";
 import { PUSH_EVENT } from "./push";
@@ -21,6 +21,10 @@ let enCours = false;
 let manque = false;
 /** AniList met quelques secondes a tourner la page. */
 const APRES_MS = 20_000;
+/** Revenu sur l'onglet : la cloche se relit, une fois par minute au plus. */
+const RETOUR_MS = 60_000;
+/** Au-dela, la synchro du compte la relit deja au retour (lib/list/cloudSync, REFRESH_MS). */
+const SYNCHRO_MS = 5 * 60_000;
 
 /** Un essai et un rappel demande se montrent toujours. */
 const voulue = (n: Notif, p: NotifPrefs) => !!n.test || !!n.rappel || genreVoulu(n.genre, p);
@@ -66,6 +70,7 @@ function programme() {
 
 const EVENEMENTS = [LOCAL_LIST_EVENT, EPISODE_ALERTS_EVENT, NOTIF_PREFS_EVENT, PUSH_EVENT, "aniscroll:cloudPullDone"];
 const revient = () => {
+  if (!document.hidden) rafraichis(RETOUR_MS, SYNCHRO_MS);
   if (document.hidden || !(manque || prochaineSortie + APRES_MS < Date.now())) return;
   manque = false;
   programme();

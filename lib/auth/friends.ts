@@ -242,9 +242,10 @@ export async function relation(userId: string, tag: string): Promise<FriendState
    une empreinte. Une panne la-bas ne fait jamais echouer une demande. */
 const cleAmi = (quoi: "demande" | "accepte", qui: string) => `ami:${quoi}:${crypto.createHash("sha256").update(qui).digest("hex").slice(0, 20)}`;
 const cloche = (p: Promise<unknown>) => waitUntil(p.catch((e) => console.error("[cloche ami]", e?.message)));
-const previens = (a: string, de: string, quoi: "demande" | "accepte") => {
+/** `quand` = la date ecrite dans `friends` : `rattrapeDemandes` reconnait la meme demande. */
+const previens = (a: string, de: string, quoi: "demande" | "accepte", quand: number) => {
   const cle = cleAmi(quoi, de);
-  return cloche(depose(a, { cle, genre: `ami-${quoi}`, creeLe: Date.now() }, { de }).then(() => alerte(a, [cle], { nomme: (l) => nomme(a, l) })));
+  return cloche(depose(a, { cle, genre: `ami-${quoi}`, creeLe: quand }, { de, siNouvelle: true }).then(() => alerte(a, [cle], { nomme: (l) => nomme(a, l) })));
 };
 const plusRien = (a: string, de: string) => cloche(Promise.all([retireDeBoite(a, cleAmi("demande", de)), retireDeBoite(a, cleAmi("accepte", de))]));
 
@@ -254,7 +255,7 @@ const plusRien = (a: string, de: string) => cloche(Promise.all([retireDeBoite(a,
  * muette. A la lecture de la cloche, `friends` fait foi : une demande sans carte en recoit une, une
  * carte dont la demande n'existe plus s'en va. Une carte enlevee a la main ne revient pas.
  */
-const EN_VOL_MS = 60_000; // `act` depose la sienne juste apres : ne pas alerter deux fois
+const EN_VOL_MS = 60_000; // la demande a pu s'ecrire entre nos deux lectures : ne pas enlever sa carte
 export async function rattrapeDemandes(userId: string, now = Date.now()): Promise<void> {
   const [notifs, client] = await Promise.all([notifsDb(), db()]);
   if (!notifs || !client) return;
@@ -275,14 +276,14 @@ export async function rattrapeDemandes(userId: string, now = Date.now()): Promis
     const cle = cleAmi("demande", de);
     attendues.add(cle);
     const c = par.get(cle);
-    // Enlevee AVANT cette demande : c'est la carte d'une ancienne, refusee ou annulee.
-    if (now - quand > EN_VOL_MS && (!c || (c.retire_le != null && Number(c.retire_le) < quand))) neuves.push({ cle, de, quand });
+    // Plus vieille que cette demande : c'est la carte d'une ancienne, refusee ou annulee.
+    if (!c || Number(c.cree_le) < quand) neuves.push({ cle, de, quand });
   }
   /* Au plafond, une demande plus vieille n'est pas lue : ne rien conclure de son absence. */
   const finies = demandes.rows.length < 60 ? cartes.rows.filter((c) => c.retire_le == null && !attendues.has(String(c.cle)) && now - Number(c.cree_le) > EN_VOL_MS) : [];
   await Promise.all(finies.map((c) => retireDeBoite(userId, String(c.cle))));
   if (!neuves.length) return;
-  await deposeTout(userId, neuves.map(({ cle, de, quand }) => ({ n: { cle, genre: "ami-demande", creeLe: quand }, de })));
+  await deposeTout(userId, neuves.map(({ cle, de, quand }) => ({ n: { cle, genre: "ami-demande", creeLe: quand }, de, siNouvelle: true })));
   cloche(alerte(userId, neuves.map((x) => x.cle), { nomme: (l) => nomme(userId, l) }));
 }
 
@@ -392,7 +393,7 @@ export async function act(
     );
     if (res[0].rowsAffected) {
       cloche(retireDeBoite(userId, cleAmi("demande", other)));
-      previens(other, userId, "accepte");
+      previens(other, userId, "accepte", now);
       return "friend";
     }
     return ((await relation(userId, tag)) as FriendState | "none" | null) ?? "none";
@@ -429,7 +430,7 @@ export async function act(
   );
   /* L'autre a demandé au même instant : sa demande est passée la première. */
   if (!ins[0].rowsAffected) return ((await relation(userId, tag)) as FriendState | "none" | null) ?? "none";
-  if (!blockedMe) previens(other, userId, "demande");
+  if (!blockedMe) previens(other, userId, "demande", now);
   return "out";
 }
 

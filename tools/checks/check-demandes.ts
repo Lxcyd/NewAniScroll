@@ -34,12 +34,9 @@ async function main() {
   process.env.TURSO_NOTIFS_URL = NOTIFS;
   assert.deepEqual(await cloche(), [], "le bug : la demande est la, la cloche est vide");
   await rattrapeDemandes("moi");
-  assert.deepEqual(await cloche(), [], "moins d'une minute : `act` est peut-etre encore en train de la deposer");
-  await vieillit("un", 5 * MIN);
-  await rattrapeDemandes("moi");
-  assert.deepEqual(await cloche(), ["un"], "rattrapee");
+  assert.deepEqual(await cloche(), ["un"], "rattrapee tout de suite, sans attendre");
   const l = (await lisBoite("moi", 0))!.lignes.find((x) => x.n)!;
-  assert.ok(!l.n!.luLe && Math.abs(l.n!.creeLe - (Date.now() - 5 * MIN)) < 5000, "non lue, a l'heure de la demande");
+  assert.ok(!l.n!.luLe && Math.abs(l.n!.creeLe - Date.now()) < 5000, "non lue, a l'heure de la demande");
   const maj = l.maj;
   await rattrapeDemandes("moi");
   assert.equal((await lisBoite("moi", 0))!.lignes[0].maj, maj, "deja la : rien n'est recrit");
@@ -58,8 +55,12 @@ async function main() {
   assert.equal(await act("deux", tag(0), "request"), "out");
   await pause();
   assert.deepEqual(await cloche(), ["deux", "un"]);
-  await vieillit("deux", 5 * MIN);
+  /* La lecture et `act` en meme temps : une carte, une alerte (`pousse_le` n'est pas efface). */
+  const { notifsDb } = await import("../../lib/db/turso-notifs");
+  const n = (await notifsDb())!;
+  await n.execute("UPDATE boite SET pousse_le = 7");
   await rattrapeDemandes("moi");
+  assert.deepEqual((await n.execute("SELECT DISTINCT pousse_le FROM boite WHERE retire_le IS NULL")).rows.map((x) => Number(x.pousse_le)), [7], "pas alertee deux fois");
   assert.deepEqual(await cloche(), ["deux", "un"]);
 
   /* Acceptee ou annulee depuis la prod : la carte s'en va. */
@@ -73,6 +74,6 @@ async function main() {
   await act("trois", tag(0), "request");
   await rattrapeDemandes("moi", Date.now() + 5 * MIN);
   assert.deepEqual(await cloche(), [], "bloque : muet");
-  console.log("check-demandes : OK (prod sans base, en vol, enlevee, redemandee, acceptee, annulee, bloquee)");
+  console.log("check-demandes : OK (prod sans base, tout de suite, une seule alerte, enlevee, redemandee, acceptee, annulee, bloquee)");
 }
 main().then(() => process.exit(0), (e) => { console.error(e); process.exit(1); });

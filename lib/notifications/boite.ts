@@ -116,6 +116,7 @@ export const usePret = () => useSyncExternalStore(abonne, () => pret, () => fals
 export const quandPret = () => (pret ? Promise.resolve() : new Promise<void>((ok) => attente.add(ok)));
 
 export function recoit(r: Recu | null | undefined) {
+  luLe = Date.now();
   if (!r) return void (ferme = true);
   const e = lis();
   if (!e.uid) return;
@@ -129,6 +130,14 @@ export function recoit(r: Recu | null | undefined) {
   }
   ecris({ ...e, jusque: r.jusque, lignes: [...par.values()] });
   programme();
+}
+let luLe = 0;
+/** Relire si la derniere lecture date de plus de `ms` (et de moins de `max`). */
+export function rafraichis(ms: number, max = Infinity) {
+  const age = Date.now() - luLe;
+  if (!pret || age < ms || age > max) return;
+  luLe = Date.now(); // tout de suite : une seule demande a la fois
+  void relis();
 }
 /** Relire la boite seule, sans la synchro du compte : l'iPhone, au retour dans l'app. */
 export async function relis(): Promise<boolean> {

@@ -15,6 +15,10 @@ Le plus recent en premier. L'index general est dans `README.md`.
   carte et son alerte ; carte sans demande = enlevée ; carte enlevée à la main = ne revient pas.
 - **Reste muet** : « a accepté ta demande », quand l'acceptation se fait sur la prod. Rien en base ne dit qui avait demandé.
 - `check-demandes.ts`.
+- **Le premier essai ratait encore** (même jour) : l'onglet Amis se relit toutes les 20 s, la cloche au chargement ou toutes
+  les 5 min, et une demande de moins d'une minute était ignorée. La cloche se relit maintenant (`rafraichis`) quand les
+  demandes reçues changent, quand on l'ouvre (10 s) et au retour sur l'onglet (1 min). Plus d'attente : deux dépôts de la
+  même demande n'en font qu'un (`siNouvelle`). Essai : `SEUL=prod` dans `boite.mjs`.
 
 ## 2026-12-30 — Un compte neuf ne pouvait rien enregistrer sur son profil
 
