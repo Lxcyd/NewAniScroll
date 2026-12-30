@@ -7343,11 +7343,17 @@ html[data-dock-moyen] .as-settings-bar {
 
 /* ── Les cartes de notification ─────────────────────────────────────────── */
 /* La carte se deplie sur sa bande-annonce (PC, au survol). */
-/* La proposition d'activer, sur PC : la page floutee derriere. */
+/* La proposition d'activer et les fenetres des parametres, sur PC : tout l'ecran assombri et floute
+   derriere, panneau de droite compris, en petit comme en etendu (30/12/2026, Luc). */
 @media (hover: hover) and (pointer: fine) {
-  .as-voile-flou {
+  .as-voile-flou,
+  [data-fenetres] > .fixed.inset-0 {
     background: rgba(6, 6, 9, 0.6);
     backdrop-filter: blur(10px);
+  }
+  [data-fenetres] > .fixed.inset-0 {
+    right: 0 !important; /* sans quoi `[data-dock]` l'arrete au bord du panneau */
+    z-index: 10065 !important;
   }
 }
 /* Les filtres, chacun a la couleur de ses cartes ; ils arrivent l'un apres l'autre. */

@@ -6,6 +6,13 @@ ani.zip, Fribb).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 30/12/2026 (9) - Paramètres : tout s'assombrit et se floute derrière une fenêtre
+
+Une fenêtre ouverte depuis les paramètres n'assombrissait que la page, jamais le panneau de droite, et ne floutait rien. Son voile
+couvre maintenant tout l'écran, panneau en petit ou en étendu, avec le style de la proposition de notifications (`as-voile-flou`).
+Une seule règle, sur `[data-fenetres]` : les fenêtres du compte (suppression, inscription) y passent aussi. L'éditeur de
+raccourcis se monte seul dans la page : il reçoit `reglages`.
+
 ## 30/12/2026 (8) - Les images fixes ne tremblent plus
 
 Accueil, fiche et playlists sur PC : l'image restait en place par une animation (`translateY` = défilement) qui n'arrivait pas toujours sur la

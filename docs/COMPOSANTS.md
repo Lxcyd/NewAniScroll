@@ -111,6 +111,8 @@ variante, on l'ajoute au composant.
 - Un clic à côté ferme, sauf si un choix est obligatoire (`dismissible={false}`).
 - **Une seule fenêtre de réglages à la fois** (27/12/2026, Luc) : toute fenêtre ouverte depuis les paramètres, « i »
   compris, appelle [useUneSeule](../lib/ui/uneSeule.ts) ; la précédente se ferme.
+- **Derrière une fenêtre de réglages, tout l'écran s'assombrit et se floute** (Luc, 30/12/2026), panneau de droite
+  compris, en petit comme en étendu : il suffit de la mettre dans `<Fenetres>`, sans rien écrire.
 
 ## Panneau du bas
 

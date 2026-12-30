@@ -326,7 +326,7 @@ export default function Reglages({ panneau, onClose }: { panneau?: boolean; onCl
     );
   return (
     <>
-      <FenetreConfirme />
+      <Fenetres><FenetreConfirme /></Fenetres>
       {/* Fixed full-height left rail (desktop). Out of normal flow, so the
           content below is pushed right by a matching margin. */}
       <SettingsNav sections={SECTIONS} active={activeSection} va={va} />

@@ -324,11 +324,12 @@ function ShortcutEditorTouch({ onClose }: { onClose: () => void }) {
   );
 }
 
-export default function ShortcutEditor(props: { onClose: () => void }) {
+/** `reglages` : ouvert depuis les parametres, il passe devant leur panneau et prend leur voile. */
+export default function ShortcutEditor(props: { onClose: () => void; reglages?: boolean }) {
   return useTouchUI() ? <ShortcutEditorTouch {...props} /> : <ShortcutEditorDesktop {...props} />;
 }
 
-function ShortcutEditorDesktop({ onClose }: { onClose: () => void }) {
+function ShortcutEditorDesktop({ onClose, reglages }: { onClose: () => void; reglages?: boolean }) {
   const { t } = useTranslation();
   /* Le pas d'avance/recul est reglable, et le clavier doit le MONTRER : deux
      chevrons disent « ca saute », pas « ca saute de combien ». Le nombre suit
@@ -501,8 +502,8 @@ function ShortcutEditorDesktop({ onClose }: { onClose: () => void }) {
     <div
       role="dialog"
       aria-modal="true"
-      className="as-no-live-blur fixed inset-0 z-[9999] flex items-center justify-center px-4"
-      style={{
+      className={`as-no-live-blur fixed inset-0 flex items-center justify-center px-4 ${reglages ? "as-voile-flou z-[10065]" : "z-[9999]"}`}
+      style={reglages ? undefined : {
         // Blurred glass over the player — NOT a black sheet.
         background: "rgba(0, 0, 0, 0.45)",
         backdropFilter: "blur(20px)",

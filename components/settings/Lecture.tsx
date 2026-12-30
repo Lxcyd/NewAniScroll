@@ -68,7 +68,7 @@ export default function Lecture() {
       <Fenetres>
         <LangPreferenceModal open={ouverte === "langues"} onSave={ferme} />
         <FenetreLecteurs open={ouverte === "lecteurs"} onClose={ferme} />
-        {ouverte === "clavier" && <ShortcutEditor onClose={ferme} />}
+        {ouverte === "clavier" && <ShortcutEditor onClose={ferme} reglages />}
       </Fenetres>
     </Section>
   );

@@ -23,6 +23,7 @@ import { useUneSeule } from "@/lib/ui/uneSeule";
 import ReglagesCommuns from "./ReglagesCommuns";
 import DangerConfirmModal from "@/components/shared/DangerConfirmModal";
 import EmailCodeField from "./EmailCodeField";
+import { Fenetres } from "@/components/settings/Fenetres";
 import { BTN, BTN_ROUGE, Ligne } from "@/components/settings/Lignes";
 import ProfilVisible from "@/components/settings/ProfilVisible";
 import AppareilsConnectes from "./AppareilsConnectes";
@@ -81,11 +82,13 @@ function GuestPanel() {
           {t("auth.createAccount")}
         </button>
       </div>
+      <Fenetres>
       <AuthModal
         open={authOpen}
         onClose={() => setAuthOpen(false)}
         initialView="signup"
       />
+      </Fenetres>
     </>
   );
 }
@@ -436,6 +439,7 @@ function AccountPanel({
       {/* The password was asked just before (exige); the mailed code is asked
           here, then the same hold-to-confirm gesture as every other
           destructive action. */}
+      <Fenetres>
       <DangerConfirmModal
         open={deleting}
         title={t("auth.deleteTitle")}
@@ -465,6 +469,7 @@ function AccountPanel({
         onClose={() => setAuthOpen(false)}
         initialView="signup"
       />
+      </Fenetres>
     </>
   );
 }
