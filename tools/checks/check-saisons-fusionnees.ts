@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import {
   FUSIONS, assemble, dureeAmbigue, episodeReel, fusionDe, numeroAffiche, numeroReuni, partieDe,
-  regroupeSaisons, sourceImages, totalAffiche, versionImages, voisinAilleurs,
+  regroupeSaisons, sourceImages, totalAffiche, versionFiche, versionImages, voisinAilleurs,
 } from "@/lib/anilist/saisonsFusionnees";
 
 const [A, B, C] = [190327, 210482, 220622];
@@ -46,4 +46,6 @@ assert.equal(partieDe(B), null);
 assert.equal(numeroAffiche(21, 1100), 1100);
 assert.equal(sourceImages(B)?.decalage, 1, "notre episode 1 est l'episode 2 de TMDB");
 assert.equal(versionImages(21), "");
+assert.equal(versionFiche(21), "");
+for (const id of [A, B, C, 14719, 146722]) assert.equal(versionFiche(id), ":f1", "sa fiche gardee porte la liste des saisons");
 console.log("check-saisons-fusionnees : OK");

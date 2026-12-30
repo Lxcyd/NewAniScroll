@@ -23,6 +23,8 @@ fois toutes les 2 h, et un titre lent n'efface plus les images des autres.
   source et le décalage (+1, et +12 pour la partie 2). Caches renouvelés pour ces fiches seulement (`versionImages`).
 - MAL n'a qu'une fiche (61469) pour les deux : titres et notes suivent déjà la numérotation 1-12. En revanche nos durées par lecteur
   se mélangent sur l'épisode 1 (`dureeAmbigue`) : la liste montre alors l'estimation d'AniList.
+- **Piège** : la fiche est aussi gardée toute faite (Redis `fentry`, 24 h, et le bord), liste des saisons comprise. Dev et prod partagent
+  Redis : `versionFiche` donne leur propre clé aux fiches JoJo, sinon la prod y remettrait les saisons 8 et 9.
 - Contrôle : `tools/checks/check-saisons-fusionnees.ts`.
 
 ## 30/12/2026 (5) - Fiche : les amis qui regardent cet anime

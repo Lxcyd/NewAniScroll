@@ -21,6 +21,7 @@
 import { P, type Prio, bump, schedule } from "@/lib/fiche/scheduler";
 import { getLang } from "@/lib/i18n/languagePref";
 import { FRANCHISE_TREE_V } from "@/lib/anilist/franchiseTreeVersion";
+import { versionFiche } from "@/lib/anilist/saisonsFusionnees";
 import { primeTranslation } from "@/lib/i18n/useTranslatedText";
 import { primeBannerTone } from "@/lib/color/navContrast";
 import { primeTree } from "@/lib/anilist/treePrime";
@@ -152,7 +153,7 @@ export function loadFiche(
     if (ready.has(id)) return ready.get(id);
     if (vue) visibleCount++;
     else if (fromView) pageCount++;
-    const r = await fetch(`/api/v2/fiche/${id}?lang=${lang}&v=${FICHE_V}`);
+    const r = await fetch(`/api/v2/fiche/${id}?lang=${lang}&v=${FICHE_V}${versionFiche(id)}`);
     if (r.status === 404) {
       missing.add(id); // ancienne forme, encore au bord une minute
       return null;

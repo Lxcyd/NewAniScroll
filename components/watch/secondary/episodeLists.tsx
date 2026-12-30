@@ -638,6 +638,9 @@ export default function EpisodeLists({
     [fusion, carteDeLaFiche, reunis],
   );
   const reelDe = (item: any): Reel => item.reel ?? { id: Number(info?.id), num: item.number };
+  /* En passant d'une fiche a l'autre, `info` change un rendu avant les episodes : le meme id
+     d'episode se trouve alors sur deux lignes, et React en laisse une collee. */
+  const cleDe = (item: any) => (item.reel ? item.number : item.id);
 
   /* Positions sauvegardees de CET anime (lib/watch/progress.ts), une lecture
      pour toute la liste. Elles portent aussi la duree reelle mesuree par le
@@ -1499,7 +1502,7 @@ export default function EpisodeLists({
               const f = factsFor(item);
               return (
                 <Link
-                  key={item.id}
+                  key={cleDe(item)}
                   href={hrefFor(item)}
                   title={f.title}
                   data-playing={f.playing ? "" : undefined}
@@ -1538,7 +1541,7 @@ export default function EpisodeLists({
               const f = factsFor(item);
               return (
                 <Link
-                  key={item.id}
+                  key={cleDe(item)}
                   href={hrefFor(item)}
                   title={f.title}
                   data-playing={f.playing ? "" : undefined}
@@ -1613,7 +1616,7 @@ export default function EpisodeLists({
                    garde l'accent, a la meme epaisseur. Restent son curseur par
                    defaut et son clic mort. */
                 <Link
-                  key={item.id}
+                  key={cleDe(item)}
                   href={hrefFor(item)}
                   data-playing={f.playing ? "" : undefined}
                   onClick={clicFor(item, f.playing)}

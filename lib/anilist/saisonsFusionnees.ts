@@ -16,7 +16,7 @@
 export type Membre = {
   id: number;
   episodes: number;
-  /** Minutes par episode, chez AniList. */
+  /** Minutes par episode : AniList, sauf 190327 (il dit 47, la video fait 48:44). */
   duree: number;
 };
 
@@ -29,6 +29,8 @@ export type Fusion = {
   principale: number;
   /** Les parties suivantes de la MEME saison, chacune sur sa ligne. */
   parties: { id: number; partie: number }[];
+  /** Les autres saisons de la franchise : leur fiche montre la meme liste. */
+  soeurs: number[];
 };
 
 export const FUSIONS: Fusion[] = [
@@ -36,11 +38,12 @@ export const FUSIONS: Fusion[] = [
     saison: 7,
     titre: "STEEL BALL RUN JoJo's Bizarre Adventure",
     membres: [
-      { id: 190327, episodes: 1, duree: 47 },
+      { id: 190327, episodes: 1, duree: 49 },
       { id: 210482, episodes: 11, duree: 23 },
     ],
     principale: 210482,
     parties: [{ id: 220622, partie: 2 }],
+    soeurs: [14719, 20474, 20799, 21450, 102883, 131942, 146722],
   },
 ];
 
@@ -58,6 +61,12 @@ export const sourceImages = (id: number) => IMAGES[id] ?? null;
 /** A coller aux cles de cache des images : a monter quand IMAGES change. Vide ailleurs, le
  *  reste du catalogue garde ses caches. */
 export const versionImages = (id: number | string) => (IMAGES[Number(id)] ? ":f1" : "");
+
+/** A coller aux cles des fiches GARDEES TOUTES FAITES (Redis `fentry`, bord) : elles portent
+ *  la liste des saisons. Dev et prod partagent Redis, donc une prod restee sur l'ancien code y
+ *  remettrait l'ancienne liste. A monter quand FUSIONS change. */
+export const versionFiche = (id: number | string) =>
+  FUSIONS.some((f) => [...f.membres, ...f.parties].some((m) => m.id === Number(id)) || f.soeurs.includes(Number(id))) ? ":f1" : "";
 
 /** La saison reunie dont cette fiche est un morceau, ou null. */
 export const fusionDe = (id: unknown): Fusion | null =>

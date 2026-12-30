@@ -7,7 +7,7 @@
  * sans dépendance lourde : le surveillant l'importe hors du site.
  */
 import { FRANCHISE_TREE_V } from "@/lib/anilist/franchiseTreeVersion";
-import { versionImages } from "@/lib/anilist/saisonsFusionnees";
+import { versionFiche, versionImages } from "@/lib/anilist/saisonsFusionnees";
 
 /** La forme d'une fiche préchargée (lib/anime/ficheEntries.ts). */
 export const FICHE_V = 2;
@@ -19,7 +19,7 @@ export const FICHE_V = 2;
 export const PAGE_KEY = (id: number) => `anime:v6:${id}`;
 
 /** Redis : la fiche préchargée, par langue. */
-export const FENTRY_KEY = (lang: string, id: number) => `fentry:v${FICHE_V}.${FRANCHISE_TREE_V}:${lang}:${id}`;
+export const FENTRY_KEY = (lang: string, id: number) => `fentry:v${FICHE_V}.${FRANCHISE_TREE_V}:${lang}:${id}${versionFiche(id)}`;
 
 /** Redis : l'arbre de franchise (lib/anilist/franchiseTree.ts). */
 export const FTREE_KEY = (id: number) => `ftree:v${FRANCHISE_TREE_V}:${id}`;
