@@ -17,6 +17,8 @@ Le plus recent en premier. L'index general est dans `README.md`.
   Ansembed et Vidmoly 480/1080 (une fois 480/900) ; Megaplay 1080 seul sur ces deux-la, 480/720/1080 sur d'autres ; Frembed 1080
   seul (Frieren, l'autre n'y est pas). AniZone a desormais « Qualite » : master remonte avec la seule voulue, gardee pour l'onglet.
   Pas sur Safari (master d'origine).
+- **Megaplay demarrait en arabe** : ses sous-titres n'ont pas de code de langue, tous passaient pour de l'anglais et le premier
+  gagnait. Le code se lit maintenant dans le nom (`lib/watch/langueSousTitres.ts`).
 
 ## 30/12/2026 (10) - Audit de la page : attentes, erreurs, comportements
 

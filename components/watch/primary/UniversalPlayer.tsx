@@ -5,6 +5,7 @@ import { agrandis, demandeDiffusion, installe, poseTraduction, prendsDerniere, p
 import SurLaTele from "@/components/tele/SurLaTele";
 import { Curseur } from "@/components/shared/Curseur";
 import { SettingsActionRow, SettingsRadioRow, SettingsToggleRow, TogglePill } from "./settingsRows";
+import { codeLangue } from "@/lib/watch/langueSousTitres";
 import MenuSousTitres, { pisteARallumer } from "./MenuSousTitres";
 import { PLAYER_DEFAULT_VOLUME, volumeDuTelephone } from "@/lib/prefs/playerVolumeDefault";
 import "@vidstack/react/player/styles/default/theme.css";
@@ -6715,7 +6716,7 @@ export default function UniversalPlayer({
               ? url
               : proxied(url, bestStream!.referer || streamData?.referer),
             label: s.label || s.language || "Subtitle",
-            language: s.language || "en",
+            language: s.language || codeLangue(s.label) || "en",
             kind: (s.kind as any) || "subtitles",
             default: s.default,
             type: s.type,
