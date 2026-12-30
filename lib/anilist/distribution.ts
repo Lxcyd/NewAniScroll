@@ -1,8 +1,9 @@
 /**
  * OU APPARAIT UN PERSONNAGE, QUI UN COMEDIEN A DOUBLE (FenetrePerso ; Luc, 30/12/2026).
  *
- * Lu du navigateur, au clic : ni Vercel ni Turso. 25 lignes par page, le plafond d'AniList. Les reponses restent
- * en memoire le temps de la visite ; un echec n'est jamais garde.
+ * Lu du navigateur, au clic : ni Vercel ni Turso. AniList rend 25 lignes par page et 30 demandes par minute : on lit
+ * donc 8 pages PAR DEMANDE (200 lignes ; 8 alias du meme champ, son plafond). Yuuki Kaji, 516 roles : 3 demandes au
+ * lieu de 21. Les reponses restent en memoire le temps de la visite ; un echec n'est jamais garde.
  */
 import { ANILIST_ENDPOINT } from "./endpoint";
 
@@ -41,6 +42,17 @@ function demande(query: string, variables: Record<string, unknown>): Promise<any
 }
 
 const ANIME = "id type isAdult format seasonYear startDate { year } title { romaji english native userPreferred }";
+/** Le lot `n` (1, 2…) d'un champ : ses 8 pages en une demande. */
+const LOT = 8;
+const lot = (champ: string, args: string, n: number, edges: string) =>
+  Array.from({ length: LOT }, (_, i) => {
+    const p = (n - 1) * LOT + i + 1;
+    return `p${i}: ${champ}(${args}, perPage: 25, page: ${p}) { pageInfo { hasNextPage } edges { ${edges} } }`;
+  }).join(" ");
+const lisLot = (o: any): { edges: any[]; suite: boolean } => {
+  const pages = Array.from({ length: LOT }, (_, i) => o?.[`p${i}`]);
+  return { edges: pages.flatMap((p) => p?.edges ?? []), suite: !!pages[LOT - 1]?.pageInfo?.hasNextPage };
+};
 const image = (u?: string | null) => (u && !/\/default\.(jpg|png)$/.test(u) ? u : null);
 const ligne = (n: any): Omit<Apparition, "image"> => ({
   id: n.id,
@@ -52,21 +64,20 @@ const ligne = (n: any): Omit<Apparition, "image"> => ({
 /** Les animes d'un personnage, du plus ancien au plus recent. */
 export async function animesDuPersonnage(perso: number, page: number): Promise<Page> {
   const d = await demande(
-    `query ($id: Int, $page: Int) { Character(id: $id) { media(type: ANIME, sort: START_DATE, perPage: 25, page: $page) {
-      pageInfo { hasNextPage } edges { node { ${ANIME} coverImage { large } } } } } }`,
-    { id: perso, page },
+    `query ($id: Int) { Character(id: $id) { ${lot("media", "type: ANIME, sort: START_DATE", page, `node { ${ANIME} coverImage { large } }`)} } }`,
+    { id: perso },
   );
-  const m = d.Character?.media;
+  const { edges, suite } = lisLot(d.Character);
   return {
-    lignes: (m?.edges ?? [])
-      .filter((e: any) => e?.node && !e.node.isAdult)
-      .map((e: any) => ({ ...ligne(e.node), image: e.node.coverImage?.large ?? null })),
-    suite: !!m?.pageInfo?.hasNextPage,
+    lignes: edges
+      .filter((e) => e?.node && !e.node.isAdult)
+      .map((e) => ({ ...ligne(e.node), image: e.node.coverImage?.large ?? null })),
+    suite,
   };
 }
 
 /**
- * L'identifiant du comedien : notre base n'a que son nom et sa photo. On le lit chez le personnage, d'abord pour
+ * L'identifiant du comedien, quand notre base ne l'a pas encore (releve d'avant le 30/12/2026) : on le lit chez le personnage, d'abord pour
  * l'anime de la fiche, sinon dans un autre ou le meme nom le double. `null` : introuvable.
  */
 async function comedien(perso: number, anime: number, langue: Langue, nom: string): Promise<number | null> {
@@ -87,25 +98,24 @@ async function comedien(perso: number, anime: number, langue: Langue, nom: strin
 /** Les personnages d'un comedien, les animes les plus connus d'abord. Un personnage peut revenir : l'appelant
     n'en garde qu'un. */
 export async function personnagesDuComedien(
-  de: { perso: number; anime: number; langue: Langue; nom: string },
+  de: { perso: number; anime: number; langue: Langue; nom: string; id?: number },
   page: number,
 ): Promise<Page> {
-  const id = await comedien(de.perso, de.anime, de.langue, de.nom);
+  const id = de.id ?? (await comedien(de.perso, de.anime, de.langue, de.nom));
   if (id == null) return { lignes: [], suite: false };
   const d = await demande(
-    `query ($id: Int, $page: Int) { Staff(id: $id) { characterMedia(sort: POPULARITY_DESC, perPage: 25, page: $page) {
-      pageInfo { hasNextPage } edges { node { ${ANIME} } characters { id name { full } image { large } } } } } }`,
-    { id, page },
+    `query ($id: Int) { Staff(id: $id) { ${lot("characterMedia", "sort: POPULARITY_DESC", page, `node { ${ANIME} } characters { id name { full } image { large } }`)} } }`,
+    { id },
   );
-  const m = d.Staff?.characterMedia;
+  const { edges, suite } = lisLot(d.Staff);
   return {
-    lignes: (m?.edges ?? [])
-      .filter((e: any) => e?.node?.type === "ANIME" && !e.node.isAdult)
-      .flatMap((e: any) =>
+    lignes: edges
+      .filter((e) => e?.node?.type === "ANIME" && !e.node.isAdult)
+      .flatMap((e) =>
         (e.characters ?? [])
           .filter((c: any) => c?.id && c.id !== de.perso)
           .map((c: any) => ({ ...ligne(e.node), image: image(c.image?.large), perso: { id: c.id, nom: c.name?.full || "?" } })),
       ),
-    suite: !!m?.pageInfo?.hasNextPage,
+    suite,
   };
 }

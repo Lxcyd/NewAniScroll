@@ -230,7 +230,7 @@ export default function CharactersTab({ info }: Props) {
                   vue: voix ? "voix" : "personnages",
                   anime: Number(info.id),
                   perso: { id: e.node.id, nom, image: e.node.image?.large, role: roleLabel(role), principal: role === "MAIN" },
-                  voix: v && { nom: v.name.full || "?", image: photo, langue: parlee },
+                  voix: v && { id: v.id, nom: v.name.full || "?", image: photo, langue: parlee },
                 });
                 setOuverte(true);
               }}

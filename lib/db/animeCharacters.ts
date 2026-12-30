@@ -12,7 +12,7 @@ import { getTursoClient } from "./turso";
  * retombe alors sur l'ancien chemin.
  */
 
-type Voix = [nom: string, photo?: string];
+type Voix = [nom: string, photo?: string | null, id?: number];
 type Stored = {
   i: number; n: string; r: "M" | "S" | "B"; f?: string; l?: string; m?: string;
   /** Qui le double, en japonais et en français (30/12/2026). */
@@ -25,9 +25,9 @@ const ROLE = { M: "MAIN", S: "SUPPORTING", B: "BACKGROUND" } as const;
 
 function toVoice(language: "JAPANESE" | "FRENCH", v?: Voix) {
   if (!v) return [];
-  const [full, photo] = v;
+  const [full, photo, id] = v;
   const large = photo ? (photo.startsWith("http") ? photo : CDN_VOIX + photo) : null;
-  return [{ language, name: { full }, image: { large } }];
+  return [{ id, language, name: { full }, image: { large } }];
 }
 
 /** Au format des `edges` d'AniList, celui que l'onglet Personnages lit déjà. */

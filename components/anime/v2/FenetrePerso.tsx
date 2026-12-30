@@ -11,7 +11,7 @@ export type Choisi = {
   vue: "personnages" | "voix";
   anime: number;
   perso: { id: number; nom: string; image?: string | null; role: string; principal: boolean };
-  voix: { nom: string; image?: string | null; langue: Langue } | null;
+  voix: { id?: number; nom: string; image?: string | null; langue: Langue } | null;
 };
 
 const initiales = (nom: string) =>
@@ -54,7 +54,7 @@ function Liste({ c, onClose }: { c: Choisi; onClose: () => void }) {
     const n = page + 1;
     const p =
       c.vue === "voix" && c.voix
-        ? personnagesDuComedien({ perso: c.perso.id, anime: c.anime, langue: c.voix.langue, nom: c.voix.nom }, n)
+        ? personnagesDuComedien({ perso: c.perso.id, anime: c.anime, langue: c.voix.langue, nom: c.voix.nom, id: c.voix.id }, n)
         : animesDuPersonnage(c.perso.id, n);
     p.then(
       (r) => {

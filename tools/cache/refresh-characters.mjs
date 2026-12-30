@@ -114,7 +114,7 @@ async function aniRequest(query, variables, attempt = 1) {
   return json.data;
 }
 
-const VOIX = "{ name { full } image { large } }";
+const VOIX = "{ id name { full } image { large } }";
 const EDGES = `pageInfo { hasNextPage } edges { role node { id name { full } image { large medium } }
   ja: voiceActors(language: JAPANESE) ${VOIX} fr: voiceActors(language: FRENCH) ${VOIX} }`;
 const pages = (first, n) =>
@@ -129,8 +129,9 @@ const query = (first, n) =>
    { i: id, n: nom, r: "M"|"S"|"B" (rôle), f: fichier } — `f` quand les deux
    tailles d'AniList ont le même nom de fichier (le cas normal), sinon les deux
    URL entières `l` et `m`. Les voix : `vj` (japonais) et `vf` (français), un
-   tableau [nom, photo?] — le fichier, ou l'URL entière hors du dossier
-   habituel ; rien quand AniList n'a pas de photo. Relu par lib/db/animeCharacters.ts. */
+   tableau [nom, photo, id] — le fichier, ou l'URL entière hors du dossier
+   habituel ; `null` quand AniList n'a pas de photo. `id` : la fiche du comédien,
+   pour lire ses autres rôles sans le chercher. Relu par lib/db/animeCharacters.ts. */
 const CDN = "https://s4.anilist.co/file/anilistcdn/character/";
 const ROLE = { MAIN: "M", SUPPORTING: "S", BACKGROUND: "B" };
 const CDN_VOIX = "https://s4.anilist.co/file/anilistcdn/staff/large/";
@@ -139,8 +140,8 @@ function voix(list) {
   const v = list?.[0];
   if (!v?.name?.full) return null;
   const url = v.image?.large || "";
-  if (!url || /\/default\.(jpg|png)$/.test(url)) return [v.name.full];
-  return [v.name.full, url.startsWith(CDN_VOIX) ? url.slice(CDN_VOIX.length) : url];
+  if (!url || /\/default\.(jpg|png)$/.test(url)) return [v.name.full, null, v.id];
+  return [v.name.full, url.startsWith(CDN_VOIX) ? url.slice(CDN_VOIX.length) : url, v.id];
 }
 function compact(e) {
   const n = e?.node;

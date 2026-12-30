@@ -15,7 +15,8 @@ et en français quand AniList l'a. `anime_characters` garde maintenant les voix 
 
 La carte qui se retourne au survol a été essayée puis refusée (30/12). À la place, un clic ouvre une fenêtre (`FenetrePerso`) : le personnage et sa
 voix en bannière, puis les animés du personnage ou les autres rôles du comédien. AniList est lu du navigateur au clic (`lib/anilist/distribution.ts`) :
-ni Vercel ni Turso. Notre base n'a pas l'identifiant du comédien ; il est retrouvé par le personnage et le nom.
+ni Vercel ni Turso. 8 pages par demande (son plafond d'alias) : Yuuki Kaji, 516 rôles, passe de 21 demandes à 3 ; à 25 lignes par demande, descendre
+jusqu'en bas atteignait la limite de 30 par minute. Le relevé garde aussi l'identifiant du comédien ; d'ici là, il est retrouvé par le personnage et le nom.
 À gauche de la bannière, celui de la section d'où l'on vient ; bas en dégradé, bord des photos net, page floutée derrière sur PC (`as-voile-flou`).
 
 ## 30/12/2026 (10) - Rien ne défile derrière une fenêtre
