@@ -36,6 +36,8 @@ await ev(`${tuile}.scrollIntoView({ block: "center" }), next.router.prefetch(${t
 let fautes = 0;
 const mesure = async (nom, sel) => {
   await dors(120);
+  // Le site enleve un vol fige au bout de 12 s (`filet`, envol.ts) : la suite n'est plus mesurable.
+  if (!(await ev(`!!document.querySelector("${sel}")`))) return console.log("saute", nom);
   const [x, l, bas] = await ev(`(() => { const r = document.querySelector("${sel}").getBoundingClientRect(); return [r.x, r.width, r.bottom] })()`);
   const png = Buffer.from((await cdp("Page.captureScreenshot", { format: "png" })).data, "base64");
   if (caps) writeFileSync(join(caps, `bord-${W}-${nom}.png`), png);

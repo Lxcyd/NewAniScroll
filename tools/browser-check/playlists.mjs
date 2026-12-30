@@ -14,7 +14,7 @@ let tab; for (let i = 0; i < 60 && !tab; i++) { await dors(250); tab = await fet
 const ws = new WebSocket(tab.webSocketDebuggerUrl); await new Promise((r) => (ws.onopen = r));
 let n = 0; const wait = new Map(), errs = [];
 const cdp = (method, params = {}) => new Promise((res) => { wait.set(++n, res); ws.send(JSON.stringify({ id: n, method, params })); });
-ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id) wait.get(d.id)?.(d.result ?? d); else if (d.method === "Runtime.exceptionThrown") errs.push(d.params.exceptionDetails?.exception?.description?.slice(0, 300)); };
+ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id) wait.get(d.id)?.(d.result ?? d); /* Le service worker garde « HeadlessChrome » : Cloudflare le refuse, ce n'est pas une erreur du site. */ else if (d.method === "Runtime.exceptionThrown" && !/ServiceWorker/.test(d.params.exceptionDetails?.exception?.description)) errs.push(d.params.exceptionDetails?.exception?.description?.slice(0, 300)); };
 const ev = async (expression) => { const r = await cdp("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true }); return r.exceptionDetails ? "EXC " + r.exceptionDetails.exception?.description : r.result?.value; };
 const photo = async (nom) => { if (!caps) return; const c = await Promise.race([cdp("Page.captureScreenshot", { format: "jpeg", quality: 80 }), dors(4000)]); if (!c?.data) return; writeFileSync(join(caps, `${nom}-${W}.jpg`), Buffer.from(c.data, "base64")); };
 await cdp("Runtime.enable"); await cdp("Page.enable");
@@ -40,6 +40,7 @@ const { OUVRE, CHERCHE } = process.env;
 if (OUVRE) await ev(`document.querySelector("#${OUVRE} h2 button").click()`);
 if (CHERCHE) await ev(`(() => { const c = document.querySelector(".as-pl-cherche input"); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(c, ${JSON.stringify(CHERCHE)}); c.dispatchEvent(new Event("input", { bubbles: true })); })()`);
 await dors(400);
+if ((OUVRE && !(await ev(`!!document.querySelector("#${OUVRE} .as-pl-cat-bas")`))) || (CHERCHE && (await ev(`document.querySelectorAll("[data-rangee=recherche] .as-tuile").length > 0`)) !== true)) { console.log("RATE OUVRE ou CHERCHE sans effet"); chrome.kill(); process.exit(1); }
 // Une categorie reduite cache ses dernieres tuiles : seulement celles qu'on voit.
 await ev(`window.__vues = () => [...document.querySelectorAll("[data-playlist]")].filter((e) => e.getBoundingClientRect().width > 0)`);
 const choisie = await ev(`(() => { const t = (__vues()[+(${JSON.stringify(process.env.TUILE || "20")})]); t.scrollIntoView({ block: "center" }); return t.dataset.playlist })()`); await dors(700);
