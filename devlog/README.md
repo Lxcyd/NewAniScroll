@@ -76,7 +76,7 @@ construit depuis `git log --since=<derniere release>`.
 
 | Domaine | Fichier | Entrees | Couvre |
 | --- | --- | --: | --- |
-| Apercu au survol & bandes-annonces | [`devlog/preview.md`](preview.md) | 33 | carte de survol, trailer, lumiere d'ambiance, blocage YouTube |
+| Apercu au survol & bandes-annonces | [`devlog/preview.md`](preview.md) | 34 | carte de survol, trailer, lumiere d'ambiance, blocage YouTube |
 | Lecteur video & lecteurs distants | [`devlog/player.md`](player.md) | 59 | raccourcis, toasts, autoplay, plein ecran, w2g, lecteurs distants |
 | Detecteur OP/ED | [`devlog/oped.md`](oped.md) | 14 | tools/opening-detector (v1) et opening-detector-v2, replis, audits, lots de mesure |
 | Pages, saisons, relations & sources de donnees | [`devlog/site.md`](site.md) | 51 | saisons, graphe de franchise, hero, navbar, TMDB/fanart/ani.zip |
@@ -151,6 +151,7 @@ construit depuis `git log --since=<derniere release>`.
 
 ### Apercu au survol & bandes-annonces — [`devlog/preview.md`](preview.md)
 
+- 2026-12-30 — L'aperçu ne s'ouvre plus en défilant (molette, pavé tactile, carrousel) : seul un vrai mouvement de souris l'arme, 6 px après un défilement
 - 2026-12-20 — La bande-annonce démarre avant que la carte s'ouvre : image à 332 ms au lieu de 1 414 (dev) ; vidéo lancée cachée dès 80 ms de survol, un `else` la cachait ~650 ms de trop, seconde piste pour les retours, lueur chargée après l'image
 - 2026-09-24 — En pause, la lumière gardait les couleurs d'autres scènes : le lecteur visible se met en pause TOUT SEUL quand le son est refusé (visiteur sans clic), la copie floutée muette continuait ; elle suit désormais l'état rapporté, pas seulement nos ordres
 - 2026-09-21 — Le son du trailer qui continuait en fond sans carte : un `pauseVideo` avalé par un chargement, puis `reveal()` (et son `unMute`) appelé par le listener sans carte ouverte

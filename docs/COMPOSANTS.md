@@ -122,6 +122,14 @@ variante, on l'ajoute au composant.
 
 - **« Regarder » d'abord, « Info » ensuite**, partout (Luc, 26/12/2026).
 
+## Aperçu au survol (PC)
+
+[HoverPreviewProvider](../components/shared/HoverPreview/HoverPreviewProvider.tsx), un seul pour toutes les affiches du site.
+
+- **Seule la main l'ouvre** (Luc, 30/12/2026) : on déplace la souris, elle s'arrête sur une affiche, puis le délai
+  habituel. Un défilement (molette, pavé tactile, carrousel) n'ouvre jamais rien, même s'il s'arrête sur une affiche.
+- **Après un défilement, il faut rebouger la souris** de plus de 6 px (`REPRISE_PX`), même sur la même affiche.
+
 ## Affiche en grand (au doigt)
 
 - [AfficheEnGrand](../components/mobile/AfficheEnGrand.tsx) : grandit depuis sa place et y retourne, coins arrondis tout du long. Plusieurs images à parcourir : [ImageViewer](../components/mobile/ImageViewer.tsx).

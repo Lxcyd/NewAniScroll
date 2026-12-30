@@ -6,6 +6,22 @@ embed nu, geo-blocage).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 2026-12-30 — L'aperçu ne s'ouvre plus en défilant
+
+Une affiche qui glisse sous un curseur immobile envoie un `pointerover`, et c'est
+lui qui lançait le compte à rebours : s'arrêter de défiler sur une affiche
+ouvrait sa carte. `pointerover` ne fait plus que noter l'affiche (`candidate`) ;
+seul un `pointermove` qui a vraiment déplacé le curseur l'arme.
+
+- `wheel`, ou un `scroll` qui emporte l'affiche visée, annule l'attente et la
+  vidéo préparée (`freeze`).
+- Ensuite il faut plus de 6 px pour réarmer : lever les doigts du pavé tactile
+  fait trembler le curseur. Valeur choisie sans mesure, à ajuster à l'usage.
+- Carte ouverte puis défilement : elle suit la page, et se ferme quand une autre
+  affiche arrive sous le curseur.
+
+Essai : `tools/browser-check/survol-defilement.mjs`.
+
 ## 2026-12-20 — La bande-annonce démarre avant que la carte s'ouvre
 
 **Mesuré sur dev** (`tools/browser-check/apercu-trailer.mjs`, vrai survol, Chrome

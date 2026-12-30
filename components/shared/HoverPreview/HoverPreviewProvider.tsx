@@ -34,6 +34,11 @@ import { prepareTrailer } from "./stageStore";
  * travelling across one — but not in length. The length is the viewer's now:
  * see `lib/prefs/previewPrefs.ts`, which also holds the reasoning that used to
  * live here and sets the floor of the range.
+ *
+ * SEULE LA MAIN OUVRE LA CARTE (Luc, 30/12/2026). Une affiche amenée sous un
+ * curseur immobile par la molette, le pavé tactile ou un carrousel n'est pas un
+ * survol : `pointerover` se contente de la noter, et c'est un vrai déplacement
+ * de la souris (`pointermove`) qui lance le compte à rebours.
  */
 
 /** Below this the popup would cover most of the viewport — not worth showing. */
@@ -46,6 +51,13 @@ const MIN_VIEWPORT_WIDTH = 1024;
  * qu'une souris qui traverse une rangée ne charge rien.
  */
 const PREPARE_MS = 80;
+
+/**
+ * Déplacement exigé après un défilement avant qu'un survol compte de nouveau.
+ * Lever deux doigts du pavé tactile fait trembler le curseur d'un ou deux
+ * pixels : sans cette marge, la carte s'ouvrirait à la fin du défilement.
+ */
+const REPRISE_PX = 6;
 
 type OpenState = {
   id: number;
@@ -167,6 +179,16 @@ export default function HoverPreviewProvider() {
     let pendingEl: HTMLElement | null = null;
     /** Last pointer position seen, so a re-fired event at rest isn't movement. */
     let lastPos: { x: number; y: number } | null = null;
+    /** L'affiche sous le curseur, qui attend un vrai mouvement pour s'armer. */
+    let candidate: HTMLElement | null = null;
+    /** Où était le curseur au dernier défilement ; null dès que la main a repris. */
+    let repos: { x: number; y: number } | null = null;
+
+    /** La main a-t-elle déplacé le curseur, ou est-ce la page qui a glissé ? */
+    const aBouge = (p: PointerEvent) => {
+      if (repos) return Math.hypot(p.clientX - repos.x, p.clientY - repos.y) > REPRISE_PX;
+      return !!lastPos && (lastPos.x !== p.clientX || lastPos.y !== p.clientY);
+    };
     /**
      * A button is down somewhere on the page.
      *
@@ -214,6 +236,7 @@ export default function HoverPreviewProvider() {
     };
 
     const close = () => {
+      candidate = null;
       cancel();
       unprepare();
       // The card has a dialog of its own open — reaching for it means leaving
@@ -234,7 +257,16 @@ export default function HoverPreviewProvider() {
       });
     };
 
-    /** (Re)start the countdown for `el`. Called on arrival and on every move. */
+    /** La page défile : l'attente en cours tombe, il faudra rebouger la souris. */
+    const freeze = (pos: { x: number; y: number } | null) => {
+      repos = pos;
+      if (!pendingEl) return;
+      candidate = pendingEl;
+      cancel();
+      unprepare();
+    };
+
+    /** (Re)start the countdown for `el`. Called on every move of the hand. */
     const armCountdown = (el: HTMLElement) => {
       if (timer) clearTimeout(timer);
       pendingEl = el;
@@ -336,16 +368,24 @@ export default function HoverPreviewProvider() {
 
     const onPointerOver = (e: Event) => {
       syncPressed(e);
+      const p = e as PointerEvent;
+      // Curseur déjà posé au chargement : sa position n'est pas un mouvement.
+      if (!lastPos) lastPos = { x: p.clientX, y: p.clientY };
       const node = e.target as Element | null;
       if (!node || typeof node.closest !== "function") return;
       // Inside the popup itself — that's still "hovering the preview".
       if (node.closest("[data-preview-popup]")) {
+        candidate = null;
         cancel();
         return;
       }
       const anchor = anchorAt(e.target);
-      if (anchor) arm(anchor, e);
-      else close();
+      if (!anchor) return close();
+      // Une AUTRE affiche a glissé sous un curseur immobile : ce qui était
+      // ouvert ou en attente ne vaut plus, et elle-même n'ouvre rien.
+      if (!aBouge(p) && anchor !== pendingEl && anchor !== openRef.current?.el) close();
+      // Le `pointermove` qui suit un vrai déplacement l'arme aussitôt.
+      candidate = anchor;
     };
 
     // Every move restarts the countdown, so the card only opens once the pointer
@@ -367,16 +407,26 @@ export default function HoverPreviewProvider() {
          Uniquement sur la TRANSITION, pour ne pas rouvrir une carte que la
          touche Échap vient de fermer. */
       if (wasPressed && !pressed && !pendingEl && !openRef.current) {
-        const under = anchorAt(e.target);
-        if (under) arm(under, e);
+        candidate = anchorAt(e.target);
       }
       const p = e as PointerEvent;
-      const moved = !lastPos || lastPos.x !== p.clientX || lastPos.y !== p.clientY;
+      const moved = aBouge(p);
       lastPos = { x: p.clientX, y: p.clientY };
-      if (!pendingEl || !moved) return;
-      if (anchorAt(e.target) !== pendingEl) return;
-      armCountdown(pendingEl);
+      if (!moved) return;
+      repos = null;
+      if (pressed) return;
+      const under = anchorAt(e.target);
+      if (candidate && candidate === under) {
+        candidate = null;
+        arm(under, e);
+      } else if (pendingEl && pendingEl === under) {
+        armCountdown(pendingEl);
+      }
     };
+
+    // Molette et pavé tactile. Écouté en plus de `scroll` : certaines rangées
+    // changent de carte à la molette sans rien faire défiler.
+    const onWheel = (e: WheelEvent) => freeze({ x: e.clientX, y: e.clientY });
 
     // The card travels with the page.
     //
@@ -393,7 +443,9 @@ export default function HoverPreviewProvider() {
     // least to spare. The card moves itself now (see PreviewCard), and `rect` is
     // kept in step for whatever renders next.
     let raf = 0;
-    const onScroll = () => {
+    const onScroll = (e: Event) => {
+      // Inertie, clavier, flèches d'un carrousel : l'affiche visée s'en va.
+      if (pendingEl && (e.target as Node | null)?.contains?.(pendingEl)) freeze(lastPos);
       if (raf || !openRef.current) return;
       raf = requestAnimationFrame(() => {
         raf = 0;
@@ -449,6 +501,7 @@ export default function HoverPreviewProvider() {
     window.addEventListener("dragend", onPointerUp, true);
     window.addEventListener("drop", onPointerUp, true);
     document.addEventListener("scroll", onScroll, true);
+    document.addEventListener("wheel", onWheel, { capture: true, passive: true });
     document.addEventListener("keydown", onKey);
     // Pointer left the window entirely — no further pointerover will arrive.
     document.addEventListener("mouseleave", close);
@@ -466,6 +519,7 @@ export default function HoverPreviewProvider() {
       window.removeEventListener("dragend", onPointerUp, true);
       window.removeEventListener("drop", onPointerUp, true);
       document.removeEventListener("scroll", onScroll, true);
+      document.removeEventListener("wheel", onWheel, true);
       if (raf) cancelAnimationFrame(raf);
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("mouseleave", close);
