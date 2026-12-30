@@ -3708,11 +3708,6 @@
       "pop": "Popularité",
       "recents": "Plus récents"
     },
-    "familles": {
-      "genres": "Genres",
-      "envies": "Envies",
-      "themes": "Thèmes",
-      "studios": "Studios",
     "allerA": "Aller à une catégorie",
     "famillesSous": {
       "genres": "Le ton et le rythme que tu cherches.",
@@ -3723,6 +3718,11 @@
       "plateformes": "Ce que chaque service propose.",
       "epoques": "Les classiques, décennie par décennie."
     },
+    "familles": {
+      "genres": "Genres",
+      "envies": "Envies",
+      "themes": "Thèmes",
+      "studios": "Studios",
       "univers": "Univers",
       "plateformes": "Plateformes",
       "epoques": "Époques"

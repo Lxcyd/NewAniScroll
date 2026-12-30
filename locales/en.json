@@ -3708,11 +3708,6 @@
       "pop": "Popularity",
       "recents": "Newest"
     },
-    "familles": {
-      "genres": "Genres",
-      "envies": "Moods",
-      "themes": "Themes",
-      "studios": "Studios",
     "allerA": "Go to a category",
     "famillesSous": {
       "genres": "The tone and pace you are after.",
@@ -3723,6 +3718,11 @@
       "plateformes": "What each service offers.",
       "epoques": "The classics, decade by decade."
     },
+    "familles": {
+      "genres": "Genres",
+      "envies": "Moods",
+      "themes": "Themes",
+      "studios": "Studios",
       "univers": "Universes",
       "plateformes": "Platforms",
       "epoques": "Eras"
