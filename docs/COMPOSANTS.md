@@ -37,8 +37,9 @@ variante, on l'ajoute au composant.
 | Ce qui défile sur l'accueil (doigt, souris, flèches) | `Defile` dans [Rangee](../components/home/Rangee.tsx) ; `cran` : une grande carte à la fois | |
 | Image fixe en haut de page, qui s'éteint au défilement | `as-hero-fixe` (globals.css), [useVoileBanniere](../lib/mobile/useVoileBanniere.ts) au doigt | Toujours `position: sticky`, **jamais un `transform` qui suit le défilement** : elle tremblait (Luc, 30/12/2026). Aucun ancêtre en `overflow: hidden`, seulement `clip`. Test : `tools/browser-check/image-fixe.mjs` |
 | Amis qui regardent un anime, sur sa fiche | [AmisFiche](../components/anime/v2/AmisFiche.tsx) : sous « Partager », PC et téléphone. Un ami : son épisode et depuis quand ; plusieurs : leurs photos, la liste au clic ; aucun : rien. Les mêmes portes fermées que l'accueil, sans limite de date (Luc, 30/12/2026) | |
+| Boutons « Lancer » et « Plus d'infos » de l'accueil | `.as-bouton` et `.as-bouton-doux` dans [playlists.css](../styles/playlists.css) : ceux du haut de la page, **ronds, rose et transparent**, jamais blancs (Luc, 30/12/2026) | |
 | Affiche, image large (accueil et playlists) | `Affiche` et `Large` dans [Cartes](../components/home/Cartes.tsx) | |
-| Choix en ligne (onglets d'un bloc, tri d'une playlist, Personnages ou Voix d'une fiche) | `.as-seg` dans [playlists.css](../styles/playlists.css) | |
+| Choix en ligne (onglets d'un bloc, tri d'une playlist, Personnages ou Voix d'une fiche) | `.as-seg` dans [playlists.css](../styles/playlists.css), au doigt aussi : **le choisi est une case rose**, texte blanc, comme dans les paramètres (Luc, 30/12/2026) | |
 | Cloche qui sonne (notification) | [useSonne](../lib/notifications/useSonne.ts) | |
 
 ## Barre de défilement
@@ -280,6 +281,9 @@ variante, on l'ajoute au composant.
 
 ## L'accueil (Luc, 29 et 30/12/2026)
 
+- **Jamais de contour blanc, ni au survol ni pour un choix** (Luc, 30/12/2026 : « sur le site, on ne fait jamais ça »). Au survol, l'image
+  d'une carte grossit de 4 % dans son cadre et son titre passe au rose ; une tuile de playlist grossit de 3 %. Ce qui est choisi est rose.
+- **Chaque rangée commence pareil** : titre, une phrase, « Tout voir » (`Tete`), même celles qui ont une tuile à gauche.
 - **L'ordre** ([index.tsx](../pages/en/index.tsx)) : Vu récemment, En cours, Pour toi, Playlists, En ce moment, Les meilleurs de la saison, Tes amis regardent,
   Incontournables, Un film ce soir, le genre de la semaine.
 - **« Vu récemment » sert à reprendre** : pas de grande carte « Reprendre » à côté, c'était deux fois la même chose. Épisode entamé :
@@ -300,8 +304,9 @@ variante, on l'ajoute au composant.
   du n° 1 au n° 9, avec une bannière par rang (petite affiche, titre, note), grise, qui prend ses couleurs au survol et quand elle est choisie.
   **Au clic**, jamais au survol, son affiche s'agrandit jusqu'à remplir la carte, puis le chiffre et le vrai logo arrivent.
   **Chaque bannière garde son image sur toute sa longueur** : assombrie à gauche sous le chiffre et l'affiche, nette à droite, un peu plus claire
-  quand elle est choisie ; jamais une couleur unie. **Rien n'y bouge au survol**, ni l'affiche ni l'image. Le bloc prend **toute la largeur de
-  l'écran** ; là où la grande image s'arrête, elle se fond dans le noir de la page. Au doigt, les bannières sont sous l'image et toucher un rang y remonte. Test : `tools/browser-check/meilleurs.mjs`.
+  quand elle est choisie ; jamais une couleur unie. **Rien n'y bouge au survol**, ni l'affiche ni l'image. **L'image va d'un bord
+  à l'autre de l'écran**, aussi derrière le classement, un peu assombrie ; le titre du bloc est **posé dessus**, jamais seul sur du noir. Seuls
+  le haut et le bas se fondent dans la page. Au doigt, les bannières sont sous l'image et toucher un rang y remonte. Test : `tools/browser-check/meilleurs.mjs`.
 - **« Tes amis regardent » montre l'image de l'épisode**, déjà en cache (`readEpisodeStills`), sinon la bannière ; aussi quand
   l'appareil masque les images d'épisodes.
 - **« Tes amis regardent » se complète** (Luc, 30/12/2026) avec des animes que tes amis aiment, favoris puis notes de 8 et plus, jusqu'à 12

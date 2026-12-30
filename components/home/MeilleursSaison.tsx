@@ -24,9 +24,12 @@ const CLE = "meilleurs";
 
 const petite = (a: Classe) => a.large || coverUrl(a.coverImage, "full") || "";
 const grande = (a: Classe) => petite(a).replace("/w780/", "/w1280/");
+/** Sur toute la largeur d'un grand ecran, 1 280 px sont flous : TMDB a le meme cadrage en 1 920. */
+const immense = (a: Classe) => petite(a).replace("/w780/", "/w1920_and_h1080_multi_faces/");
+const tailles = (a: Classe) => (immense(a) === petite(a) ? undefined : `${grande(a)} 1280w, ${immense(a)} 1920w`);
 /** Au survol : ce que le clic montrera part deja. */
 const prepare = (a: Classe) => {
-  warmImage(grande(a));
+  warmImage(window.innerWidth * window.devicePixelRatio > 1280 ? immense(a) : grande(a));
   warmImage(a.logo);
   void fetchPreview(a.id, false);
 };
@@ -70,7 +73,7 @@ function Texte({ a, rang, actif }: { a: Classe; rang: number; actif: boolean }) 
 
 /**
  * LES MEILLEURS DE LA SAISON (docs/COMPOSANTS.md ; Luc, 30/12/2026) : un classement. L'image de l'anime
- * choisi en grand, sur toute la largeur de l'ecran, qui se fond dans le noir ; a droite, une banniere par rang,
+ * choisi en grand, d'un bord a l'autre de l'ecran, avec le titre dedans ; a droite, une banniere par rang,
  * grise, qui prend ses couleurs. Au clic, son affiche s'agrandit jusqu'a la grande place, puis le chiffre et le
  * logo arrivent. Rien d'autre ne bouge dans les bannieres.
  */
@@ -142,12 +145,6 @@ export default function MeilleursSaison({ saison: s }: { saison: Saison }) {
   if (s.l.length < 4) return null;
   return (
     <section className="as-section" data-rangee="saison">
-      <Tete
-        titre={t("home.meilleursSaison")}
-        sous={t("home.selonAnilist", { saison: t(`home.saisons.${s.saison}`), annee: s.annee })}
-        lien={`/en/search/anime?season=${s.saison.toLowerCase()}&year=${s.annee}`}
-        texteLien={t("home.toutVoir")}
-      />
       <div ref={carte} className="as-ms">
         <div ref={fonds} className="as-ms-fonds">
           {pile.map(({ k, i }) => (
@@ -156,12 +153,18 @@ export default function MeilleursSaison({ saison: s }: { saison: Saison }) {
               <div style={{ backgroundColor: couleur(s.l[i]), backgroundImage: images && k ? `url("${petite(s.l[i])}")` : undefined }}>
                 {images && (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={grande(s.l[i])} alt="" loading={k ? undefined : "lazy"} decoding="async" draggable={false} />
+                  <img src={grande(s.l[i])} srcSet={tailles(s.l[i])} sizes="100vw" alt="" loading={k ? undefined : "lazy"} decoding="async" draggable={false} />
                 )}
               </div>
             </div>
           ))}
         </div>
+        <Tete
+          titre={t("home.meilleursSaison")}
+          sous={t("home.selonAnilist", { saison: t(`home.saisons.${s.saison}`), annee: s.annee })}
+          lien={`/en/search/anime?season=${s.saison.toLowerCase()}&year=${s.annee}`}
+          texteLien={t("home.toutVoir")}
+        />
         <div ref={une} className="as-ms-une" key={ici}>
           <Texte a={s.l[ici]} rang={ici + 1} actif={images} />
         </div>
