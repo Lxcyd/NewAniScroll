@@ -32,7 +32,7 @@ import { profileHref } from "../profile/href";
 import { normalizeDressing, type AvatarCrop } from "../profile/dressing";
 import { lirePrive, visibilityOf, type Visibility } from "../profile/visibility";
 import { montreLectures, parseLayout } from "../profile/blocks";
-import { derniereLecture, type Lecture } from "../friends/lecture";
+import { derniereLecture, lectures, type Lecture, type Vu } from "../friends/lecture";
 import { checkThrottle } from "./throttle";
 
 export type FriendState = "out" | "in" | "friend";
@@ -563,13 +563,13 @@ const MAX_REGARDENT = 16;
 export type AmiRegarde = Omit<FriendCard, "since"> & Lecture;
 
 /**
- * LE DERNIER ÉPISODE DE CHAQUE AMI, et rien d'autre de son historique (29/12/2026).
+ * LES HISTORIQUES DE MES AMIS (29/12/2026).
  *
  * Ce que son profil ne montre pas à un ami n'en sort pas non plus : profil privé (ou réglage
  * illisible), bloc « Vu récemment » et « Reprendre » retirés, paire défaite par un blocage.
  * Les historiques (jusqu'à 1 Mo chacun) ne sont lus qu'après ce tri, pour 16 amis au plus.
  */
-export async function amisRegardent(userId: string, maintenant = Date.now()): Promise<AmiRegarde[]> {
+async function historiques(userId: string, depuis: number): Promise<{ carte: Omit<FriendCard, "since">; recent: unknown; progress: unknown }[]> {
   const client = await db();
   if (!client) return [];
   const r = await client.execute({
@@ -581,7 +581,7 @@ export async function amisRegardent(userId: string, maintenant = Date.now()): Pr
           JOIN user_data d ON d.user_id = f.friend_id AND d.kind = 'recent'
           WHERE f.user_id = ? AND f.state = 'friend' AND u.status = 'active' AND d.updated_at > ?
           ORDER BY d.updated_at DESC LIMIT ?`,
-    args: [userId, maintenant - RECENTS_JOURS * 86_400_000, MAX_LUS],
+    args: [userId, depuis, MAX_LUS],
   });
   const montrent = r.rows.filter((x) => montreLectures(parseLayout(String(x.profile_layout ?? x.disposition ?? ""))));
   const vus = await visibilites(montrent);
@@ -599,14 +599,30 @@ export async function amisRegardent(userId: string, maintenant = Date.now()): Pr
     }
   };
   const l = await cartes(rows, () => true);
-  return rows
-    .flatMap((x, i) => {
-      const lu = derniereLecture(de(String(x.id), "recent"), de(String(x.id), "progress"), maintenant);
-      if (!lu || maintenant - lu.at > RECENTS_JOURS * 86_400_000) return [];
-      const { since: _depuis, ...carte } = l[i];
-      return [{ ...carte, ...lu }];
+  return rows.map((x, i) => {
+    const { since: _depuis, ...carte } = l[i];
+    return { carte, recent: de(String(x.id), "recent"), progress: de(String(x.id), "progress") };
+  });
+}
+
+/** Le dernier épisode de chaque ami, et rien d'autre de son historique (accueil). */
+export async function amisRegardent(userId: string, maintenant = Date.now()): Promise<AmiRegarde[]> {
+  const depuis = maintenant - RECENTS_JOURS * 86_400_000;
+  return (await historiques(userId, depuis))
+    .flatMap(({ carte, recent, progress }) => {
+      const lu = derniereLecture(recent, progress, maintenant);
+      return lu && lu.at >= depuis ? [{ ...carte, ...lu }] : [];
     })
     .sort((a, b) => b.at - a.at);
+}
+
+/** Où en est chaque ami, anime par anime (fiche d'un anime) : ce que montre « Vu récemment » de son profil. */
+export type AmiVu = Omit<FriendCard, "since"> & { vus: Vu[] };
+export async function amisOntVu(userId: string, maintenant = Date.now()): Promise<AmiVu[]> {
+  return (await historiques(userId, 0)).flatMap(({ carte, recent, progress }) => {
+    const vus = lectures(recent, progress, maintenant);
+    return vus.length ? [{ ...carte, vus }] : [];
+  });
 }
 
 /* ── Ce que mes amis aiment (accueil) ───────────────────────────────────── */

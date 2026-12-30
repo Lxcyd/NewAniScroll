@@ -23,6 +23,7 @@ import { watchCta, warmWatchPath, formatNextEpDate } from "@/lib/anime/watchCta"
 import { useFanartSrc, fanartSrcNow, onFanartError } from "@/lib/images/fanartFallback";
 import { useNavBackdrop } from "@/lib/color/navContrast";
 import CalqueBarre from "@/components/anime/v2/CalqueBarre";
+import AmisFiche from "./AmisFiche";
 import QueueButton from "./QueueButton";
 import { heroBannerSrcSet } from "@/lib/images/heroBannerSrc";
 import { HERO_BANNER_H, HERO_FLOW_H, heroFade } from "@/lib/images/heroFade";
@@ -785,6 +786,10 @@ export default function Hero({
                   </svg>
                   {t("anime.share")}
                 </button>
+              </div>
+              {/* Pose sous les boutons, hors du calcul de la colonne : ils ne bougent pas quand la liste arrive. */}
+              <div style={{ position: "relative" }}>
+                <AmisFiche id={info.id} seul={isSingleEpisode} style={{ position: "absolute", top: 0, left: 0, right: 0 }} />
               </div>
             </div>
           </div>

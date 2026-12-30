@@ -6,6 +6,13 @@ ani.zip, Fribb).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 30/12/2026 (5) - Fiche : les amis qui regardent cet anime
+
+- La liste n'existait que sur l'accueil. `AmisFiche.tsx` la met sous « Partager », sur PC et téléphone : l'épisode, la date, « en ce moment ».
+- **Une seule demande pour toutes les fiches** (`GET ?seen=1`, `amisOntVu`) : l'historique « Vu récemment » de chaque ami, réduit à
+  [anime, épisode, date, fini], gardé cinq minutes. Même tri de confidentialité que l'accueil (`historiques`), sans la limite de 30 jours.
+- Pas visible : profil privé, blocs « Vu récemment » et « Reprendre » retirés, épisode ouvert moins d'une minute, au-delà des 40 derniers animes.
+
 ## 30/12/2026 (4) - Accueil : amis plus lisibles, triés, et ce qu'ils aiment
 
 - **Photo coupée** : `.as-accueil .as-large small` coupe les textes trop longs, et rognait aussi l'anneau et le cadre. Rouvert pour ces

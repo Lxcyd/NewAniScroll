@@ -9,6 +9,7 @@ import { getTmdbAnimeImages } from "@/lib/tmdb/animeImages";
 import {
   act,
   amisAiment,
+  amisOntVu,
   amisRegardent,
   cleanFav,
   cleanTaste,
@@ -31,6 +32,7 @@ import {
  * GET ?q=<texte>     → chercher quelqu'un à ajouter
  * GET ?tastes=1      → mes amis avec leurs goûts (widget Affinité)
  * GET ?watching=1    → le dernier épisode de chaque ami, et les animes qu'ils aiment (accueil)
+ * GET ?seen=1        → où en est chaque ami, anime par anime (fiche d'un anime)
  * POST {action, tag} → request | accept | remove | block | unblock
  * PUT  {taste, fav}  → ranger mes goûts et mes favoris (envoyé par mon profil)
  *
@@ -80,6 +82,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(200).json({ users: await searchUsers(me.id, req.query.q.slice(0, 40)) });
     }
     if (req.query.tastes) return res.status(200).json({ friends: await friendTastes(me.id) });
+    if (req.query.seen) {
+      if (!memoryThrottle(`friend-seen:${me.id}`, 20, 600_000).ok) return res.status(429).json({ error: "throttled" });
+      return res.status(200).json({ amis: await amisOntVu(me.id) });
+    }
     if (req.query.watching) {
       if (!memoryThrottle(`friend-watching:${me.id}`, 20, 600_000).ok) return res.status(429).json({ error: "throttled" });
       const [amis, aimes] = await Promise.all([amisRegardent(me.id), amisAiment(me.id).catch(() => [])]);

@@ -65,6 +65,7 @@ import { cardSrcSet, coverUrl } from "@/lib/images/cover";
 import { youtubeTrailerId } from "@/lib/preview/trailerId";
 import { useLangues } from "@/lib/watch/useLangues";
 import TrailerTile from "@/components/anime/v2/TrailerTile";
+import AmisFiche from "@/components/anime/v2/AmisFiche";
 import tokenStyles from "../styles.module.css";
 import { replaceUrlPreservingState } from "@/lib/navigation/replaceUrl";
 import { watchCta, warmWatchPath, formatNextEpCourt } from "@/lib/anime/watchCta";
@@ -203,6 +204,7 @@ export default function InfoPageMobile({
           onOpenListEditor={onOpenListEditor}
           onToggleFav={onToggleFav}
         />
+        <AmisFiche id={info.id} seul={info.episodes === 1} style={{ margin: "14px 16px 0" }} />
         <MTabs
           tab={tab}
           setTab={setTab}

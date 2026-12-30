@@ -110,6 +110,27 @@ export async function amisRegardent(qui: string): Promise<VuParAmis | null> {
   return regardent.v;
 }
 
+/** Ou en est chaque ami, anime par anime. Une demande toutes les cinq minutes, d'une fiche a l'autre et apres un rechargement. */
+export type AmiVu = Ami & { vus: [id: number, ep: number, at: number, fini: 0 | 1][] };
+const VUS_KEY = "aniscroll:amisVus";
+let vusEnCours: { qui: string; p: Promise<AmiVu[] | null> } | null = null;
+export function amisOntVu(qui: string): Promise<AmiVu[] | null> {
+  try {
+    const g = JSON.parse(sessionStorage.getItem(VUS_KEY) || "null");
+    if (g?.qui === qui && Date.now() - g.le < 5 * 60_000) return Promise.resolve(g.amis);
+  } catch {}
+  if (vusEnCours?.qui === qui) return vusEnCours.p;
+  const p = get<{ amis: AmiVu[] }>("?seen=1").then((r) => {
+    vusEnCours = null;
+    try {
+      if (r?.amis) sessionStorage.setItem(VUS_KEY, JSON.stringify({ qui, le: Date.now(), amis: r.amis }));
+    } catch {}
+    return r?.amis ?? null;
+  });
+  vusEnCours = { qui, p };
+  return p;
+}
+
 /* Un refus du serveur (trop de demandes, plafond atteint) est annoncé à la
    page : FriendErrorToast l'affiche, quel que soit le bouton qui l'a causé. */
 export const FRIENDS_ERROR_EVENT = "aniscroll:friends-error";

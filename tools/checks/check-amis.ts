@@ -89,6 +89,13 @@ async function main() {
   assert.deepEqual(Object.keys(aimes[0].par[0]).sort(), ["avatar", "favori", "href", "name", "note", "tag"]);
   assert.ok(!JSON.stringify(aimes).includes("cpublic"));
 
+  /* La fiche d'un anime : ou en est chacun, memes portes fermees ; un coup d'oeil ne compte pas. */
+  const { amisOntVu } = await import("../../lib/auth/friends");
+  const vus = await amisOntVu("cmoi", T);
+  assert.deepEqual(vus.map((x) => x.name).sort(), [...reste, "pas-synchro", "vieux"].sort(), "sans limite de date, contrairement a l'accueil");
+  assert.deepEqual(vus.find((x) => x.name === "public")!.vus.map(([id, ep, , fini]) => [id, ep, fini]), [[1, 3, 0], [2, 8, 1]]);
+  assert.ok(!JSON.stringify(vus).includes("cpublic"));
+
   /* L'image de l'episode regarde : TMDB d'abord, ani.zip sinon, rien d'invente. */
   const { readEpisodeStills, setCachedStills } = await import("../../lib/db/tmdbStillsCache");
   const ligne = (stills: Record<number, string>) => ({ stills, reason: "ok", tvId: null, season: null });
