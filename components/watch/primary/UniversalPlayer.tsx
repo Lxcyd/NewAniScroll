@@ -4009,8 +4009,15 @@ export default function UniversalPlayer({
       const seen = new Set<string>();
       for (const c of [...(track.cues || [])]) {
         const k = `${c.startTime}|${c.endTime}|${c.text}`;
-        if (seen.has(k)) track.removeCue(c);
-        else seen.add(k);
+        if (!seen.has(k)) {
+          seen.add(k);
+          continue;
+        }
+        /* Vidstack retire la replique de sa liste, puis de la piste du navigateur, qui leve si elle n'y
+           est pas : la boucle s'arretait au premier doublon (Megaplay en francais, 30/12/2026). */
+        try {
+          track.removeCue(c);
+        } catch {}
       }
     };
     const watched = new Set<any>();
