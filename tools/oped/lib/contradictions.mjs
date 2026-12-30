@@ -16,6 +16,13 @@ export const MEME_MONTAGE_S = 1;
 export const ECART_S = 2;
 const theme = (ref) => /-((?:OP|ED)\d*)/.exec(String(ref || ""))?.[1] ?? String(ref || "");
 
+/* Le decalage de la CHANSON entre les deux fichiers. Les bornes servies peuvent s'en
+   ecarter : outro d'un film menee au bout du fichier, intro arretee a une scene. */
+const chanson = (x, y) => {
+  const ok = (h) => Array.isArray(h.music) && h.music.length === 2 && h.music.every((v) => typeof v === "number");
+  return ok(x) && ok(y) ? [y.music[0] - x.music[0], y.music[1] - x.music[1]] : null;
+};
+
 /** @returns {{op: Set<string>, ed: Set<string>}} lecteurs a ne pas servir, par generique */
 export function contredits(perHost) {
   const out = { op: new Set(), ed: new Set() };
@@ -27,11 +34,15 @@ export function contredits(perHost) {
     const ec = {};
     for (const k of ["op", "ed"]) {
       const x = iv(a, k), y = iv(b, k);
-      if (x && y) ec[k] = { debut: y.start - x.start, fin: y.end - x.end, meme: theme(x.ref) === theme(y.ref) };
+      if (x && y) ec[k] = { debut: y.start - x.start, fin: y.end - x.end, meme: theme(x.ref) === theme(y.ref), chanson: chanson(x, y) };
     }
     const deuxMontages = ec.op?.meme && ec.ed?.meme &&
       [ec.op.fin, ec.ed.debut, ec.ed.fin].every((v) => Math.abs(v - ec.op.debut) <= 1);
-    if (deuxMontages) continue;
+    // La meme preuve lue sur la chanson (Silent Voice VOSTFR : 21 s de logo en tete chez
+    // vidmoly-va, meme duree qu'ansembed ; 30/12/2026). Seulement un VRAI decalage.
+    const c = ec.op?.meme && ec.ed?.meme && ec.op.chanson && ec.ed.chanson && [...ec.op.chanson, ...ec.ed.chanson];
+    const chansonsDecalees = c && Math.abs(c[0]) > ECART_S && c.every((v) => Math.abs(v - c[0]) <= 0.5);
+    if (deuxMontages || chansonsDecalees) continue;
     for (const k of ["op", "ed"]) {
       if (ec[k] && (Math.abs(ec[k].debut) > ECART_S || Math.abs(ec[k].fin) > ECART_S)) { out[k].add(h1); out[k].add(h2); }
     }

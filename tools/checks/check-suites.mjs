@@ -75,6 +75,10 @@ const qui = (ph) => { const c = contredits(ph); return [[...c.op].sort().join(),
 verifie("contredits : memes bornes, version differente", qui({ a: { duration: 1400, ed: g(1300, 1390, "ED1") }, b: { duration: 1400, ed: g(1300.2, 1390, "ED1v3") } }), ["", ""]);
 verifie("contredits : debut ou fin", qui({ a: { duration: 1400, op: g(48, 132, "OP1"), ed: g(1300, 1390, "ED1") }, b: { duration: 1400, op: g(42, 132, "OP1"), ed: g(1300, 1385, "ED1") } }), ["a,b", "a,b"]);
 verifie("contredits : deux montages", qui({ a: { duration: 1400, op: g(100, 190, "OP1"), ed: g(1300, 1390, "ED1") }, b: { duration: 1400, op: g(103.3, 193.3, "OP1"), ed: g(1303.3, 1393.3, "ED1") } }), ["", ""]);
+const film = (dOp, dEd) => ({ a: { duration: 7803.7, op: { ...g(122, 227, "OP1"), music: [122, 235] }, ed: { ...g(7556, 7803.7, "ED1"), music: [7556, 7773] } },
+  b: { duration: 7803.7, op: { ...g(122 + dOp, 225 + dOp, "OP1"), music: [122 + dOp, 235 + dOp] }, ed: { ...g(7556 + dEd, 7803.7, "ED1"), music: [7556 + dEd, 7773 + dEd] } } });
+verifie("contredits : film a deux montages, outro jusqu'au bout", qui(film(21, 21)), ["", ""]);
+verifie("contredits : film, une seule chanson decalee", qui(film(0, 21)), ["", "a,b"]);
 verifie("contredits : chanson jouee dans l'episode", qui({ a: { duration: 1419, ed: g(1324, 1414, "ED9") }, b: { duration: 1423, ed: g(134, 220, "ED10") } }), ["", "b"]);
 
 if (rates) { console.error(`check-suites : ${rates} echec(s)`); process.exit(1); }
