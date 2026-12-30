@@ -1,6 +1,6 @@
-# ESSAI de la reprise (30/12/2026) : environ 60 animes. Les resultats restent
-# dans des artefacts : jamais dans oped-data, donc jamais en base.
-name: "[OP/ED] oped-revue (essai)"
+# FILMS de la reprise (30/12/2026). Les resultats restent dans des artefacts :
+# compares avant / apres, puis verses a la main dans oped-data.
+name: "[OP/ED] oped-revue (films)"
 on:
   push:
     branches: [oped-revue]
@@ -14,11 +14,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        k: [0, 1, 2, 3]
+        k: [0, 1, 2, 3, 4]
     env:
       OPED_DIRECT: "1"
       OPED_TMP: /tmp/oped
-      OPED_REVOIR: tout
+      OPED_REVOIR: films
       OPED_LAISSE: anizone
       OPED_ANIZONE_BASE_SEULE: "1"
       PYTHONUNBUFFERED: "1"
@@ -62,26 +62,30 @@ jobs:
           mkdir -p /tmp/sortie/catalogue
           python - <<'P'
           import json, os, shutil
+          import revoir
           w = os.environ["GITHUB_WORKSPACE"]
-          for a in json.load(open("essai/catalogue.json")):
+          films = [a for a in json.load(open(f"{w}/data/catalogue.json")) if revoir.un_seul_episode(a)]
+          json.dump(films, open("/tmp/sortie/films.json", "w"), ensure_ascii=False)
+          for a in films:
               p = f"{w}/data/catalogue/{a['mal_id']}.jsonl"
               if os.path.exists(p):
                   shutil.copy(p, "/tmp/sortie/catalogue/")
           shutil.copytree("/tmp/sortie/catalogue", "/tmp/sortie/avant")
           P
           set +e
-          python lot.py --anime-list essai/catalogue.json --out /tmp/sortie/catalogue --parts /tmp/sortie/parts.json --repartir 4
-          python lot.py --anime-list essai/catalogue.json --out /tmp/sortie/catalogue --parts /tmp/sortie/parts.json --tranche "${{ matrix.k }}/4" \
-            --no-archive --no-canary --sans-pause --workers 3 --max-minutes 160 > /tmp/sortie/lot.log 2>&1
+          python lot.py --anime-list /tmp/sortie/films.json --out /tmp/sortie/catalogue --parts /tmp/sortie/parts.json --repartir 5
+          python lot.py --anime-list /tmp/sortie/films.json --out /tmp/sortie/catalogue --parts /tmp/sortie/parts.json --tranche "${{ matrix.k }}/5" \
+            --no-archive --no-canary --sans-pause --compact --workers 3 --max-minutes 160 > /tmp/sortie/lot.log 2>&1
           echo "code de sortie : $?"
           grep -cE ' ep[0-9]+ ' /tmp/sortie/lot.log; tail -5 /tmp/sortie/lot.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: essai-${{ matrix.k }}
+          name: films-${{ matrix.k }}
           path: |
             /tmp/sortie/catalogue
             /tmp/sortie/avant
             /tmp/sortie/parts.json
+            /tmp/sortie/films.json
             /tmp/sortie/lot.log
           retention-days: 14
