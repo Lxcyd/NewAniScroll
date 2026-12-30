@@ -40,6 +40,7 @@ variante, on l'ajoute au composant.
 | Boutons « Lancer » et « Plus d'infos » de l'accueil | `.as-bouton` et `.as-bouton-doux` dans [playlists.css](../styles/playlists.css) : ceux du haut de la page, **ronds, rose et transparent**, jamais blancs (Luc, 30/12/2026) | |
 | Affiche, image large (accueil et playlists) | `Affiche` et `Large` dans [Cartes](../components/home/Cartes.tsx) | |
 | Choix en ligne (onglets d'un bloc, tri d'une playlist, Personnages ou Voix d'une fiche) | `.as-seg` dans [playlists.css](../styles/playlists.css), au doigt aussi : **le choisi est une case rose**, texte blanc, comme dans les paramètres (Luc, 30/12/2026) | |
+| Carte de personnage qui se retourne (sa voix au dos, et l'inverse) | `Carte` dans [CharactersTab](../components/anime/v2/CharactersTab.tsx), `.as-perso` dans [globals.css](../styles/globals.css) : au survol sur PC, d'un appui au doigt (Luc, 30/12/2026) | |
 | Cloche qui sonne (notification) | [useSonne](../lib/notifications/useSonne.ts) | |
 
 ## Barre de défilement

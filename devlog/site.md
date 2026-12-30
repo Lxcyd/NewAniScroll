@@ -13,6 +13,9 @@ et en français quand AniList l'a. `anime_characters` garde maintenant les voix 
 `refresh-characters.mjs` les rattrape par popularité, après les expirés (`persos_minutes` du workflow pour aller plus vite). La lecture fait
 `SELECT *` : nommer la colonne avant qu'elle existe aurait ramené l'onglet à 25 personnages. Un anime sans voix connue n'a pas le choix.
 
+La carte se retourne au survol (d'un appui au doigt) : la voix au dos du personnage, le personnage au dos de la voix. Les photos du dos ne se
+chargent qu'une fois la souris sur la grille. Joue aussi en animations réduites.
+
 ## 30/12/2026 (10) - Rien ne défile derrière une fenêtre
 
 Fenêtre ouverte (« i », réglages communs, connexion, changelog, ma liste, note…), la page défilait encore derrière sur PC. `AdaptiveDialog`

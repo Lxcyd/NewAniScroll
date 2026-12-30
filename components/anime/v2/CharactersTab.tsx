@@ -63,6 +63,68 @@ function Choix<T extends string>({ titre, valeur, options, onChange }: {
   );
 }
 
+type FaceInfo = { nom: string; image?: string | null; role: string; couleur: string; sous?: string };
+
+function Face({ f }: { f: FaceInfo }) {
+  return (
+    <>
+      <div className="as-perso-img" style={cStyles.img}>
+        {f.image ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={f.image}
+            alt={f.nom}
+            /* Tous les personnages depuis anime_characters (One Piece :
+               819) : seuls ceux qu'on voit se chargent. */
+            loading="lazy"
+            decoding="async"
+            style={{ width: "100%", height: "100%", objectFit: "cover" }}
+          />
+        ) : (
+          <span className="display" style={cStyles.initial}>
+            {f.nom
+              .split(" ")
+              .map((w) => w[0])
+              .join("")
+              .slice(0, 2)}
+          </span>
+        )}
+      </div>
+      <div style={cStyles.body}>
+        <div style={{ ...cStyles.role, color: f.couleur }}>{f.role}</div>
+        <div style={cStyles.name}>{f.nom}</div>
+        {f.sous && <div style={cStyles.double}>{f.sous}</div>}
+      </div>
+    </>
+  );
+}
+
+/** Une carte et son dos (la voix d'un personnage, le personnage d'une voix). Elle se retourne sous la
+    souris (globals.css, `.as-perso`), ou d'un appui au doigt. Sans dos connu, elle ne bouge pas. */
+function Carte({ i, devant, dos, charge }: { i: number; devant: FaceInfo; dos: FaceInfo | null; charge: boolean }) {
+  const [tournee, setTournee] = useState(false);
+  return (
+    <div
+      className={`as-stagger as-perso${dos ? " a-dos" : ""}${tournee ? " est-tournee" : ""}`}
+      style={{ "--i": i } as CSSProperties}
+      onClick={(ev) => {
+        if (dos && (ev.nativeEvent as PointerEvent).pointerType === "touch") setTournee((x) => !x);
+      }}
+    >
+      <div className="as-perso-tour">
+        <div className="as-perso-face">
+          <Face f={devant} />
+        </div>
+        {dos && (
+          <div className="as-perso-face as-perso-dos" aria-hidden={!tournee}>
+            <Face f={charge ? dos : { ...dos, image: null }} />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export default function CharactersTab({ info }: Props) {
   const { t } = useTranslation();
   const roleLabel = (role: string) => {
@@ -83,6 +145,9 @@ export default function CharactersTab({ info }: Props) {
     seeded ?? (info.id != null ? MEMO.get(info.id) ?? null : null),
   );
   const [loading, setLoading] = useState(false);
+  /* Les photos du dos : demandées quand la souris (ou le doigt) arrive sur la
+     grille, pas avant. Sinon chaque visite chargerait deux fois plus d'images. */
+  const [dos, setDos] = useState(false);
   const [vue, setVue] = useState<Vue>("personnages");
   const [langue, setLangue] = useState<Langue>("JAPANESE");
 
@@ -170,52 +235,30 @@ export default function CharactersTab({ info }: Props) {
       )}
       {/* `key` : les cartes d'une autre vue sont neuves, sans garder la photo
           d'avant le temps que la nouvelle arrive. */}
-      <div key={enVoix ? parlee : "personnages"} style={cStyles.grid}>
+      <div
+        key={enVoix ? parlee : "personnages"}
+        style={cStyles.grid}
+        onPointerEnter={() => setDos(true)}
+      >
         {cartes.map(({ e, voix }, i) => {
           const role = (e.role || "").toUpperCase();
-          const nom: string = (voix ? voix.name.full : e.node.name.full) || "?";
-          const image = voix ? voix.image?.large || voix.image?.medium : e.node.image?.large;
+          const commun = { role: roleLabel(role), couleur: ROLE_COLOR[role] || "var(--txt-3)" };
+          const perso = { ...commun, nom: e.node.name.full || "?", image: e.node.image?.large };
+          const v = voix ?? (parlee ? voixDe(e, parlee) : null);
+          const doublage = v && {
+            ...commun,
+            nom: v.name.full || "?",
+            image: v.image?.large || v.image?.medium,
+            sous: e.node.name.full,
+          };
           return (
-            <div key={e.node.id} className="as-stagger" style={{ "--i": i, ...cStyles.card } as React.CSSProperties}>
-              <div style={cStyles.img}>
-                {image ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={image}
-                    alt={nom}
-                    /* Tous les personnages depuis anime_characters (One Piece :
-                       819) : seuls ceux qu'on voit se chargent. */
-                    loading="lazy"
-                    decoding="async"
-                    style={{
-                      width: "100%",
-                      height: "100%",
-                      objectFit: "cover",
-                    }}
-                  />
-                ) : (
-                  <span className="display" style={cStyles.initial}>
-                    {nom
-                      .split(" ")
-                      .map((w: string) => w[0])
-                      .join("")
-                      .slice(0, 2)}
-                  </span>
-                )}
-              </div>
-              <div style={cStyles.body}>
-                <div
-                  style={{
-                    ...cStyles.role,
-                    color: ROLE_COLOR[role] || "var(--txt-3)",
-                  }}
-                >
-                  {roleLabel(role)}
-                </div>
-                <div style={cStyles.name}>{nom}</div>
-                {voix && <div style={cStyles.double}>{e.node.name.full}</div>}
-              </div>
-            </div>
+            <Carte
+              key={e.node.id}
+              i={i}
+              devant={voix ? doublage : perso}
+              dos={voix ? perso : doublage}
+              charge={dos}
+            />
           );
         })}
       </div>
@@ -233,16 +276,6 @@ const cStyles: Record<string, CSSProperties> = {
     display: "grid",
     gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))",
     gap: 10,
-  },
-  card: {
-    /* Toute la distribution (One Piece : 819 cartes) : seules celles à l'écran
-       sont mises en page et peintes. */
-    contentVisibility: "auto",
-    containIntrinsicSize: "auto 260px",
-    background: "var(--bg-2)",
-    border: "1px solid var(--line)",
-    borderRadius: 10,
-    overflow: "hidden",
   },
   img: {
     aspectRatio: "3/4",
