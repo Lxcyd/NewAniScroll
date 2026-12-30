@@ -3,7 +3,8 @@
  * chapitre, jamais une d'avant ; la planche d'AniZone donne la case prise apres son debut.
  *   npx tsx tools/checks/check-chapitres.ts
  */
-import { assezVu, choisitImage, vise, type Vue } from "../../lib/watch/imagesChapitres";
+import { coupeMp4, enteteMuet } from "../../lib/watch/coupeMp4";
+import { assezVu, choisitImage, vise, viseLeger, type Vue } from "../../lib/watch/imagesChapitres";
 import { caseDuChapitre, indexPlanche } from "../../lib/watch/planche";
 
 let ko = 0;
@@ -65,6 +66,30 @@ egal([a(0), a(48.2), a(48.7), a(50.9), a(51.1)], [0, 16, 16, 16, 17], "case du c
 egal([a(57), a(59.8), a(59.9), a(60)], [19, 19, 20, 20], "chapitre en fin de case : la suivante");
 egal(cues.every((c, i) => !i || Math.abs(c.de - cues[i - 1].a) < 1e-6), true, "aucun trou ni recouvrement");
 egal(cues.every((c) => c.n < 40), true, "jamais hors de la planche");
+
+/* Trop lourd : le debut d'un morceau du chapitre, jamais d'avant ni d'apres. */
+const lourds = [0, 8, 16, 24].map((start) => ({ url: "", start, duration: 8 }));
+const ouLeger = (d: number, f: number, r = 0) => { const x = viseLeger(lourds, d, f, r); return x && [x.m.start, x.depuis ? Math.round((x.m.start + x.depuis * 8) * 10) / 10 : 0]; };
+egal([ouLeger(8, 20), ouLeger(9, 24), ouLeger(9, 32, 1), ouLeger(9, 20, 1)], [[8, 0], [16, 0], [24, 0], null], "image legere : morceau suivant");
+egal([ouLeger(26, 32), ouLeger(9, 14)], [[24, 27.8], [8, 10.5]], "aucun morceau ne commence dans le chapitre : dans le sien, apres son debut");
+
+/* Un morceau mp4 fabrique (4 images de 10 octets, puis 2 sons), coupe apres 25 octets. */
+const u32 = (...n: number[]) => n.flatMap((x) => [(x >>> 24) & 255, (x >>> 16) & 255, (x >>> 8) & 255, x & 255]);
+const boite = (t: string, ...c: number[][]) => { const d = c.flat(); return [...u32(d.length + 8), ...[...t].map((x) => x.charCodeAt(0)), ...d]; };
+const piste = (id: number, tailles: number[], ou: number) =>
+  boite("traf", boite("tfhd", u32(0x20000, id)), boite("trun", u32(0x301, tailles.length, ou), tailles.flatMap((t) => u32(1, t))));
+const table = (o: number) => boite("moof", piste(1, [10, 10, 10, 10], o), piste(2, [5, 5], o + 40));
+const morceau = [...table(table(0).length + 8), ...boite("mdat", Array(50).fill(7))];
+const recu = new Uint8Array(morceau.slice(0, morceau.length - 25));
+const court = coupeMp4(recu, 1);
+const vue32 = court && new DataView(court.buffer);
+const cherche = (b: Uint8Array, t: string) => b.findIndex((_, i) => [...t].every((c, k) => b[i + k] === c.charCodeAt(0)));
+egal(court && vue32!.getUint32(cherche(court, "trun") + 8), 2, "deux images entieres recues : deux annoncees");
+egal(court && vue32!.getUint32(cherche(court, "mdat") - 4), 33, "contenu a sa taille recue");
+egal(court && [cherche(court, "traf") > 0, cherche(court.slice(cherche(court, "traf") + 4), "traf")], [true, -1], "son retire");
+egal(coupeMp4(recu, 9), null, "piste absente : on renonce");
+const pisteInit = (id: number, g: string) => boite("trak", boite("tkhd", u32(0, 0, 0, id)), boite("mdia", boite("hdlr", u32(0, 0), [...g].map((c) => c.charCodeAt(0)))));
+egal(enteteMuet(new Uint8Array(boite("moov", pisteInit(3, "soun"), pisteInit(4, "vide"))))?.piste, 4, "piste d'image reconnue");
 
 if (ko) process.exit(1);
 console.log("chapitres OK");

@@ -6,6 +6,21 @@ megaplay, vidmoly...).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 30/12/2026 (5) - Images des chapitres : un poids maximal, arret net au saut
+
+Luc : « un menu assez secondaire, pas envie qu'il depense trop de requetes ». Mesure jamais
+faite avant : **17 a 25 Mo sur Frembed pour 5 images** (1080p a 8 Mbit/s, sans petite qualite),
+contre 2 a 2,6 Mo sur Ansembed et Vidmoly.
+
+- Au-dela de 1,5 Mo (`POIDS_MAX`), l'image vient du debut du morceau suivant : quelques
+  secondes apres le debut du chapitre au lieu de l'instant exact. Gratuit si deja en cache.
+- **fMP4 coupe** : Chrome refuse un morceau dont la table annonce des images absentes, on
+  reprenait donc le morceau entier. `lib/watch/coupeMp4.ts` raccourcit la table et retire le
+  son. Banc local : 9 -> 1,1 Mo par image, menu pret en 3,3 s au lieu de 17.
+- Un saut dans la video coupe les telechargements tout de suite (avant : jusqu'a 0,2 s).
+- **AniZone : ce sont SES images** (storyboard.webp, un fichier). Les notres sont impossibles
+  la : son serveur interdit de lire les pixels de la video.
+
 ## 30/12/2026 (4) - Plus de toute petite bulle au bout de la barre
 
 - Luc : quelques secondes après l'outro ne sont pas « l'épisode ». La règle existait à 5 s pile. Mesuré sur 51 343 relevés : le petit

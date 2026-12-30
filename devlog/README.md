@@ -190,6 +190,7 @@ construit depuis `git log --since=<derniere release>`.
 ### Lecteur video & lecteurs distants — [`devlog/player.md`](player.md)
 
 - 2026-12-30 (4) — **Plus de toute petite bulle** : 8 s ou moins collées à un générique en font partie → [player](player.md)
+- 2026-12-30 (5) — **Images des chapitres : un poids maximal** (Frembed en prenait 17 à 25 Mo), arrêt net au saut → [player](player.md)
 - 2026-12-30 (4) — **Images des chapitres exactes, plus rapides, d'office sur AniZone** ; on renonce si la machine peine → [player](player.md)
 - 2026-12-30 (3) — **Les menus du lecteur glissent aussi au PC**, heure et chapitre plus grands, pastille centrée → [player](player.md)
 - 2026-12-30 (2) — **Barre toute rouge à 0:00** (Vidstack), une section des réglages est seule à l'écran, cinq icônes de Luc → [player](player.md)

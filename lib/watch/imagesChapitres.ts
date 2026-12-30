@@ -14,6 +14,7 @@
  *     case vide, jamais d'images qui arrivent une a une.
  *   - GARDEES SUR L'APPAREIL (Cache API) : rouvrir un episode ne redemande rien.
  */
+import { coupeMp4, enteteMuet } from "@/lib/watch/coupeMp4";
 import { loadHlsLibrary } from "@/lib/watch/playerCode";
 
 const RESERVE_S = 10;
@@ -27,6 +28,9 @@ const REPRISES = [
   { pause: 3000, part: 3 },
   { pause: 8000, part: Infinity },
 ];
+/* Au-dela, l'image exacte coute trop : on prend celle du morceau suivant. Un hote qui n'a que
+   du 1080p a 8 Mbit/s demandait 17 a 25 Mo pour 5 images (Frembed, 30/12/2026). */
+const POIDS_MAX = 1_500_000;
 const PARALLELES = 3;
 /* Machine a la peine (la lecture attend ou saute des images pendant qu'on travaille) : tout
    s'arrete PAUSE_MS, et a la deuxieme fois on renonce. Sur un PC sature, insister 19 s a
@@ -122,10 +126,15 @@ async function sousGarde<T>(
     if (v && !v.seeking && !v.paused && avance(v) >= PLANCHER_S) peine = true;
     stop();
   }, 200);
+  // Un saut : la place est rendue tout de suite, sans attendre la prochaine verification.
+  const video = lecture();
+  const saut = () => ((coupe = true), stop());
+  video?.addEventListener("seeking", saut);
   try {
     return { r: await f(arret.signal), coupe, peine };
   } finally {
     clearInterval(veille);
+    video?.removeEventListener("seeking", saut);
     signal.removeEventListener("abort", stop);
   }
 }
@@ -215,7 +224,12 @@ async function morceaux(Hls: any, hls: any, signal: AbortSignal): Promise<Video 
 }
 
 /** Le morceau ou regarder, et la fenetre a y regarder (en secondes depuis son debut). */
-export function vise(liste: Morceau[], debut: number, fin: number, apres = APRES_S, leger = false): { m: Morceau; de: number; a: number; debut: number } | null {
+export type Vise = {
+  m: Morceau; de: number; a: number; debut: number;
+  /** Ne lire le morceau qu'a partir de cette part (0 a 1). */
+  depuis?: number;
+};
+export function vise(liste: Morceau[], debut: number, fin: number, apres = APRES_S, leger = false): Vise | null {
   let i = liste.findIndex((f) => debut >= f.start && debut < f.start + f.duration);
   if (i < 0) return null;
   // Le morceau suivant commence tout de suite : son debut suffit, sans lire celui-ci en entier.
@@ -228,6 +242,23 @@ export function vise(liste: Morceau[], debut: number, fin: number, apres = APRES
   const a = Math.min(m.duration - 0.05, Math.max(la, 0) + apres, fin - m.start - 0.1);
   return { m, de, a: Math.max(a, de + 0.1), debut: la };
 }
+
+/**
+ * La meme chose a petit prix : la toute premiere image d'un morceau qui commence dans le
+ * chapitre, a `rang` morceaux de son debut. Il n'y en a pas (dernier chapitre, court) : la fin
+ * du morceau ou il commence. null : pas de place aussi loin.
+ */
+export function viseLeger(liste: Morceau[], debut: number, fin: number, rang = 0): Vise | null {
+  const i = liste.findIndex((f) => f.start >= debut - 0.05);
+  const m = i < 0 ? undefined : liste[i + rang];
+  if (m && m.start < fin - 1) return { m, de: 0, a: Math.min(0.3, m.duration), debut: 0 };
+  const la = rang ? undefined : liste.find((f) => debut >= f.start && debut < f.start + f.duration);
+  if (!la) return null;
+  const de = debut - la.start, reste = Math.min(la.duration, fin - la.start) - de;
+  return { m: la, de: 0, a: 0.3, debut: 0, depuis: (de + 0.3 * reste) / la.duration };
+}
+
+const poids = (o: Vise, debit: number) => Math.max(250_000, 1.2 * debit * (o.a + 0.5));
 
 /* ── Laquelle garder ─────────────────────────────────────────────────────── */
 
@@ -290,7 +321,7 @@ export function assezVu(vues: Vue[], debut: number): boolean {
 const ENTETES = new Map<string, Promise<Blob | null>>();
 
 /** Les `octets` premiers octets d'un morceau (tout, si `octets` vaut Infinity). */
-async function lis(m: Morceau, octets: number, signal: AbortSignal): Promise<Blob | null> {
+async function lis(m: Morceau, octets: number, signal: AbortSignal, depuis = 0): Promise<{ b: Blob; total: number } | null> {
   const coupe = new AbortController();
   const arrete = () => coupe.abort();
   signal.addEventListener("abort", arrete);
@@ -301,9 +332,9 @@ async function lis(m: Morceau, octets: number, signal: AbortSignal): Promise<Blo
       signal: coupe.signal,
       credentials: "omit",
       priority: "low",
-      ...(a ? { headers: { Range: `bytes=${de || 0}-${a - 1}` } } : null),
+      ...(a || depuis ? { headers: { Range: `bytes=${(de || 0) + depuis}-${a ? a - 1 : ""}` } } : null),
     } as RequestInit);
-    if (!r.ok || !r.body) return null;
+    if (!r.ok || !r.body || (depuis && r.status !== 206)) return null;
     const lecteur = r.body.getReader();
     const parts: BlobPart[] = [];
     let recu = 0;
@@ -313,7 +344,7 @@ async function lis(m: Morceau, octets: number, signal: AbortSignal): Promise<Blo
       parts.push(value as BlobPart);
       recu += value.length;
     }
-    return recu ? new Blob(parts) : null;
+    return recu ? { b: new Blob(parts), total: Number(r.headers.get("content-length")) || recu } : null;
   } catch {
     return null;
   } finally {
@@ -323,19 +354,26 @@ async function lis(m: Morceau, octets: number, signal: AbortSignal): Promise<Blo
   }
 }
 
+/** Le debut d'un morceau MPEG-TS (sa table) suivi de ce qui vient apres `part` : le lecteur
+    reprend a l'image cle suivante. */
+async function lisLaFin(m: Morceau, part: number, octets: number, signal: AbortSignal): Promise<Blob | null> {
+  const table = await lis(m, 188 * 20, signal);
+  if (!table || new Uint8Array(await table.b.slice(0, 1).arrayBuffer())[0] !== 0x47) return null;
+  const suite = await lis(m, octets, signal, Math.floor((table.total * part) / 188) * 188);
+  return suite && new Blob([table.b.slice(0, 188 * 20), suite.b]);
+}
+
 /** L'en-tete commun aux morceaux (fMP4), lu une fois. */
 function entete(m: Morceau, signal: AbortSignal): Promise<Blob | null> {
   const cle = `${m.url}|${m.byteRangeStartOffset ?? 0}`;
   let p = ENTETES.get(cle);
   if (!p) {
-    p = lis(m, Infinity, signal).then((b) => (b || ENTETES.delete(cle), b));
+    p = lis(m, Infinity, signal).then((x) => (x || ENTETES.delete(cle), x?.b ?? null));
     if (ENTETES.size > 8) ENTETES.clear();
     ENTETES.set(cle, p);
   }
   return p;
 }
-
-type Vise = NonNullable<ReturnType<typeof vise>>;
 
 /** "vide" : rien a voir dans ces images-la ; "court" : le debut du morceau ne se lit pas seul. */
 type Prise = Blob | "vide" | "court" | null;
@@ -345,11 +383,21 @@ async function prend(Hls: any, w: Worker, o: Vise, video: Video, part: number, f
   // Chiffre : un morceau coupe ne se dechiffre pas.
   const chiffre = !!m.encrypted && m.decryptdata?.method === "AES-128";
   if (m.encrypted && !chiffre) return null;
-  const [corps, tete] = await Promise.all([
-    lis(m, chiffre ? Infinity : part * Math.max(250_000, 1.2 * video.debit * (o.a + 0.5)), signal),
+  const octets = chiffre ? Infinity : part * poids(o, video.debit);
+  const [lu, commun] = await Promise.all([
+    o.depuis && octets < Infinity
+      ? lisLaFin(m, o.depuis, octets, signal)
+      : lis(m, octets, signal).then((x) => x?.b ?? null),
     m.initSegment?.url ? entete(m.initSegment, signal) : null,
   ]);
-  if (!corps || (m.initSegment?.url && !tete)) return null;
+  if (!lu && o.depuis && !signal.aborted) return "court"; // pas de lecture partielle ici
+  if (!lu || (m.initSegment?.url && !commun)) return null;
+  let corps = lu, tete = commun;
+  if (tete && octets < Infinity) {
+    const muet = enteteMuet(new Uint8Array(await tete.arrayBuffer()));
+    const court = muet && coupeMp4(new Uint8Array(await corps.arrayBuffer()), muet.piste);
+    if (court) [corps, tete] = [new Blob([court as BlobPart]), new Blob([muet.init as BlobPart])];
+  }
   const f = async (tour: <T>(g: () => Promise<T>) => Promise<T>) => {
     await repos();
     return signal.aborted ? null : decode(Hls, w, o, corps, tete, chiffre, faute, signal, tour);
@@ -526,6 +574,13 @@ export async function imagesChapitres(o: {
       const fin = debuts.find((t) => t > debut) ?? duree;
       let la = vise(video.liste, debut, fin, APRES_S, video.leger);
       if (!la) return false;
+      // Deja lu par la lecture : il sort du cache, son poids ne compte pas.
+      const v = lecture();
+      const gratuit = !!v && la.m.start >= v.currentTime - 60 && la.m.start + la.m.duration <= v.currentTime + avance(v);
+      const exact = la;
+      let rang = 0;
+      const leger = !gratuit && poids(la, video.debit) > POIDS_MAX ? viseLeger(video.liste, debut, fin) : null;
+      if (leger) la = leger;
       let faute = false, entier = false;
       for (let essai = 0, coupes = 0; essai < REPRISES.length && !signal.aborted && !rate; ) {
         await dors(REPRISES[essai].pause);
@@ -539,11 +594,13 @@ export async function imagesChapitres(o: {
         }
         if (r === "court" && !entier) {
           entier = true;
+          if (la.depuis) la = exact; // le morceau entier : autant viser juste
           continue;
         }
         if (r === "vide") {
-          la = vise(video.liste, debut, fin, APRES_LOIN_S, video.leger) ?? la;
-          faute = true;
+          const loin = leger ? (rang < 2 ? viseLeger(video.liste, debut, fin, ++rang) : null) : vise(video.liste, debut, fin, APRES_LOIN_S, video.leger);
+          la = loin ?? la;
+          faute = !leger || !loin;
           continue;
         }
         if (r && r !== "court") {
