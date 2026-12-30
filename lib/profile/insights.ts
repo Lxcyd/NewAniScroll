@@ -11,7 +11,7 @@
  * version locale depuis le navigateur.
  */
 
-import { STATUS_TO_LIST } from "@/components/anime/v2/helpers";
+import { STATUS_TO_LIST } from "@/lib/list/statusToList";
 import type { ProfileEntry } from "./types";
 
 /** Les statuts d'AniList, dans l'ordre où un profil se lit. */

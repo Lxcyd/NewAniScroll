@@ -3,7 +3,8 @@ import MediaThumb from "@/components/profile/MediaThumb";
 import { isVideoUpload } from "@/lib/upload/media";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { frameAnimUrl, frameThumbUrl, frameUrl } from "@/lib/profile/frames";
-import { AVATAR_FOCUS_Y, type AvatarCrop } from "@/lib/profile/dressing";
+import { AVATAR_FOCUS_Y } from "@/lib/profile/avatarFocus";
+import type { AvatarCrop } from "@/lib/profile/dressing";
 
 /** Le style qui cadre une photo dans son rond : le point visé et le zoom, en
     pourcentages — donc le même cadrage à toute taille d'avatar. */

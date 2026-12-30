@@ -117,14 +117,7 @@ export function customListColor(name: string): string {
   return `hsl(${hash % 360}, 70%, 58%)`;
 }
 
-export const STATUS_TO_LIST: Record<string, string> = {
-  CURRENT: "Watching",
-  REPEATING: "Rewatching",
-  COMPLETED: "Completed",
-  PLANNING: "Planning",
-  PAUSED: "Paused",
-  DROPPED: "Dropped",
-};
+export { STATUS_TO_LIST } from "@/lib/list/statusToList";
 
 const MONTHS = [
   "Jan",

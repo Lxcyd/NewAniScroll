@@ -18,6 +18,7 @@
  */
 
 import type { BannerOption } from "./types";
+import { AVATAR_FOCUS_Y } from "./avatarFocus";
 import { isFrameAsset } from "./frames";
 import { isUploadUrl, isVideoUpload } from "../upload/media";
 import {
@@ -700,14 +701,7 @@ export function emptyDressing(): Dressing {
 export type AvatarCrop = { x: number; y: number; zoom: number };
 export const AVATAR_ZOOM_MIN = 100;
 export const AVATAR_ZOOM_MAX = 400;
-/**
- * Le cadrage vertical par défaut d'un portrait, en % (`object-position`). Les
- * images de personnages d'AniList sont des gros plans verticaux (2:3) : calé
- * en haut, le rond montrait surtout les cheveux ; à 20 % le visage tombe au
- * centre sur la plupart (mesuré sur 20 favoris, 24/10/2026), sans couper le
- * haut des têtes comme à 35 %. Sans effet sur une image carrée.
- */
-export const AVATAR_FOCUS_Y = 20;
+export { AVATAR_FOCUS_Y };
 
 /** Un cadrage valide, ou `null` (le cadrage par défaut). */
 export function cleanAvatarCrop(v: unknown): AvatarCrop | null {

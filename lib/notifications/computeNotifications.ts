@@ -9,7 +9,7 @@ import { getLocalList } from "@/lib/list/localList";
 import { timeoutSignal } from "@/lib/net/timeoutSignal";
 import { getEpisodeAlerts } from "@/lib/prefs/episodeAlerts";
 import { getNotifPrefs } from "@/lib/prefs/notifPrefs";
-import { languesDe } from "@/lib/watch/useLangues";
+import { languesDe } from "@/lib/watch/languesCourtes";
 import { FIN_JOURS, aVoirVf, enCoursVf, faits, suisVf, veutVf, vfDues, vfNees, vfNeuves, type Donnees, type Entree, type Fiche, type Reglages, type Suite, type Suivi, type SuiviVf } from "./regles";
 import { aJour, CHAMPS, CHAMPS_SUITE, lisFiche, lisProchain, lisSuite, type Prochain } from "./anilist";
 import { heureDe, lisHeure } from "./heures";

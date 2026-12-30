@@ -15,7 +15,7 @@
  * Importé par l'API ET par le navigateur : ni base, ni `window`.
  */
 
-import { STATUS_TO_LIST } from "@/components/anime/v2/helpers";
+import { STATUS_TO_LIST } from "@/lib/list/statusToList";
 import type { ProfileEntry } from "./types";
 
 /** Le sens du défilement. « alt » : une colonne sur deux monte, l'autre descend. */
