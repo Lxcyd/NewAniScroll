@@ -1,6 +1,6 @@
 // Usage : node tools/browser-check/meilleurs.mjs <site> <largeur> <port cdp> [dossier de captures]
-// LES MEILLEURS DE LA SAISON (components/home/MeilleursSaison.tsx) : arrivee, clic sur un rang (affiche qui
-// s'agrandit, fluidite), clics rapproches, retour sur l'accueil. IMAGES=<dossier> : sans TMDB en local, images
+// LES MEILLEURS DE LA SAISON (components/home/MeilleursSaison.tsx) : arrivee, clic sur un rang (fondu,
+// fluidite), clics rapproches, retour sur l'accueil. IMAGES=<dossier> : sans TMDB en local, images
 // et logos pris dans <dossier>/s/<id>.webp et <dossier>/l/<id>.webp. Une visite par execution : ne pas boucler.
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";

@@ -38,7 +38,6 @@ variante, on l'ajoute au composant.
 | Tuile de playlist (image, titre ou logo) | [Tuile](../components/playlists/Tuile.tsx), ouverture : [envol.ts](../lib/playlists/envol.ts), page : [Ouverte](../components/playlists/Ouverte.tsx) | `check-playlists` |
 | Rangée de l'accueil | [Rangee](../components/home/Rangee.tsx) | |
 | Bloc à onglets de l'accueil | [Bloc](../components/home/Bloc.tsx) | |
-| Petite image qui s'agrandit jusqu'à une grande | [morphe](../lib/ui/morphe.ts) | |
 | Ce qui défile sur l'accueil (doigt, souris, flèches) | `Defile` dans [Rangee](../components/home/Rangee.tsx) ; `cran` : une grande carte à la fois | |
 | Image fixe en haut de page, qui s'éteint au défilement | `as-hero-fixe` (globals.css), [useVoileBanniere](../lib/mobile/useVoileBanniere.ts) au doigt | Toujours `position: sticky`, **jamais un `transform` qui suit le défilement** : elle tremblait (Luc, 30/12/2026). Aucun ancêtre en `overflow: hidden`, seulement `clip`. Test : `tools/browser-check/image-fixe.mjs` |
 | Amis qui regardent un anime, sur sa fiche | [AmisFiche](../components/anime/v2/AmisFiche.tsx) : sous « Partager », PC et téléphone. Un ami : son épisode et depuis quand ; plusieurs : leurs photos, la liste au clic ; aucun : rien. Les mêmes portes fermées que l'accueil, sans limite de date (Luc, 30/12/2026) | |
@@ -310,7 +309,8 @@ variante, on l'ajoute au composant.
 - Les flèches ne sont que pour la souris ; au doigt, on fait glisser.
 - **« Les meilleurs de la saison »** ([MeilleursSaison](../components/home/MeilleursSaison.tsx) ; Luc, 30/12/2026) : un vrai classement,
   du n° 1 au n° 9, avec une bannière par rang (petite affiche, titre, note), grise, qui prend ses couleurs au survol et quand elle est choisie.
-  **Au clic**, jamais au survol, son affiche s'agrandit jusqu'à remplir la carte, puis le numéro et le vrai logo arrivent.
+  **Au clic**, jamais au survol, son image arrive en **fondu de cinéma** (choix de Luc, n° 10 sur 15, 30/12/2026) : fondu de 0,52 s
+  et léger recul (1,09 vers 1 en 1,3 s), plus d'affiche qui grandit ; puis le numéro et le vrai logo arrivent.
   **Numéro blanc, trait rose, logo, sur une même ligne** (Luc, 30/12/2026, choisi parmi 20) : jamais un chiffre géant sur l'image.
   **Chaque bannière garde son image sur toute sa longueur** : assombrie à gauche sous le chiffre et l'affiche, nette à droite, un peu plus claire
   quand elle est choisie ; jamais une couleur unie. **Rien n'y bouge au survol**, ni l'affiche ni l'image. **L'image va d'un bord

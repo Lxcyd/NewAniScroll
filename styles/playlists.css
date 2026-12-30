@@ -339,7 +339,7 @@
 .as-ms > .as-rg-tete { grid-column: 1 / -1; padding-inline: 6px; text-shadow: 0 1px 10px #0c0d10; }
 .as-ms > .as-rg-tete > p { color: #dcdce3; }
 .as-ms-fonds > div, .as-ms-fonds > div > div { position: absolute; inset: 0; overflow: hidden; background-size: cover; background-position: 50% 25%; }
-.as-ms-fonds > div { transform-origin: 0 0; }
+.as-ms-fonds > div > div { transform-origin: 50% 40%; }
 .as-ms-fonds img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; }
 .as-ms-fonds::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, #0c0d10 0, #0c0d10b3 90px, #0c0d1000 190px), linear-gradient(0deg, #0c0d10 2%, #0c0d1000 26%), linear-gradient(0deg, #0c0d1000 6%, #0c0d10d9 30%, #0c0d1000 74%); }
 .as-ms-une { display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: 10px; min-width: 0; min-height: 440px; padding: 4px; }

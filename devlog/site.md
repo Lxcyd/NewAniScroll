@@ -39,7 +39,7 @@ et la racine de la fiche passent de `overflow-x: hidden` à `clip` : `hidden` en
 ## 30/12/2026 (7) - Accueil : les meilleurs de la saison en classement
 
 Choisi par Luc dans l'artefact « Amis et meilleurs de la saison » : une bannière par rang (n° 1 à 9), l'image de l'anime choisi derrière
-toute la carte, et au clic l'affiche qui s'agrandit (`lib/ui/morphe.ts`, `transform` seul). Sort des onglets d'« En ce moment », dont les
+toute la carte, et au clic l'image en fondu de cinéma (choix de Luc, n° 10 sur 15). Sort des onglets d'« En ce moment », dont les
 panneaux ont tous la même hauteur. Le lot de l'accueil (`index_server_v6`) garde en plus les images TMDB et les logos des neuf : lus une
 fois toutes les 2 h, et un titre lent n'efface plus les images des autres.
 

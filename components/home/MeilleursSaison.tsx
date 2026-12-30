@@ -10,7 +10,7 @@ import { onFanartError, useFanartSrc } from "@/lib/images/fanartFallback";
 import { animeHref, watchHref } from "@/lib/prefs/clickTarget";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
 import { fetchPreview, warmImage } from "@/lib/preview/previewStore";
-import { boite, joue, morphe } from "@/lib/ui/morphe";
+import { joue } from "@/lib/ui/joue";
 import { couleur, Note, type Anime } from "./Cartes";
 import { useApercu } from "./PourToi";
 import { Tete, useImages } from "./Rangee";
@@ -77,15 +77,15 @@ function Texte({ a, rang, actif }: { a: Classe; rang: number; actif: boolean }) 
 /**
  * LES MEILLEURS DE LA SAISON (docs/COMPOSANTS.md ; Luc, 30/12/2026) : un classement. L'image de l'anime
  * choisi en grand, d'un bord a l'autre de l'ecran, avec le titre dedans ; a droite, une banniere par rang,
- * grise, qui prend ses couleurs. Au clic, son affiche s'agrandit jusqu'a la grande place, puis le chiffre et le
- * logo arrivent. Rien d'autre ne bouge dans les bannieres.
+ * grise, qui prend ses couleurs. Au clic, son image arrive en fondu avec un leger recul, puis le chiffre et le
+ * logo. Rien d'autre ne bouge dans les bannieres.
  */
 export default function MeilleursSaison({ saison: s }: { saison: Saison }) {
   const { t, i18n } = useTranslation();
   const pref = useTitlePref();
   const images = useImages();
   const [ici, setIci] = useState(() => (dejaVenu() && s.l[vue.rangees[CLE]] ? vue.rangees[CLE] : 0));
-  /** Les images empilees : la derniere s'ouvre par-dessus, puis les autres s'en vont. */
+  /** Les images empilees : la derniere apparait par-dessus, puis les autres s'en vont. */
   const [pile, setPile] = useState([{ k: 0, i: ici }]);
   const carte = useRef<HTMLDivElement>(null);
   const une = useRef<HTMLDivElement>(null);
@@ -103,14 +103,15 @@ export default function MeilleursSaison({ saison: s }: { saison: Saison }) {
     if (r.top < -r.height * 0.35) carte.current!.scrollIntoView({ block: "start", behavior: "smooth" });
   };
 
-  // L'affiche du rang choisi s'agrandit, puis son texte arrive.
+  // Fondu de cinema (Luc, idee n° 10 sur 15) : l'image apparait en reculant un peu, son texte la suit.
   const { k: derniere } = pile[pile.length - 1];
   useAvantPeinture(() => {
     if (!derniere) return;
-    const cadre = fonds.current!.lastElementChild as HTMLElement;
-    const affiche = carte.current!.querySelector('.as-ms-liste [aria-pressed="true"] .as-ms-affiche')!;
-    void morphe(cadre, cadre.firstElementChild as HTMLElement, boite(affiche, fonds.current!), boite(fonds.current!, fonds.current!), 620).then(() =>
-      setPile((p) => p.slice(Math.max(0, p.findIndex((x) => x.k === derniere)))),
+    const cadre = fonds.current!.lastElementChild!;
+    cadre.firstElementChild!.animate([{ transform: "scale(1.09)" }, { transform: "none" }], { duration: 1300, easing: "cubic-bezier(.22,1,.36,1)" });
+    void cadre.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 520, easing: "ease-in-out" }).finished.then(
+      () => setPile((p) => p.slice(Math.max(0, p.findIndex((x) => x.k === derniere)))),
+      () => {},
     );
     [...une.current!.children].forEach((e, n) => joue(e, n ? { translate: "0 18px" } : { translate: `0 ${50 * sens.current}%` }, 560, n ? 70 + n * 50 : 60));
   }, [derniere]);
