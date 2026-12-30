@@ -188,11 +188,10 @@
   from { opacity: 0; transform: translateY(26px); }
 }
 
-/* ── Toutes les playlists : une recherche, des raccourcis, des sections ouvertes sans boite (Luc, 30/12/2026) ── */
+/* ── Toutes les playlists : une recherche, puis des sections ouvertes sans boite (Luc, 30/12/2026) ── */
 .as-pl-toutes { min-height: 100vh; padding: calc(var(--as-nav-h) + 78px) var(--as-bord) 56px; background: var(--as-fond); }
 .as-pl-entete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; }
-.as-pl-toutes > .as-seg { width: fit-content; margin-top: 18px; }
-.as-pl-toutes h1 { font: 700 32px/1.1 Outfit, sans-serif; color: #fff; }
+.as-pl-toutes h1 { font: 700 38px/1.1 Outfit, sans-serif; color: #fff; }
 .as-pl-cherche { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; border-radius: 12px; padding-left: 14px; color: #b0b1bb; background: #1c1e25; box-shadow: inset 0 0 0 1px #ffffff1a; transition: box-shadow 0.15s ease-out; }
 .as-pl-cherche:focus-within { box-shadow: inset 0 0 0 2px var(--brand-primary, #e94560); }
 .as-pl-cherche > svg { flex: none; }
@@ -200,20 +199,18 @@
 .as-pl-cherche input::placeholder { color: #b0b1bb; opacity: 1; }
 .as-pl-cherche input::-webkit-search-cancel-button { display: none; }
 .as-pl-cherche button { display: grid; flex: none; place-items: center; width: 48px; height: 48px; border-radius: 12px; color: #fff; }
-.as-pl-toutes section { margin-top: 44px; border-top: 1px solid #ffffff24; padding-top: 18px; scroll-margin-top: var(--as-nav-h); }
-.as-pl-toutes > .as-seg ~ section:first-of-type { margin-top: 28px; }
+.as-pl-toutes section { margin-top: 44px; border-top: 1px solid #ffffff24; padding-top: 18px; }
+.as-pl-toutes > section:first-of-type { margin-top: 24px; }
 .as-pl-toutes h2,
-.as-pl-toutes h2 > button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; text-align: left; }
-.as-pl-cat-nom { font: 700 26px/1.15 Outfit, sans-serif; color: #fff; }
-.as-pl-cat-n { font: 700 17px/1.2 Karla, sans-serif; color: #b0b1bb; }
+.as-pl-toutes h2 > button { display: flex; align-items: baseline; gap: 12px; width: 100%; min-height: 44px; text-align: left; }
+.as-pl-cat-nom { font: 700 34px/1.15 Outfit, sans-serif; color: #fff; }
+.as-pl-cat-n { font: 600 20px/1.2 Outfit, sans-serif; color: #b0b1bb; }
 .as-pl-cat-sous { margin: 0 0 14px; font: 16px/1.4 Karla, sans-serif; color: #b0b1bb; }
 .as-pl-toutes section[data-rangee="recherche"] h2 { margin-bottom: 10px; }
 .as-pl-cat-action { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font: 700 15px/1.2 Karla, sans-serif; color: #cfd0d8; transition: color 0.15s; }
 .as-pl-cat-action > svg { transition: transform 0.2s ease-out; }
 [aria-expanded="true"] > .as-pl-cat-action > svg { transform: rotate(180deg); }
-.as-pl-cat-bas { display: flex; justify-content: center; width: 100%; min-height: 48px; margin-top: 8px; border-radius: 10px; }
-.as-pl-cat-bas > .as-pl-cat-action { margin: 0; }
-.as-pl-toutes :is(h2 > button, .as-pl-cat-bas, .as-pl-cherche button):focus-visible { outline: 2px solid var(--brand-primary, #e94560); outline-offset: -2px; border-radius: 10px; }
+.as-pl-toutes :is(h2 > button, .as-pl-cherche button):focus-visible { outline: 2px solid var(--brand-primary, #e94560); outline-offset: -2px; border-radius: 10px; }
 @media (hover: hover) {
   .as-pl-toutes button:hover > .as-pl-cat-action { color: #fff; }
 }
@@ -230,14 +227,14 @@
 }
 @media (min-width: 1024px) {
   .as-pl-toutes { padding: calc(var(--as-nav-h) + 32px) var(--as-bord) 72px; }
-  .as-pl-toutes h1 { font-size: 36px; }
+  .as-pl-toutes h1 { font-size: 46px; }
   .as-pl-cherche { width: 400px; }
   .as-pl-toutes section { margin-top: 72px; padding-top: 28px; }
-  .as-pl-toutes > .as-seg ~ section:first-of-type { margin-top: 36px; }
-  .as-pl-cat-nom { font-size: 32px; }
+  .as-pl-toutes > section:first-of-type { margin-top: 28px; }
+  .as-pl-cat-nom { font-size: 42px; }
+  .as-pl-cat-n { font-size: 24px; }
   .as-pl-cat-sous { margin-bottom: 20px; font-size: 17px; }
   .as-pl-toutes .as-tuiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
-  .as-pl-cat-bas { margin-top: 14px; }
 }
 
 /* ── Un choix parmi quelques-uns : le choisi en rose, comme `Choix` des parametres ── */

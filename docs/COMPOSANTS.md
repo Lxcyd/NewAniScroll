@@ -280,7 +280,8 @@ variante, on l'ajoute au composant.
   une, claire. L'image de la page s'arrête 2 px plus haut, sous le noir plein ; pendant le vol, `.as-envol-bord` couvre le bord.
 - **« Toutes les playlists »** ([playlists.tsx](../pages/en/playlists.tsx) ; Luc, 30/12/2026) : **jamais de boîtes** : des sections ouvertes,
   séparées par un filet, un grand titre et une phrase. **Tout est déplié à l'arrivée**, 4 grandes tuiles par ligne (3 sur tablette, 2 au téléphone) ;
-  « Réduire » ramène à une ligne, en haut comme en bas. Des raccourcis sous le titre descendent à une section.
+  « Tout voir / Réduire » **seulement en haut à droite** de chaque section, rien en bas, **aucun raccourci** d'une catégorie à l'autre.
+  Très grands titres (42 px, 34 au téléphone), le nombre posé sur la même ligne d'écriture. En tête : titre, recherche, un filet, puis les sections.
   Recherche ([recherche.ts](../lib/playlists/recherche.ts)) par nom, catégorie et phrase, sans accents. Ce qui est réduit et cherché est retenu
   au retour, sinon l'image ne retrouve pas sa tuile.
 - Test ciblé : `tools/browser-check/playlists.mjs` (`RETOUR=croix|echap|retour`, `DEFILE=1`, `ARRIVEE=/fr/schedule`,

@@ -1,6 +1,5 @@
 import Head from "next/head";
 import { useMemo, useRef, useState } from "react";
-import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { ChevronDownIcon, MagnifyingGlassIcon, XMarkIcon } from "@heroicons/react/24/outline";
 import { Navbar } from "@/components/shared/NavBar";
@@ -15,7 +14,6 @@ const memoire = { q: "", reduites: [] as Famille[] };
 /** Une categorie, sans boite : un filet, un grand titre, ses tuiles. Toutes, ou une ligne si on la reduit (Luc, 30/12/2026). */
 function Categorie({ f, ouverte, bascule }: { f: Famille; ouverte: boolean; bascule: () => void }) {
   const { t } = useTranslation();
-  const section = useRef<HTMLElement>(null);
   const l = deFamille(f);
   const pliable = l.length > 4;
   const tete = (
@@ -24,25 +22,16 @@ function Categorie({ f, ouverte, bascule }: { f: Famille; ouverte: boolean; basc
       <span className="as-pl-cat-n">{l.length}</span>
     </>
   );
-  const action = (
-    <span className="as-pl-cat-action">
-      {t(ouverte ? "playlists.reduire" : "playlists.toutVoir")}
-      <ChevronDownIcon className="h-5 w-5" strokeWidth={2.2} aria-hidden />
-    </span>
-  );
-  // Du bas d'une longue categorie : on revient a son titre, pas au milieu de la suivante.
-  const reduit = () => {
-    flushSync(bascule);
-    section.current?.querySelector<HTMLElement>("h2 button")?.focus({ preventScroll: true });
-    section.current?.scrollIntoView({ block: "start", behavior: "instant" });
-  };
   return (
-    <section ref={section} id={f} data-rangee={f} data-pliee={(pliable && !ouverte) || undefined}>
+    <section data-rangee={f} data-pliee={(pliable && !ouverte) || undefined}>
       <h2>
         {pliable ? (
           <button type="button" aria-expanded={ouverte} aria-controls={`liste-${f}`} onClick={bascule}>
             {tete}
-            {action}
+            <span className="as-pl-cat-action">
+              {t(ouverte ? "playlists.reduire" : "playlists.toutVoir")}
+              <ChevronDownIcon className="h-5 w-5" strokeWidth={2.2} aria-hidden />
+            </span>
           </button>
         ) : (
           tete
@@ -54,16 +43,11 @@ function Categorie({ f, ouverte, bascule }: { f: Famille; ouverte: boolean; basc
           <Tuile key={p.cle} p={p} />
         ))}
       </div>
-      {pliable && ouverte && (
-        <button type="button" className="as-pl-cat-bas" aria-expanded onClick={reduit}>
-          {action}
-        </button>
-      )}
     </section>
   );
 }
 
-/** TOUTES LES PLAYLISTS (docs/COMPOSANTS.md) : une recherche, des raccourcis, les categories depliees. */
+/** TOUTES LES PLAYLISTS (docs/COMPOSANTS.md) : une recherche, puis les categories depliees. */
 export default function Playlists() {
   const { t } = useTranslation();
   const [q, setQ] = useState(memoire.q);
@@ -101,15 +85,6 @@ export default function Playlists() {
             )}
           </div>
         </div>
-        {!trouvees && (
-          <nav className="as-seg scrollbar-hide" aria-label={t("playlists.allerA")}>
-            {FAMILLES.map((f) => (
-              <button key={f} type="button" onClick={() => document.getElementById(f)?.scrollIntoView({ block: "start", behavior: "smooth" })}>
-                {t(`playlists.familles.${f}`)}
-              </button>
-            ))}
-          </nav>
-        )}
         <p className="sr-only" role="status">
           {trouvees && t("playlists.resultats", { count: trouvees.length })}
         </p>
