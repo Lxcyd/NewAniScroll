@@ -44,6 +44,10 @@ on:
         description: "Expired rows the TTL refresh may take this run (default 6000)"
         required: false
         type: string
+      persos_minutes:
+        description: "Rattrapage des personnages et de leurs voix : minutes (defaut 25). Rempli : warm-fiches ne tourne pas"
+        required: false
+        type: string
       fiches_limit:
         description: "warm-fiches : titres à parcourir, par popularité décroissante"
         required: false
@@ -57,7 +61,7 @@ jobs:
     # slow AniList. It must stay comfortably above the script's own budget, or
     # the process is killed mid-batch and a healthy run reads as a failure.
     # + le relevé des personnages (25 min max), après la fiche.
-    timeout-minutes: 75
+    timeout-minutes: ${{ inputs.persos_minutes && 240 || 75 }}
 
     steps:
       - uses: actions/checkout@v5
@@ -93,7 +97,7 @@ jobs:
         env:
           TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
           TURSO_AUTH_TOKEN:   ${{ secrets.TURSO_AUTH_TOKEN }}
-        run: node tools/cache/refresh-characters.mjs --max-minutes=25
+        run: node tools/cache/refresh-characters.mjs --max-minutes=${{ inputs.persos_minutes || 25 }}
 
   # ── Ex-warm-fiches.yml (fusionne le 08/12/2026), copie mot pour mot ─────────
   # Copies TMDB (logo, fond) et mesure des bannieres pour TOUT le catalogue,
@@ -106,7 +110,7 @@ jobs:
   # commande Upstash, aucun appel a Vercel.
   warm-fiches:
     needs: refresh
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && !inputs.persos_minutes }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
 

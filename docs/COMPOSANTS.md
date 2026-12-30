@@ -38,7 +38,7 @@ variante, on l'ajoute au composant.
 | Image fixe en haut de page, qui s'éteint au défilement | `as-hero-fixe` (globals.css), [useVoileBanniere](../lib/mobile/useVoileBanniere.ts) au doigt | Toujours `position: sticky`, **jamais un `transform` qui suit le défilement** : elle tremblait (Luc, 30/12/2026). Aucun ancêtre en `overflow: hidden`, seulement `clip`. Test : `tools/browser-check/image-fixe.mjs` |
 | Amis qui regardent un anime, sur sa fiche | [AmisFiche](../components/anime/v2/AmisFiche.tsx) : sous « Partager », PC et téléphone. Un ami : son épisode et depuis quand ; plusieurs : leurs photos, la liste au clic ; aucun : rien. Les mêmes portes fermées que l'accueil, sans limite de date (Luc, 30/12/2026) | |
 | Affiche, image large (accueil et playlists) | `Affiche` et `Large` dans [Cartes](../components/home/Cartes.tsx) | |
-| Choix en ligne (onglets d'un bloc, tri d'une playlist) | `.as-seg` dans [playlists.css](../styles/playlists.css) | |
+| Choix en ligne (onglets d'un bloc, tri d'une playlist, Personnages ou Voix d'une fiche) | `.as-seg` dans [playlists.css](../styles/playlists.css) | |
 | Cloche qui sonne (notification) | [useSonne](../lib/notifications/useSonne.ts) | |
 
 ## Barre de défilement

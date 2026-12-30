@@ -213,7 +213,8 @@ export interface Name {
 }
 
 export interface VoiceActor {
-  id: number;
-  name: Name;
-  image?: { medium: string };
+  /** Absente du vieux chemin (cache de la fiche), qui ne demande que le japonais. */
+  language?: "JAPANESE" | "FRENCH";
+  name: { full: string };
+  image?: { large?: string | null; medium?: string | null };
 }

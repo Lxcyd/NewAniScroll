@@ -440,8 +440,8 @@ const CASES = [
   {
     name: "personnages d'un anime (anime_characters)",
     db: "cache",
-    source: ["lib/db/animeCharacters.ts", "SELECT total, complete, data FROM anime_characters WHERE ani_id = ?"],
-    sql: "SELECT total, complete, data FROM anime_characters WHERE ani_id = ?",
+    source: ["lib/db/animeCharacters.ts", "SELECT * FROM anime_characters WHERE ani_id = ?"],
+    sql: "SELECT * FROM anime_characters WHERE ani_id = ?",
     args: [ONE],
     max: 10,
   },

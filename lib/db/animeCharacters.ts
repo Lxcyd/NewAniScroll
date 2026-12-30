@@ -12,10 +12,23 @@ import { getTursoClient } from "./turso";
  * retombe alors sur l'ancien chemin.
  */
 
-type Stored = { i: number; n: string; r: "M" | "S" | "B"; f?: string; l?: string; m?: string };
+type Voix = [nom: string, photo?: string];
+type Stored = {
+  i: number; n: string; r: "M" | "S" | "B"; f?: string; l?: string; m?: string;
+  /** Qui le double, en japonais et en français (30/12/2026). */
+  vj?: Voix; vf?: Voix;
+};
 
 const CDN = "https://s4.anilist.co/file/anilistcdn/character/";
+const CDN_VOIX = "https://s4.anilist.co/file/anilistcdn/staff/large/";
 const ROLE = { M: "MAIN", S: "SUPPORTING", B: "BACKGROUND" } as const;
+
+function toVoice(language: "JAPANESE" | "FRENCH", v?: Voix) {
+  if (!v) return [];
+  const [full, photo] = v;
+  const large = photo ? (photo.startsWith("http") ? photo : CDN_VOIX + photo) : null;
+  return [{ language, name: { full }, image: { large } }];
+}
 
 /** Au format des `edges` d'AniList, celui que l'onglet Personnages lit déjà. */
 function toEdge(c: Stored) {
@@ -24,17 +37,20 @@ function toEdge(c: Stored) {
   return {
     role: ROLE[c.r] ?? "SUPPORTING",
     node: { id: c.i, name: { full: c.n, userPreferred: c.n }, image: { large, medium } },
+    voiceActors: [...toVoice("JAPANESE", c.vj), ...toVoice("FRENCH", c.vf)],
   };
 }
 
-export type StoredCharacters = { edges: ReturnType<typeof toEdge>[]; total: number; complete: boolean };
+export type StoredCharacters = { edges: ReturnType<typeof toEdge>[]; total: number; complete: boolean; voix: boolean };
 
 export async function getAnimeCharacters(id: number): Promise<StoredCharacters | null> {
   const db = getTursoClient();
   if (!db) return null;
   try {
+    /* `*` : la colonne `voix` arrive avec le premier relevé. La nommer avant
+       casserait la lecture, et l'onglet retomberait à 25 personnages. */
     const r = await db.execute({
-      sql: "SELECT total, complete, data FROM anime_characters WHERE ani_id = ?",
+      sql: "SELECT * FROM anime_characters WHERE ani_id = ?",
       args: [id],
     });
     const row = r.rows[0] as any;
@@ -42,7 +58,7 @@ export async function getAnimeCharacters(id: number): Promise<StoredCharacters |
     const total = Number(row.total);
     if (!total && !Number(row.complete)) return null;
     const list: Stored[] = JSON.parse(String(row.data));
-    return { edges: list.map(toEdge), total, complete: !!Number(row.complete) };
+    return { edges: list.map(toEdge), total, complete: !!Number(row.complete), voix: row.voix != null };
   } catch {
     return null; /* table absente ou Turso en panne : l'ancien chemin */
   }

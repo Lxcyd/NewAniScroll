@@ -38,6 +38,31 @@ const ROLE_COLOR: Record<string, string> = {
   BACKGROUND: "var(--txt-3)",
 };
 
+type Vue = "personnages" | "voix";
+type Langue = "JAPANESE" | "FRENCH";
+
+/** Qui double ce personnage dans cette langue. Sans langue : le vieux chemin, en japonais. */
+const voixDe = (e: any, langue: Langue) =>
+  e.voiceActors?.find((v: any) => (v.language ?? "JAPANESE") === langue) ?? null;
+
+/** Un choix parmi deux (docs/COMPOSANTS.md, « Choix en ligne »). */
+function Choix<T extends string>({ titre, valeur, options, onChange }: {
+  titre: string;
+  valeur: T;
+  options: [T, string][];
+  onChange: (v: T) => void;
+}) {
+  return (
+    <div className="as-seg scrollbar-hide" role="group" aria-label={titre}>
+      {options.map(([v, nom]) => (
+        <button key={v} type="button" aria-pressed={v === valeur} onClick={() => onChange(v)}>
+          {nom}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export default function CharactersTab({ info }: Props) {
   const { t } = useTranslation();
   const roleLabel = (role: string) => {
@@ -58,6 +83,8 @@ export default function CharactersTab({ info }: Props) {
     seeded ?? (info.id != null ? MEMO.get(info.id) ?? null : null),
   );
   const [loading, setLoading] = useState(false);
+  const [vue, setVue] = useState<Vue>("personnages");
+  const [langue, setLangue] = useState<Langue>("JAPANESE");
 
   useEffect(() => {
     if (seeded || info.id == null) return;
@@ -113,59 +140,91 @@ export default function CharactersTab({ info }: Props) {
       </div>
     );
   }
+  const langues = (["JAPANESE", "FRENCH"] as Langue[]).filter((l) => edges.some((e) => voixDe(e, l)));
+  /* La langue choisie peut manquer (autre anime, seulement du français). */
+  const parlee = langues.includes(langue) ? langue : langues[0];
+  const enVoix = vue === "voix" && !!parlee;
+  const cartes = enVoix
+    ? edges.map((e) => ({ e, voix: voixDe(e, parlee) })).filter((c) => c.voix)
+    : edges.map((e) => ({ e, voix: null as any }));
+
   return (
-    <div style={cStyles.grid}>
-      {edges.map((e, i) => {
-        const va = e.voiceActors?.[0];
-        const role = (e.role || "").toUpperCase();
-        return (
-          <div key={e.node.id} className="as-stagger" style={{ "--i": i, ...cStyles.card } as React.CSSProperties}>
-            <div style={cStyles.img}>
-              {e.node.image?.large ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={e.node.image.large}
-                  alt={e.node.name.full}
-                  /* Tous les personnages depuis anime_characters (One Piece :
-                     819) : seuls ceux qu'on voit se chargent. */
-                  loading="lazy"
-                  decoding="async"
-                  style={{
-                    width: "100%",
-                    height: "100%",
-                    objectFit: "cover",
-                  }}
-                />
-              ) : (
-                <span className="display" style={cStyles.initial}>
-                  {String(e.node.name.full || "?")
-                    .split(" ")
-                    .map((w: string) => w[0])
-                    .join("")
-                    .slice(0, 2)}
-                </span>
-              )}
-            </div>
-            <div style={cStyles.body}>
-              <div
-                style={{
-                  ...cStyles.role,
-                  color: ROLE_COLOR[role] || "var(--txt-3)",
-                }}
-              >
-                {roleLabel(role)}
+    <>
+      {parlee && (
+        <div style={cStyles.choix}>
+          <Choix<Vue>
+            titre={t("anime.castChoice")}
+            valeur={vue}
+            options={[["personnages", t("anime.characters")], ["voix", t("anime.voices")]]}
+            onChange={setVue}
+          />
+          {enVoix && langues.length > 1 && (
+            <Choix<Langue>
+              titre={t("anime.voicesLanguage")}
+              valeur={parlee}
+              options={[["JAPANESE", t("anime.voicesJa")], ["FRENCH", t("anime.voicesFr")]]}
+              onChange={setLangue}
+            />
+          )}
+        </div>
+      )}
+      {/* `key` : les cartes d'une autre vue sont neuves, sans garder la photo
+          d'avant le temps que la nouvelle arrive. */}
+      <div key={enVoix ? parlee : "personnages"} style={cStyles.grid}>
+        {cartes.map(({ e, voix }, i) => {
+          const role = (e.role || "").toUpperCase();
+          const nom: string = (voix ? voix.name.full : e.node.name.full) || "?";
+          const image = voix ? voix.image?.large || voix.image?.medium : e.node.image?.large;
+          return (
+            <div key={e.node.id} className="as-stagger" style={{ "--i": i, ...cStyles.card } as React.CSSProperties}>
+              <div style={cStyles.img}>
+                {image ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={image}
+                    alt={nom}
+                    /* Tous les personnages depuis anime_characters (One Piece :
+                       819) : seuls ceux qu'on voit se chargent. */
+                    loading="lazy"
+                    decoding="async"
+                    style={{
+                      width: "100%",
+                      height: "100%",
+                      objectFit: "cover",
+                    }}
+                  />
+                ) : (
+                  <span className="display" style={cStyles.initial}>
+                    {nom
+                      .split(" ")
+                      .map((w: string) => w[0])
+                      .join("")
+                      .slice(0, 2)}
+                  </span>
+                )}
               </div>
-              <div style={cStyles.name}>{e.node.name.full}</div>
-              {va && <div style={cStyles.va}>VA · {va.name.full}</div>}
+              <div style={cStyles.body}>
+                <div
+                  style={{
+                    ...cStyles.role,
+                    color: ROLE_COLOR[role] || "var(--txt-3)",
+                  }}
+                >
+                  {roleLabel(role)}
+                </div>
+                <div style={cStyles.name}>{nom}</div>
+                {voix && <div style={cStyles.double}>{e.node.name.full}</div>}
+              </div>
             </div>
-          </div>
-        );
-      })}
-    </div>
+          );
+        })}
+      </div>
+    </>
   );
 }
 
 const cStyles: Record<string, CSSProperties> = {
+  choix: { display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 14 },
   /* auto-fill with a 150px minimum keeps the cards reasonably small on
      wide viewports (~9 columns at 1380px content width) while still
      reflowing to fewer columns on narrower screens — no media queries
@@ -201,5 +260,5 @@ const cStyles: Record<string, CSSProperties> = {
   body: { padding: 8 },
   role: { fontSize: 9, fontWeight: 700, letterSpacing: "0.1em" },
   name: { fontSize: 12, fontWeight: 600, marginTop: 2, color: "var(--txt-0)" },
-  va: { fontSize: 10.5, color: "var(--txt-3)", marginTop: 2 },
+  double: { fontSize: 11, color: "var(--txt-3)", marginTop: 2 },
 };

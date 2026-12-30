@@ -27,6 +27,10 @@
  * requête de ~1 s. Les animes qui ont une suite repartent ensuite par paquets,
  * 10 pages à la fois. Tout le catalogue ≈ 550 requêtes.
  *
+ * LES VOIX (30/12/2026, Luc) : avec chaque personnage, la personne qui le double
+ * en japonais et en français. Une ligne d'avant ce jour a `voix` vide : elle
+ * passe APRÈS les jamais relevés et les expirés, par popularité.
+ *
  * Usage :
  *   node tools/cache/refresh-characters.mjs
  *   node tools/cache/refresh-characters.mjs --max-minutes=60 --max-rows=30000
@@ -110,7 +114,9 @@ async function aniRequest(query, variables, attempt = 1) {
   return json.data;
 }
 
-const EDGES = "pageInfo { hasNextPage } edges { role node { id name { full } image { large medium } } }";
+const VOIX = "{ name { full } image { large } }";
+const EDGES = `pageInfo { hasNextPage } edges { role node { id name { full } image { large medium } }
+  ja: voiceActors(language: JAPANESE) ${VOIX} fr: voiceActors(language: FRENCH) ${VOIX} }`;
 const pages = (first, n) =>
   Array.from({ length: n }, (_, i) => {
     const p = first + i;
@@ -122,9 +128,20 @@ const query = (first, n) =>
 /* LE FORMAT GARDÉ, compact : ~60 octets par personnage au lieu de ~250.
    { i: id, n: nom, r: "M"|"S"|"B" (rôle), f: fichier } — `f` quand les deux
    tailles d'AniList ont le même nom de fichier (le cas normal), sinon les deux
-   URL entières `l` et `m`. Relu par lib/db/animeCharacters.ts. */
+   URL entières `l` et `m`. Les voix : `vj` (japonais) et `vf` (français), un
+   tableau [nom, photo?] — le fichier, ou l'URL entière hors du dossier
+   habituel ; rien quand AniList n'a pas de photo. Relu par lib/db/animeCharacters.ts. */
 const CDN = "https://s4.anilist.co/file/anilistcdn/character/";
 const ROLE = { MAIN: "M", SUPPORTING: "S", BACKGROUND: "B" };
+const CDN_VOIX = "https://s4.anilist.co/file/anilistcdn/staff/large/";
+/** La première voix d'une langue : les suivantes sont des remplaçants ou d'autres doublages. */
+function voix(list) {
+  const v = list?.[0];
+  if (!v?.name?.full) return null;
+  const url = v.image?.large || "";
+  if (!url || /\/default\.(jpg|png)$/.test(url)) return [v.name.full];
+  return [v.name.full, url.startsWith(CDN_VOIX) ? url.slice(CDN_VOIX.length) : url];
+}
 function compact(e) {
   const n = e?.node;
   if (!n?.id) return null;
@@ -138,6 +155,10 @@ function compact(e) {
     if (l) out.l = l;
     if (m) out.m = m;
   }
+  const vj = voix(e.ja);
+  const vf = voix(e.fr);
+  if (vj) out.vj = vj;
+  if (vf) out.vf = vf;
   return out;
 }
 const isDefault = (c) => /(^|\/)default\.(jpg|png)$/.test(c.f || c.l || "");
@@ -166,8 +187,14 @@ async function ensureTable() {
     complete    INTEGER NOT NULL,
     data        TEXT    NOT NULL,
     fetched_at  INTEGER NOT NULL,
-    expires_at  INTEGER NOT NULL
+    expires_at  INTEGER NOT NULL,
+    voix        INTEGER
   )`);
+  /* Une table d'avant les voix. */
+  const cols = await db.execute("SELECT name FROM pragma_table_info('anime_characters')");
+  if (!cols.rows.some((c) => c.name === "voix")) {
+    await db.execute("ALTER TABLE anime_characters ADD COLUMN voix INTEGER");
+  }
   await db.execute(`CREATE INDEX IF NOT EXISTS idx_anime_characters_expires ON anime_characters(expires_at)`);
 }
 
@@ -181,11 +208,12 @@ async function save(rows) {
       const clean = list.filter((c) => (seen.has(c.i) ? false : (seen.add(c.i), true)));
       const ttl = Math.round(ttlForStatus(status) * (0.8 + Math.random() * 0.4));
       return {
-        sql: `INSERT INTO anime_characters (ani_id, total, with_image, complete, data, fetched_at, expires_at)
-              VALUES (?, ?, ?, ?, ?, ?, ?)
+        sql: `INSERT INTO anime_characters (ani_id, total, with_image, complete, data, fetched_at, expires_at, voix)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?)
               ON CONFLICT(ani_id) DO UPDATE SET
                 total = excluded.total, with_image = excluded.with_image, complete = excluded.complete,
-                data = excluded.data, fetched_at = excluded.fetched_at, expires_at = excluded.expires_at`,
+                data = excluded.data, fetched_at = excluded.fetched_at, expires_at = excluded.expires_at,
+                voix = excluded.voix`,
         args: [
           id,
           clean.length,
@@ -194,6 +222,7 @@ async function save(rows) {
           JSON.stringify(clean),
           now,
           now + ttl,
+          clean.filter((c) => c.vj || c.vf).length,
         ],
       };
     }),
@@ -245,16 +274,17 @@ async function main() {
   if (ONLY_IDS.length) {
     queue = ONLY_IDS;
   } else {
-    /* Les jamais relevés d'abord, puis les expirés ; les plus populaires en tête
+    /* Les jamais relevés d'abord, puis les expirés, puis ceux dont on n'a pas
+       encore les voix ; les plus populaires en tête
        de chaque groupe — un relevé coupé par le temps a fait ceux qu'on regarde. */
     const r = await db.execute({
       sql: `SELECT a.id FROM anime a
               LEFT JOIN anime_characters c ON c.ani_id = a.id
              WHERE (a.type IS NULL OR a.type = 'ANIME')
-               AND (c.ani_id IS NULL OR c.expires_at < ?)
-             ORDER BY (c.ani_id IS NULL) DESC, a.popularity DESC NULLS LAST
+               AND (c.ani_id IS NULL OR c.expires_at < ? OR c.voix IS NULL)
+             ORDER BY CASE WHEN c.ani_id IS NULL THEN 0 WHEN c.expires_at < ? THEN 1 ELSE 2 END, a.popularity DESC NULLS LAST
              LIMIT ?`,
-      args: [now, MAX_ROWS],
+      args: [now, now, MAX_ROWS],
     });
     queue = r.rows.map((row) => Number(row.id));
   }
@@ -282,9 +312,9 @@ async function main() {
       missing += r.missing.length;
       await db.batch(
         r.missing.map((id) => ({
-          sql: `INSERT INTO anime_characters (ani_id, total, with_image, complete, data, fetched_at, expires_at)
-                VALUES (?, 0, 0, 0, '[]', ?, ?)
-                ON CONFLICT(ani_id) DO UPDATE SET expires_at = excluded.expires_at`,
+          sql: `INSERT INTO anime_characters (ani_id, total, with_image, complete, data, fetched_at, expires_at, voix)
+                VALUES (?, 0, 0, 0, '[]', ?, ?, 0)
+                ON CONFLICT(ani_id) DO UPDATE SET expires_at = excluded.expires_at, voix = COALESCE(voix, 0)`,
           args: [id, now, now + 7 * DAY],
         })),
         "write",

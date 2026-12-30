@@ -32,8 +32,14 @@ export default async function handler(
 
   const stored = await getAnimeCharacters(id);
   if (stored) {
-    res.setHeader("Cache-Control", "public, max-age=3600");
-    res.setHeader("CDN-Cache-Control", "public, s-maxage=43200, stale-while-revalidate=604800");
+    /* Voix pas encore relevées : court, pour qu'elles se voient dès leur arrivée. */
+    res.setHeader("Cache-Control", `public, max-age=${stored.voix ? 3600 : 600}`);
+    res.setHeader(
+      "CDN-Cache-Control",
+      stored.voix
+        ? "public, s-maxage=43200, stale-while-revalidate=604800"
+        : "public, s-maxage=600, stale-while-revalidate=600",
+    );
     return res.status(200).json({
       characters: { edges: stored.edges },
       total: stored.total,

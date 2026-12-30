@@ -6,6 +6,13 @@ ani.zip, Fribb).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 30/12/2026 (11) - Fiche : les voix à la place des personnages
+
+Onglet Personnages : un choix « Personnages | Voix » remplace chaque personnage par la personne qui le double (demande de Luc), en japonais,
+et en français quand AniList l'a. `anime_characters` garde maintenant les voix (`vj`, `vf`) et la colonne `voix` (NULL = pas encore relevé) ;
+`refresh-characters.mjs` les rattrape par popularité, après les expirés (`persos_minutes` du workflow pour aller plus vite). La lecture fait
+`SELECT *` : nommer la colonne avant qu'elle existe aurait ramené l'onglet à 25 personnages. Un anime sans voix connue n'a pas le choix.
+
 ## 30/12/2026 (10) - Rien ne défile derrière une fenêtre
 
 Fenêtre ouverte (« i », réglages communs, connexion, changelog, ma liste, note…), la page défilait encore derrière sur PC. `AdaptiveDialog`
