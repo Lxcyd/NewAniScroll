@@ -133,6 +133,50 @@ def refine(src: str, referer, coarse: float, ref: np.ndarray, starts=None) -> tu
     return float(t0), float(rate)
 
 
+# Preuve par la forme d'onde d'un theme que l'empreinte ne reconnait qu'a moitie
+# (autre mixage : Silent Voice VF, ED, 92 %) ou qui derive (autre vitesse). TOUTE
+# la chanson est decoupee en tranches : chacune doit tomber au meme endroit.
+CONFIRM_AGREE_S = 0.02
+CONFIRM_ENV = 0.70      # enveloppe mediane ; ENV_CORR pour la plus faible
+CONFIRM_RATE_MAX = 0.002
+CONFIRM_MIN = 5
+
+
+def confirm(src, referer, coarse: float, ref: np.ndarray) -> tuple[float, float] | None:
+    """(t0, vitesse) si toutes les tranches concordent, sinon None."""
+    lead, last = sound_span(ref)
+    step = PIECE_S
+    starts = np.arange(lead + 1.0, last - PIECE_S - 1.0, step)
+    try:
+        pcm, a0 = _decode(src, referer, coarse - SEARCH_S - 0.5, len(ref) / SR + 2 * SEARCH_S + 1.0)
+    except Exception:
+        return None
+    level = np.sqrt(np.mean(ref ** 2))
+    at, pos, envs = [], [], []
+    for s in starts:
+        seg = ref[int(s * SR): int((s + PIECE_S) * SR)]
+        if np.sqrt(np.mean(seg ** 2)) < 0.05 * level:
+            continue  # presque muette : rien a situer
+        i = max(0, int((coarse + s - SEARCH_S - a0) * SR))
+        win = pcm[i: i + int((PIECE_S + 2 * SEARCH_S) * SR)]
+        if len(win) < len(seg):
+            return None
+        k, c = _xcorr(_envelope(win), _envelope(seg))
+        if c < ENV_CORR:
+            return None
+        at.append(s), pos.append(a0 + (i + k) / SR), envs.append(c)
+    if len(at) < CONFIRM_MIN or np.median(envs) < CONFIRM_ENV:
+        return None
+    s, p = np.array(at), np.array(pos)
+    t0 = float(np.median(p - s))
+    if np.abs(p - s - t0).max() <= CONFIRM_AGREE_S:
+        return t0, 1.0
+    rate, t0 = np.polyfit(s, p, 1)
+    if abs(rate - 1) > CONFIRM_RATE_MAX or np.abs(p - (t0 + rate * s)).max() > CONFIRM_AGREE_S:
+        return None
+    return float(t0), float(rate)
+
+
 # Corps de chanson qui donne le niveau de reference de l'episode. Plusieurs
 # longueurs : un decodage qui demarre sur un paquet AAC tronque est refuse
 # (fetch.audio._reject_degraded) ; une autre longueur demarre ailleurs (SnK ep1

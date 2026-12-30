@@ -78,6 +78,7 @@ class Occurrence:
     median_bits: float       # bits differents medians dans span
     drift_frames: int        # ecart max du meilleur decalage local, bloc par bloc
     curve: np.ndarray        # bits differents trame par trame (brut)
+    drift_steady: bool = False  # derive reguliere : autre vitesse, pas une coupe
 
     @property
     def start_s(self) -> float:   # temps episode du debut de la reference
@@ -99,6 +100,22 @@ def _runs(mask: np.ndarray) -> list[tuple[int, int]]:
     return list(zip(np.flatnonzero(d == 1), np.flatnonzero(d == -1)))
 
 
+# Fichier a 24 i/s contre une reference a 23,976 (Your Name chez AniZone) :
+# 0,1 % plus rapide, soit 3 trames sur un generique de 339 s. Les decalages
+# suivent une droite ; une coupe au montage fait une marche.
+STEADY_RATE_MAX = 0.002
+STEADY_FIT = 0.75        # trames ; l'arrondi a la trame en prend 0,5
+STEADY_MIN_BLOCKS = 5
+
+
+def steady_drift(mids: list[float], locs: list[int]) -> bool:
+    if len(locs) < STEADY_MIN_BLOCKS:
+        return False
+    x, y = np.asarray(mids, float), np.asarray(locs, float)
+    r, c = np.polyfit(x, y, 1)
+    return bool(abs(r) <= STEADY_RATE_MAX and np.abs(y - (r * x + c)).max() <= STEADY_FIT)
+
+
 def describe(B: np.ndarray, pad: int, k: int) -> Occurrence:
     bits = B[k]
     n = len(bits)
@@ -117,7 +134,7 @@ def describe(B: np.ndarray, pad: int, k: int) -> Occurrence:
     # les blocs qui concordent. Un vrai generique garde le meme decalage de bout
     # en bout ; un encode accelere (PAL) ou une coupe au montage le deplace.
     block = int(DRIFT_BLOCK_S / FRAME_S)
-    locs = []
+    locs, mids = [], []
     for a in range(span[0], span[1] + 1, block):
         b = min(a + block, span[1] + 1)
         if b - a < block // 2 or ok[a:b].mean() < 0.8:
@@ -125,7 +142,9 @@ def describe(B: np.ndarray, pad: int, k: int) -> Occurrence:
         rows = [(B[k + s, a:b].mean(), s) for s in range(-DRIFT_SEARCH, DRIFT_SEARCH + 1)
                 if 0 <= k + s < len(B)]
         locs.append(min(rows)[1])
+        mids.append((a + b) / 2)
     drift = (max(locs) - min(locs)) if locs else 0
+    steady = steady_drift(mids, locs)
 
     return Occurrence(
         offset=k - pad,
@@ -139,6 +158,7 @@ def describe(B: np.ndarray, pad: int, k: int) -> Occurrence:
         median_bits=float(np.median(bits[span[0]:span[1] + 1])) if len(idx) else 32.0,
         drift_frames=int(drift),
         curve=bits,
+        drift_steady=steady,
     )
 
 
