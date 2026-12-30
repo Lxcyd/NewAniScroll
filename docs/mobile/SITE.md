@@ -193,6 +193,7 @@ flowchart LR
 | [Bande-annonce](../../components/anime/v2/TrailerVidstack.tsx) | fiche, aperçu | vu |
 | [Notes par épisode](../../components/anime/v2/ScoresTab.tsx) | fiche, notes | vu |
 | [Les amis qui regardent](../../components/anime/v2/AmisFiche.tsx) | fiche | à revoir |
+| [Personnage et sa voix](../../components/anime/v2/FenetrePerso.tsx) | fiche, onglet Personnages | à revoir |
 | [Image en plein écran](../../components/anime/v2/Artworks.tsx) | fiche, visuels | vu |
 | [Trier et filtrer](../../components/profile/ListSortFilter.tsx) | profil, liste | vu |
 | [Gérer les listes](../../components/profile/ListManager.tsx) | profil, liste | vu |
@@ -216,6 +217,7 @@ flowchart LR
 | [Raccourcis](../../components/watch/primary/ShortcutEditor.tsx) | réglages, lecteur | vu |
 | [Style des sous-titres](../../components/watch/primary/SubtitleSettings.tsx) | lecteur, réglages | à revoir |
 | [Menus du lecteur](../../components/watch/primary/UniversalPlayer.tsx) | lecteur | vu |
+| [Menu des sous-titres](../../components/watch/primary/MenuSousTitres.tsx) | lecteur, sur PC | à revoir |
 | [Aperçu de la barre de lecture](../../components/watch/primary/HoverPreview.tsx) | lecteur | à revoir |
 | [Choix de la télé](../../components/tele/ChoixTele.tsx) | lecteur, bouton Diffuser | à revoir |
 | [Télécommande de la télé](../../components/tele/Telecommande.tsx) | toutes les pages pendant une diffusion | à revoir |

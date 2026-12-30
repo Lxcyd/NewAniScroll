@@ -311,7 +311,7 @@ construit depuis `git log --since=<derniere release>`.
 
 ### Pages, saisons, relations & sources de donnees — [`devlog/site.md`](site.md)
 
-- 2026-12-30 (11) — **Fiche : « Personnages | Voix »**, qui double chaque personnage, en japonais et en français (`anime_characters.voix`) → [site](site.md)
+- 2026-12-30 (11) — **Fiche : « Personnages | Voix »**, qui double chaque personnage, en japonais et en français (`anime_characters.voix`) ; un clic ouvre une fenêtre : personnage et comédien en bannière, puis ses animés ou ses autres rôles (`FenetrePerso.tsx`) → [site](site.md)
 - 2026-12-30 (10) — **Rien ne défile derrière une fenêtre** : un seul verrou, `lib/ui/scrollLock.ts` → [site](site.md)
 - 2026-12-30 (9) — **Paramètres : tout l'écran assombri et flouté derrière une fenêtre**, panneau compris (`[data-fenetres]`) → [site](site.md)
 - 2026-12-30 (6) — **Steel Ball Run : une saison 7 de 12 épisodes, avec ses images** : fiches AniList réunies à l'écran (`saisonsFusionnees.ts`) → [site](site.md)

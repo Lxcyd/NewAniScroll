@@ -1,6 +1,12 @@
 import React, { CSSProperties, useEffect, useState } from "react";
 import { AniListInfoTypes } from "@/lib/types/info/AnilistInfoTypes";
 import { useTranslation } from "react-i18next";
+import dynamic from "next/dynamic";
+import type { Choisi } from "./FenetrePerso";
+
+/* Chargee au premier clic. */
+const FenetrePerso = dynamic(() => import("./FenetrePerso"), { ssr: false });
+const initiales = (nom: string) => nom.split(" ").map((w) => w[0]).join("").slice(0, 2);
 
 type Props = { info: AniListInfoTypes };
 
@@ -63,17 +69,18 @@ function Choix<T extends string>({ titre, valeur, options, onChange }: {
   );
 }
 
-type FaceInfo = { nom: string; image?: string | null; role: string; couleur: string; sous?: string };
+type CarteInfo = { nom: string; image?: string | null; role: string; couleur: string; sous?: string };
 
-function Face({ f }: { f: FaceInfo }) {
+/** Une carte : un clic ouvre la fenetre du personnage ou de sa voix (FenetrePerso). */
+function Carte({ i, f, onClick }: { i: number; f: CarteInfo; onClick: () => void }) {
   return (
-    <>
-      <div className="as-perso-img" style={cStyles.img}>
+    <button type="button" className="as-stagger as-perso" style={{ "--i": i } as CSSProperties} aria-haspopup="dialog" onClick={onClick}>
+      <span className="as-perso-img" style={cStyles.img}>
         {f.image ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={f.image}
-            alt={f.nom}
+            alt=""
             /* Tous les personnages depuis anime_characters (One Piece :
                819) : seuls ceux qu'on voit se chargent. */
             loading="lazy"
@@ -81,47 +88,15 @@ function Face({ f }: { f: FaceInfo }) {
             style={{ width: "100%", height: "100%", objectFit: "cover" }}
           />
         ) : (
-          <span className="display" style={cStyles.initial}>
-            {f.nom
-              .split(" ")
-              .map((w) => w[0])
-              .join("")
-              .slice(0, 2)}
-          </span>
+          <span className="display" style={cStyles.initial}>{initiales(f.nom)}</span>
         )}
-      </div>
-      <div style={cStyles.body}>
-        <div style={{ ...cStyles.role, color: f.couleur }}>{f.role}</div>
-        <div style={cStyles.name}>{f.nom}</div>
-        {f.sous && <div style={cStyles.double}>{f.sous}</div>}
-      </div>
-    </>
-  );
-}
-
-/** Une carte et son dos (la voix d'un personnage, le personnage d'une voix). Elle se retourne sous la
-    souris (globals.css, `.as-perso`), ou d'un appui au doigt. Sans dos connu, elle ne bouge pas. */
-function Carte({ i, devant, dos, charge }: { i: number; devant: FaceInfo; dos: FaceInfo | null; charge: boolean }) {
-  const [tournee, setTournee] = useState(false);
-  return (
-    <div
-      className={`as-stagger as-perso${dos ? " a-dos" : ""}${tournee ? " est-tournee" : ""}`}
-      style={{ "--i": i } as CSSProperties}
-      onClick={(ev) => {
-        if (dos && (ev.nativeEvent as PointerEvent).pointerType === "touch") setTournee((x) => !x);
-      }}
-    >
-      <div className="as-perso-tour">
-        <div className="as-perso-face">
-          <Face f={devant} />
-        </div>
-        {dos && (
-          <div className="as-perso-face as-perso-dos" aria-hidden={!tournee}>
-            <Face f={charge ? dos : { ...dos, image: null }} />
-          </div>
-        )}
-      </div>
-    </div>
+      </span>
+      <span style={cStyles.body}>
+        <span style={{ ...cStyles.role, color: f.couleur }}>{f.role}</span>
+        <span style={cStyles.name}>{f.nom}</span>
+        {f.sous && <span style={cStyles.double}>{f.sous}</span>}
+      </span>
+    </button>
   );
 }
 
@@ -145,9 +120,9 @@ export default function CharactersTab({ info }: Props) {
     seeded ?? (info.id != null ? MEMO.get(info.id) ?? null : null),
   );
   const [loading, setLoading] = useState(false);
-  /* Les photos du dos : demandées quand la souris (ou le doigt) arrive sur la
-     grille, pas avant. Sinon chaque visite chargerait deux fois plus d'images. */
-  const [dos, setDos] = useState(false);
+  /* Garde a la fermeture : la fenetre joue sa sortie avec son contenu. */
+  const [choisi, setChoisi] = useState<Choisi | null>(null);
+  const [ouverte, setOuverte] = useState(false);
   const [vue, setVue] = useState<Vue>("personnages");
   const [langue, setLangue] = useState<Langue>("JAPANESE");
 
@@ -235,33 +210,35 @@ export default function CharactersTab({ info }: Props) {
       )}
       {/* `key` : les cartes d'une autre vue sont neuves, sans garder la photo
           d'avant le temps que la nouvelle arrive. */}
-      <div
-        key={enVoix ? parlee : "personnages"}
-        style={cStyles.grid}
-        onPointerEnter={() => setDos(true)}
-      >
+      <div key={enVoix ? parlee : "personnages"} style={cStyles.grid}>
         {cartes.map(({ e, voix }, i) => {
           const role = (e.role || "").toUpperCase();
-          const commun = { role: roleLabel(role), couleur: ROLE_COLOR[role] || "var(--txt-3)" };
-          const perso = { ...commun, nom: e.node.name.full || "?", image: e.node.image?.large };
+          const nom: string = e.node.name.full || "?";
           const v = voix ?? (parlee ? voixDe(e, parlee) : null);
-          const doublage = v && {
-            ...commun,
-            nom: v.name.full || "?",
-            image: v.image?.large || v.image?.medium,
-            sous: e.node.name.full,
-          };
+          const photo = v?.image?.large || v?.image?.medium;
           return (
             <Carte
               key={e.node.id}
               i={i}
-              devant={voix ? doublage : perso}
-              dos={voix ? perso : doublage}
-              charge={dos}
+              f={{
+                role: roleLabel(role),
+                couleur: ROLE_COLOR[role] || "var(--txt-3)",
+                ...(voix ? { nom: voix.name.full || "?", image: photo, sous: nom } : { nom, image: e.node.image?.large }),
+              }}
+              onClick={() => {
+                setChoisi({
+                  vue: voix ? "voix" : "personnages",
+                  anime: Number(info.id),
+                  perso: { id: e.node.id, nom, image: e.node.image?.large, role: roleLabel(role), principal: role === "MAIN" },
+                  voix: v && { nom: v.name.full || "?", image: photo, langue: parlee },
+                });
+                setOuverte(true);
+              }}
             />
           );
         })}
       </div>
+      {choisi && <FenetrePerso choisi={choisi} open={ouverte} onClose={() => setOuverte(false)} />}
     </>
   );
 }
@@ -290,8 +267,8 @@ const cStyles: Record<string, CSSProperties> = {
     color: "rgba(255,255,255,0.65)",
     letterSpacing: "0.02em",
   },
-  body: { padding: 8 },
-  role: { fontSize: 9, fontWeight: 700, letterSpacing: "0.1em" },
-  name: { fontSize: 12, fontWeight: 600, marginTop: 2, color: "var(--txt-0)" },
-  double: { fontSize: 11, color: "var(--txt-3)", marginTop: 2 },
+  body: { display: "block", padding: 8 },
+  role: { display: "block", fontSize: 9, fontWeight: 700, letterSpacing: "0.1em" },
+  name: { display: "block", fontSize: 12, fontWeight: 600, marginTop: 2, color: "var(--txt-0)" },
+  double: { display: "block", fontSize: 11, color: "var(--txt-3)", marginTop: 2 },
 };

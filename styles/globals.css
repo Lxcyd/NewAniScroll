@@ -110,52 +110,213 @@ html.tab-hidden *::after {
   animation: as-enter var(--as-dur-2) var(--as-ease-out) both;
   animation-delay: calc(min(var(--i, 0), 8) * 30ms);
 }
-/* CARTE D'UN PERSONNAGE qui se retourne sur sa voix, et l'inverse (CharactersTab ; Luc, 30/12/2026).
-   C'est la carte fixe qu'on survole, pas ce qui tourne : sinon elle clignote quand sa tranche passe
-   sous la souris. Joue AUSSI sous `prefers-reduced-motion` : le PC de Luc l'annonce. */
+/* CARTE D'UN PERSONNAGE OU D'UNE VOIX (CharactersTab) : un bouton, sans mouvement. Toute la distribution
+   (One Piece : 819 cartes) : seules celles a l'ecran sont mises en page. */
 .as-perso {
-  /* Toute la distribution (One Piece : 819 cartes) : seules celles a l'ecran sont mises en page.
-     La marge laisse depasser la perspective, que `content-visibility` couperait. */
-  content-visibility: auto;
-  contain-intrinsic-size: auto 260px;
-  overflow-clip-margin: 24px;
-}
-.as-perso-tour {
-  position: relative;
-  height: 100%;
-  transform: perspective(900px) rotateY(0deg);
-  transform-style: preserve-3d;
-  transition: transform 0.5s var(--as-ease-out);
-}
-.as-perso-face {
-  height: 100%;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--bg-2);
+  text-align: left;
+  cursor: pointer;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 260px;
 }
-.a-dos .as-perso-face {
-  -webkit-backface-visibility: hidden;
-  backface-visibility: hidden;
+.as-perso-img {
+  width: 100%;
 }
-/* Le dos prend la taille du devant : sa photo s'ajuste, la grille ne bouge pas. */
-.as-perso-dos {
-  position: absolute;
-  inset: 0;
+.as-perso-img img,
+.as-fp-carte img {
+  transition: filter 0.2s;
+}
+@media (hover: hover) {
+  .as-perso:hover .as-perso-img img,
+  .as-fp-carte:hover img {
+    filter: brightness(1.15);
+  }
+}
+.as-perso:focus-visible,
+.as-fp-carte:focus-visible {
+  outline: 2px solid var(--brand-primary, #e94560);
+  outline-offset: 2px;
+}
+
+/* SA FENETRE (FenetrePerso ; Luc, 30/12/2026) : le personnage a gauche, sa voix a droite, toujours les deux. */
+.as-fp-panneau {
+  position: relative;
   display: flex;
   flex-direction: column;
-  transform: rotateY(180deg);
+  width: 100%;
+  max-width: 880px;
+  max-height: min(86vh, 860px);
+  overflow: hidden;
+  border-radius: 16px;
+  background: #15151c;
+  box-shadow: 0 24px 70px rgb(0 0 0 / 0.6);
 }
-.as-perso-dos .as-perso-img {
+.as-fp-tete {
+  position: relative;
+  isolation: isolate;
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 200px;
+  overflow: hidden;
+  background: #101016;
+  color: #fff;
+}
+.as-fp-fond {
+  position: absolute;
+  inset: -30px;
+  z-index: -1;
+  width: calc(100% + 60px);
+  max-width: none;
+  height: calc(100% + 60px);
+  object-fit: cover;
+  filter: blur(20px) brightness(0.38);
+}
+.as-fp-photo {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #212129;
+  color: rgb(255 255 255 / 0.65);
+  font: 700 26px/1 Outfit, sans-serif;
+}
+.as-fp-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 20%;
+}
+.as-fp-tete > .as-fp-photo {
+  flex: none;
+  width: 150px;
+  height: 100%;
+}
+.as-fp-tete > div {
   flex: 1;
+  min-width: 0;
+  padding: 0 20px;
+}
+.as-fp-tete > .as-fp-voix {
+  text-align: right;
+}
+.as-fp-tete b {
+  display: block;
+  font: 600 24px/1.15 Outfit, sans-serif;
+  overflow-wrap: break-word;
+}
+.as-fp-tete small {
+  display: block;
+  margin-bottom: 4px;
+  color: rgb(255 255 255 / 0.75);
+  font-size: 13px;
+}
+.as-fp-tete small[data-principal] {
+  color: #ff6b83;
+  font-weight: 700;
+}
+.as-fp-croix {
+  position: absolute !important;
+  top: 12px;
+  right: 12px;
+}
+.as-fp-corps {
   min-height: 0;
+  overflow-y: auto;
+  padding: 18px 20px 22px;
 }
-.a-dos.est-tournee .as-perso-tour {
-  transform: perspective(900px) rotateY(180deg);
+.as-fp-titre {
+  margin: 0 0 12px;
+  color: #fff;
+  font: 600 19px/1.2 Outfit, sans-serif;
 }
-@media (hover: hover) and (pointer: fine) {
-  .a-dos:hover .as-perso-tour {
-    transform: perspective(900px) rotateY(180deg);
+.as-fp-grille {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(116px, 1fr));
+  gap: 16px 12px;
+}
+.as-fp-carte {
+  min-width: 0;
+  border-radius: 10px;
+  color: #fff;
+}
+.as-fp-carte .as-fp-photo,
+.as-fp-attente {
+  aspect-ratio: 3 / 4;
+  border-radius: 10px;
+}
+.as-fp-attente {
+  background: #212129;
+}
+.as-fp-carte b,
+.as-fp-carte small {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.as-fp-carte b {
+  margin-top: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.as-fp-carte small {
+  margin-top: 2px;
+  color: rgb(255 255 255 / 0.6);
+  font-size: 12px;
+  line-height: 1.3;
+}
+.as-fp-mot {
+  padding: 18px 0;
+  color: rgb(255 255 255 / 0.7);
+  font-size: 14px;
+  text-align: center;
+}
+.as-fp-mot button {
+  min-height: 44px;
+  margin-top: 10px;
+  padding: 0 18px;
+  border-radius: 10px;
+  background: var(--brand-primary, #e94560);
+  color: #fff;
+  font-weight: 700;
+}
+/* Dans le panneau du bas, c'est lui qui defile et qui se tire : ni croix, ni second defilement. */
+.as-sheet .as-fp-croix {
+  display: none;
+}
+.as-sheet .as-fp-tete {
+  border-radius: 20px 20px 0 0;
+}
+.as-sheet .as-fp-corps {
+  overflow: visible;
+  padding: 16px 16px 0;
+}
+@media (max-width: 640px) {
+  .as-fp-tete {
+    height: 132px;
+  }
+  .as-fp-tete > .as-fp-photo {
+    width: 88px;
+  }
+  .as-fp-tete > div {
+    padding: 0 8px;
+  }
+  .as-fp-tete b {
+    font-size: 16px;
+  }
+  .as-fp-tete small {
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .as-fp-grille {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px 10px;
   }
 }
 /* Fondu seul, pour un contenu qui en remplace un autre au meme endroit

@@ -22,6 +22,8 @@ type Props = {
   sheetTitle?: ReactNode;
   sheetFooter?: ReactNode;
   sheetClassName?: string;
+  /** Faux : pas de petit trait, le panneau commence par une image. */
+  sheetHandle?: boolean;
   panelClassName?: string;
   overlayClassName?: string;
   /** Faux : seuls les boutons de la fenetre repondent. */
@@ -45,6 +47,7 @@ export default function AdaptiveDialog({
   sheetTitle,
   sheetFooter,
   sheetClassName = "px-5 pb-5 pt-1",
+  sheetHandle,
   panelClassName = DIALOG_PANEL,
   overlayClassName = DIALOG_OVERLAY,
   dismissible = true,
@@ -64,7 +67,7 @@ export default function AdaptiveDialog({
 
   if (touch) {
     return (
-      <Sheet open={open} onClose={onClose} title={sheetTitle} label={label} footer={sheetFooter} contentClassName={sheetClassName} dismissible={dismissible} role={role}>
+      <Sheet open={open} onClose={onClose} title={sheetTitle} label={label} footer={sheetFooter} contentClassName={sheetClassName} handle={sheetHandle} dismissible={dismissible} role={role}>
         {children}
       </Sheet>
     );
