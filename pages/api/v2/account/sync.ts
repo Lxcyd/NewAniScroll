@@ -9,6 +9,7 @@ import { withoutSeals } from "@/lib/badges/serverClean";
 import {
   getAllData,
   isDataKind,
+  lisRevisions,
   MAX_PAYLOAD_BYTES,
   putData,
 } from "@/lib/auth/userData";
@@ -19,6 +20,8 @@ import {
  *   GET  → { data: [{ kind, payload, rev, updatedAt }, …] }
  *         et, avec `?boite=<date>`, `boite` : ce qui a bouge dans les notifications depuis
  *         (lib/notifications/boite.ts) ; null s'il n'y a pas de base, absent si elle tarde.
+ *         Avec `?revs=list:12,…` (les revisions que l'appareil a deja), une categorie restee a
+ *         cette revision revient sans contenu, marquee `same`.
  *   POST → { entries: { <kind>: payload } } — pushes only the categories the
  *          client actually changed, and answers with the new revisions.
  *
@@ -76,10 +79,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     /* Le sceau des badges reste au serveur (lib/badges/seal.ts). */
     const depuis = Number(req.query.boite);
     const [tout, boite] = await Promise.all([
-      getAllData(user.id),
+      getAllData(user.id, lisRevisions(req.query.revs)),
       req.query.boite === undefined || !Number.isFinite(depuis) ? undefined : boiteOuRien(user.id, depuis),
     ]);
-    const data = tout.map((d) => (d.kind === "badges" ? { ...d, payload: withoutSeals(d.payload) } : d));
+    const data = tout.map((d) => (d.kind === "badges" && !d.same ? { ...d, payload: withoutSeals(d.payload) } : d));
     return res.status(200).json({ data, boite });
   }
 

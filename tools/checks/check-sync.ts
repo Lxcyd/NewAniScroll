@@ -4,7 +4,7 @@
 // serveur (mergeTimed). L'horloge est simulee.
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { mergeTimed } from "@/lib/auth/userData";
+import { lisRevisions, mergeTimed } from "@/lib/auth/userData";
 
 let now = 1_800_000_000_000;
 Date.now = () => now;
@@ -15,12 +15,25 @@ const avance = (s: number) => (now += s * 1000);
 /* ── Le compte ── */
 const compte = new Map<string, { payload: any; rev: number; updatedAt: number }>();
 let lectures = 0, coupe = false, panne = false;
+/** `moderne` : le serveur qui ne renvoie pas le contenu d'une revision deja connue. */
+let moderne = true, demande = "", recus: Record<string, "plein" | "same"> = {}, pendant: (() => void) | null = null;
 const json = (v: any, ok = true) => ({ ok, status: ok ? 200 : 500, headers: { get: () => null }, json: async () => JSON.parse(JSON.stringify(v)) });
-G.fetch = async (_u: string, o?: any) => {
+G.fetch = async (u: string, o?: any) => {
   if (coupe) throw new TypeError("Failed to fetch");
   if (!o?.method) {
     lectures++;
-    return panne ? json({}, false) : json({ data: [...compte].map(([kind, v]) => ({ kind, ...v })) });
+    if (panne) return json({}, false);
+    demande = new URL(u, "http://x").searchParams.get("revs") ?? "";
+    const connues: any = moderne ? lisRevisions(demande) : {};
+    recus = {};
+    const data = [...compte].map(([kind, v]) => {
+      const same = connues[kind] === v.rev;
+      recus[kind] = same ? "same" : "plein";
+      return same ? { kind, rev: v.rev, updatedAt: v.updatedAt, payload: null, same } : { kind, ...v };
+    });
+    const r = json({ data: JSON.parse(JSON.stringify(data)) });
+    pendant?.(); pendant = null;
+    return r;
   }
   const revs: any = {};
   for (const [kind, envoi] of Object.entries<any>(JSON.parse(o.body).entries)) {
@@ -228,6 +241,52 @@ async function essai() {
   avance(60); pc.regle("aniscroll:rien", "4"); pc.local.setItem("lang_pref_order", VF); G.window.dispatchEvent(new Event("aniscroll:langPref:change")); await pc.envoie();
   avance(600); await tel.revient();
   assert.equal(langues(tel), VO, "reglages a part : le telephone garde la sienne");
+}
+
+/* Ce qui ne redescend pas, et surtout ce qui redescend toujours. */
+async function revisions() {
+  const k = (a: any) => a.local.getItem("aniscroll:localList");
+  const pc = appareil(), tel = appareil();
+  await pc.ouvre(); pc.pose(1); pc.vu("a"); pc.regle("aniscroll:accent", "rouge"); await pc.envoie();
+  avance(600); await tel.ouvre();
+  assert.deepEqual([recus.list, recus.recent, recus.prefs], ["plein", "plein", "plein"], "appareil neuf : tout");
+  avance(600); await tel.revient();
+  assert.deepEqual([recus.list, recus.recent, recus.prefs], ["same", "same", "plein"], "deja connu : sans contenu, sauf prefs");
+  const avant = k(tel);
+  avance(600); await tel.revient();
+  assert.equal(k(tel), avant, "rien ne bouge");
+  // Revision depassee : la categorie changee redescend, elle seule.
+  avance(60); pc.pose(2); await pc.envoie(); avance(600); await tel.revient();
+  assert.deepEqual([recus.list, recus.recent], ["plein", "same"]);
+  assert.equal(tel.liste(), "1,2");
+  // Donnees locales effacees, etat commun absent, envoi en attente : tout redescend.
+  tel.local.removeItem("aniscroll:localList"); avance(600); await tel.revient();
+  assert.equal(recus.list, "plein"); assert.equal(tel.liste(), "1,2", "liste effacee ici : rendue par le compte");
+  tel.local.removeItem("aniscroll:cloudBase"); avance(600); await tel.revient();
+  assert.deepEqual([recus.list, recus.recent], ["plein", "plein"], "sans etat commun : en entier");
+  assert.ok(JSON.parse(tel.local.getItem("aniscroll:cloudBase")!).list, "l'etat commun est repris");
+  coupe = true; tel.pose(3); await tel.envoie(); coupe = false; avance(600); await tel.revient();
+  assert.equal(recus.list, "plein", "un envoi en attente"); await tel.envoie();
+  assert.equal(surCompte(), "1,2,3", "et il part");
+  // Effacees PENDANT la demande : rien n'est conclu, la lecture suivante les rend.
+  avance(600); await pc.revient(); avance(600); await pc.revient(); avance(600);
+  pendant = () => pc.local.removeItem("aniscroll:localList"); await pc.revient();
+  assert.equal(recus.list, "same"); assert.equal(k(pc), null);
+  avance(600); await pc.revient(); assert.equal(pc.liste(), "1,2,3");
+  // `force` et les reglages a part n'annoncent rien.
+  avance(600); await pc.mod.pullAll({ force: true }); assert.equal(demande, "");
+  avance(600); await tel.revient(); assert.notEqual(demande, "");
+  assert.equal(await tel.mod.separeReglages(), true); avance(600); await tel.revient(); assert.equal(demande, "");
+  // Deconnexion : plus aucune revision annoncee.
+  await pc.envoie(); pc.regle("aniscroll:rien", "1"); await pc.envoie(); pc.mod.forget(); avance(600);
+  await pc.mod.pullAll().catch(() => {}); assert.equal(demande, "", "apres une deconnexion : tout");
+  assert.deepEqual(lisRevisions("list:3,prefs:x,zzz:4,recent:-1,progress:7"), { list: 3, progress: 7 });
+  assert.deepEqual([lisRevisions(undefined), lisRevisions(["list:1"])], [{}, {}], "sans parametre : tout, comme avant");
+}
+async function tout() {
+  await essai(); // serveur d'aujourd'hui
+  compte.clear(); moderne = false; await essai(); // un serveur d'avant, qui ignore `revs`
+  compte.clear(); moderne = true; await revisions();
   console.log("check-sync : OK");
 }
-essai().catch((e) => { console.error(e); process.exit(1); });
+tout().catch((e) => { console.error(e); process.exit(1); });

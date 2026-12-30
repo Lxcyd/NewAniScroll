@@ -602,18 +602,38 @@ export async function rejoinsReglages(): Promise<boolean> {
   return true;
 }
 
+/**
+ * Les revisions que cet appareil a deja, pour que le compte ne renvoie pas leur contenu.
+ * Seulement la ou `doPull` ne le lirait pas : au moindre doute, la categorie n'est pas annoncee et
+ * revient en entier. `prefs` toujours en entier : les langues et les reglages gardes a part.
+ */
+function dejaIci(force?: boolean): Partial<Record<DataKind, number>> {
+  const out: Partial<Record<DataKind, number>> = {};
+  if (force || reglagesAPart()) return out;
+  const revs = readRevs();
+  const dirty = readDirty();
+  for (const kind of DATA_KINDS) {
+    const rev = revs[kind];
+    if (kind === "prefs" || !Number.isInteger(rev) || dirty[kind] || reprises.has(kind)) continue;
+    if (isRowKind(kind) && !readBase(kind)) continue;
+    if (keysFor(kind).some((k) => localStorage.getItem(k) != null)) out[kind] = rev;
+  }
+  return out;
+}
+
 async function doPull(options?: { force?: boolean }): Promise<PullResult> {
   const result: PullResult = { applied: [], conflicts: [] };
   if (typeof window === "undefined") return result;
 
   const askedAt = Date.now();
-  const res = await fetch(`${ENDPOINT}?boite=${depuisQuand()}`);
+  const annonce = Object.entries(dejaIci(options?.force)).map(([k, r]) => `${k}:${r}`).join(",");
+  const res = await fetch(`${ENDPOINT}?boite=${depuisQuand()}${annonce ? `&revs=${annonce}` : ""}`);
   if (!res.ok) {
     void leaveIfExpired(res); // 29/11/2026
     return result;
   }
   const { data, boite } = (await res.json()) as {
-    data: { kind: DataKind; payload: unknown; rev: number; updatedAt?: number }[];
+    data: { kind: DataKind; payload: unknown; rev: number; updatedAt?: number; same?: boolean }[];
     /** Absente : pas de reponse cette fois. `null` : pas de notifications ici. */
     boite?: Recu | null;
   };
@@ -640,6 +660,13 @@ async function doPull(options?: { force?: boolean }): Promise<PullResult> {
     const known = revs[entry.kind];
 
     const merge = MERGERS[entry.kind];
+
+    /* Revenue sans contenu : rien a appliquer. Si l'appareil a change pendant la demande (envoi
+       parti, donnees effacees), on ne conclut rien : la prochaine lecture la redemandera. */
+    if (entry.same) {
+      if (known === entry.rev && local) nextRevs[entry.kind] = entry.rev;
+      continue;
+    }
 
     if (options?.force || !local || reprises.has(entry.kind)) {
       if (reprises.has(entry.kind)) oublieReglages(entry.kind);

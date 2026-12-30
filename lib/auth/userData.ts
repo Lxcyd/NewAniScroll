@@ -40,7 +40,14 @@ export function isDataKind(v: unknown): v is DataKind {
 /** Refusal threshold per category. A list this big is a bug, not a library. */
 export const MAX_PAYLOAD_BYTES = 1024 * 1024;
 
-export type StoredKind = { kind: DataKind; payload: unknown; rev: number; updatedAt: number };
+export type StoredKind = {
+  kind: DataKind;
+  payload: unknown;
+  rev: number;
+  updatedAt: number;
+  /** L'appareil a deja cette revision : `payload` n'a pas ete lu. */
+  same?: true;
+};
 
 function toStored(rows: { kind: unknown; payload: unknown; rev: unknown; updated_at: unknown }[]) {
   return rows.flatMap((row) => {
@@ -63,14 +70,39 @@ function toStored(rows: { kind: unknown; payload: unknown; rev: unknown; updated
   });
 }
 
-export async function getAllData(userId: string): Promise<StoredKind[]> {
+/**
+ * Toutes les categories sauvegardees. Le `IN` ecarte le fil AniList, l'instantane et le resume du
+ * profil, ranges dans la meme table : jusqu'a 3 Mo transferes pour etre jetes.
+ *
+ * `connues` : les revisions que l'appareil a deja. Leur contenu reste dans la base, et la ligne
+ * revient marquee `same`.
+ */
+export async function getAllData(
+  userId: string,
+  connues: Partial<Record<DataKind, number>> = {},
+): Promise<StoredKind[]> {
   const client = await db();
   if (!client) return [];
+  const deja = DATA_KINDS.filter((k) => connues[k] != null);
+  const same = deja.length ? `(${deja.map(() => "(kind = ? AND rev = ?)").join(" OR ")})` : "0";
   const res = await client.execute({
-    sql: `SELECT kind, payload, rev, updated_at FROM user_data WHERE user_id = ?`,
-    args: [userId],
+    sql: `SELECT kind, CASE WHEN ${same} THEN NULL ELSE payload END AS payload, rev, updated_at
+            FROM user_data
+           WHERE user_id = ? AND kind IN (${DATA_KINDS.map(() => "?").join(",")})`,
+    args: [...deja.flatMap((k) => [k, connues[k]!]), userId, ...DATA_KINDS],
   });
-  return toStored(res.rows as any);
+  return toStored(res.rows as any).map((d) => (connues[d.kind] === d.rev ? { ...d, payload: null, same: true as const } : d));
+}
+
+/** `?revs=list:12,recent:4` → { list: 12, recent: 4 } ; tout ce qui est mal forme est ignore. */
+export function lisRevisions(v: unknown): Partial<Record<DataKind, number>> {
+  const out: Partial<Record<DataKind, number>> = {};
+  if (typeof v !== "string") return out;
+  for (const bout of v.slice(0, 400).split(",")) {
+    const m = /^([a-z]+):(\d{1,15})$/.exec(bout);
+    if (m && isDataKind(m[1])) out[m[1]] = Number(m[2]);
+  }
+  return out;
 }
 
 /**
