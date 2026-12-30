@@ -1,3 +1,4 @@
+import { totalAffiche } from "@/lib/anilist/saisonsFusionnees";
 import { CSSProperties, startTransition, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AniListInfoTypes } from "@/lib/types/info/AnilistInfoTypes";
 import Overview from "./Overview";
@@ -165,6 +166,7 @@ export function tabList(
       // nextAiringEpisode so a long-running airing show still shows a badge.
       count:
         episodeCount ??
+        totalAffiche(info.id) ??
         info.episodes ??
         (info.nextAiringEpisode?.episode
           ? info.nextAiringEpisode.episode - 1

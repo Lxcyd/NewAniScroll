@@ -138,6 +138,7 @@ import { notify } from "@/lib/notifications/noticeStore";
 import { useWatchParty } from "@/lib/watch2gether/useWatchParty";
 import { warmVidmolyClient } from "@/lib/clientVidmoly";
 import { diag, flushDiag } from "@/lib/diag";
+import { fusionDe, numeroAffiche, voisinAilleurs } from "@/lib/anilist/saisonsFusionnees";
 // Watch-party UI: split out of the page bundle. It only ever renders behind
 // `party || partyUIOpen` (see `partyPanelBlock` below), and it drags the whole
 // chat stack — composer, member menu, and the ~24 kB unicode + anime emoji
@@ -994,9 +995,19 @@ export default function Watch({
      lib/watch/watchInstant, la meme chaine. */
   const aPreparerRef = useRef(null);
   const prepareEpisode = useCallback(
-    (numero) => {
+    (numero, ailleurs) => {
       const episode = parseInt(numero);
       if (!info?.id || !Number.isFinite(episode)) return;
+      /* Saison reunie : le suivant est dans une autre fiche, dont on n'a pas l'info. */
+      if (ailleurs && ailleurs !== info.id) {
+        const sub = dub ? "dub" : "sub";
+        void chargeDispo(ailleurs, episode, sub);
+        void resolveSource(
+          { aniId: ailleurs, episode, server: activeServer, sub, mediaMeta: { idMal: info?.idMal ?? null } },
+          { priority: "low" },
+        ).then((data) => data && warmClientExtract(data, getResumeTime(ailleurs, episode)));
+        return;
+      }
       aPreparerRef.current = episode;
       const sub = dub ? "dub" : "sub";
       // L'instantane de l'episode suivant : au changement d'episode, le choix
@@ -1956,9 +1967,14 @@ export default function Watch({
               ? undefined
               : episodeList?.find((i) => i.number === epNum + 1);
           const previousEpisode = episodeList?.find((i) => i.number === epNum - 1);
+          /* Au bord d'une fiche, la saison reunie continue dans une autre. */
+          const ailleurs = (ecart) => {
+            const r = voisinAilleurs(info.id, epNum, ecart);
+            return r ? { id: `${DEFAULT_SERVER_ID}-${r.id}-${r.num}`, number: r.num, aniId: r.id } : undefined;
+          };
 
           const vidNav = {
-            prev: previousEpisode,
+            prev: previousEpisode || ailleurs(-1),
             playing: {
               id:          currentEpisode.id,
               title:       playingData?.title || info?.title?.romaji,
@@ -1967,7 +1983,7 @@ export default function Watch({
               imgHd:       playingData?.imgHd  || null,
               number:      currentEpisode.number,
             },
-            next: nextEpisode,
+            next: nextEpisode || ailleurs(1),
           };
           setEpisodeNavigation(vidNav);
 
@@ -2140,6 +2156,7 @@ export default function Watch({
     const ep = parseInt(epiNumber, 10);
     return (
       animeFinished(info) &&
+      !voisinAilleurs(info?.id, ep, 1) &&
       totalEpisodes != null &&
       Number.isFinite(ep) &&
       ep >= totalEpisodes
@@ -2148,8 +2165,8 @@ export default function Watch({
   // Single-episode work (film / OVA): the rate popup should wait until the very
   // end rather than fire at 88%, since there's no ED/preview tail.
   const isSingleEpisode = useMemo(
-    () => totalEpisodes === 1 || info?.format === "MOVIE",
-    [totalEpisodes, info?.format],
+    () => (totalEpisodes === 1 && !fusionDe(info?.id)) || info?.format === "MOVIE",
+    [totalEpisodes, info?.format, info?.id],
   );
 
   // Open the rate popup (once) when the final episode is nearly over, unless the
@@ -2521,9 +2538,9 @@ export default function Watch({
   useEffect(() => {
     const nextNum = episodeNavigation?.next?.number;
     if (!serverResolved || !info?.id || nextNum == null) return;
-    const t = setTimeout(() => void chargeDispo(info.id, parseInt(nextNum), dub ? "dub" : "sub"), 5000);
+    const t = setTimeout(() => void chargeDispo(episodeNavigation?.next?.aniId ?? info.id, parseInt(nextNum), dub ? "dub" : "sub"), 5000);
     return () => clearTimeout(t);
-  }, [serverResolved, info?.id, dub, episodeNavigation?.next?.number]);
+  }, [serverResolved, info?.id, dub, episodeNavigation?.next?.number, episodeNavigation?.next?.aniId]);
 
   // ── Pre-check all servers on page load ─────────────────────
   // Probes are batched (max N concurrent) to avoid overwhelming the dev server
@@ -3223,7 +3240,7 @@ export default function Watch({
       title,
       artist: `AniScroll ${
         title === info?.title?.romaji
-          ? "- Episode " + epiNumber
+          ? "- Episode " + numeroAffiche(info?.id, Number(epiNumber))
           : `- ${info?.title?.romaji || info?.title?.english}`
       }`,
       artwork: cover
@@ -3388,14 +3405,14 @@ export default function Watch({
     // Clean ?id= form: `{server}-{episode}` (no AniList id in the middle). Keeps
     // the URL bar tidy and matches what the in-page sync writes on server change.
     const nextEpisodeHref = nextEp
-      ? `/en/anime/watch/${idAnime}?id=${encodeURIComponent(
+      ? `/en/anime/watch/${nextEp.aniId ?? idAnime}?id=${encodeURIComponent(
           `${activeServer}-${nextEp.number}`
         )}&num=${nextEp.number}${dub ? `&dub=${dub}` : ""}`
       : null;
     // Same shape for the previous episode — surfaced to the player so the
     // "previous episode" keyboard shortcut can navigate.
     const prevEpisodeHref = prevEp
-      ? `/en/anime/watch/${idAnime}?id=${encodeURIComponent(
+      ? `/en/anime/watch/${prevEp.aniId ?? idAnime}?id=${encodeURIComponent(
           `${activeServer}-${prevEp.number}`
         )}&num=${prevEp.number}${dub ? `&dub=${dub}` : ""}`
       : null;
@@ -3434,7 +3451,7 @@ export default function Watch({
             aniListId={idAnime || null}
             episodeNumber={parseInt(epiNumber)}
             title={(info?.title && pickTitle(info.title, titlePref)) || undefined}
-            subtitle={`${t("common.episode")} ${epiNumber}${
+            subtitle={`${t("common.episode")} ${numeroAffiche(idAnime, Number(epiNumber))}${
               episodeNavigation?.playing?.title ? ` · ${fixApostrophes(episodeNavigation.playing.title)}` : ""
             }`}
             onEpisodeComplete={handleEpisodeComplete}
@@ -3442,12 +3459,12 @@ export default function Watch({
             isSingleEpisode={isSingleEpisode}
             onFinalEpisodeNearEnd={handleFinalEpisodeNearEnd}
             party={party}
-            downloadName={`${(info?.title?.romaji || info?.title?.english || "anime").replace(/\s+/g, "_")}_E${epiNumber}${dub ? "_DUB" : ""}`}
+            downloadName={`${(info?.title?.romaji || info?.title?.english || "anime").replace(/\s+/g, "_")}_E${numeroAffiche(idAnime, Number(epiNumber))}${dub ? "_DUB" : ""}`}
             onDoubt={(raison) => {
               diag("doute", { server: server.id, raison });
               prewarmNext(server.id);
             }}
-            onPrepareNextEpisode={() => prepareEpisode(nextEp?.number)}
+            onPrepareNextEpisode={() => prepareEpisode(nextEp?.number, nextEp?.aniId)}
             estRepli={(id) => {
               /* La langue n°1 n'existe pas pour cet episode : le souvenir de ce lecteur vaut. */
               const premiere = langOrderRef.current?.[0];

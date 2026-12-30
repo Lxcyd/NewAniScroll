@@ -45,6 +45,9 @@ export type WatchCta = {
   label: string;
   href: string;
   epNum: number;
+  /** Saison reunie (lib/anime/useWatchCta) : le numero a l'ecran, et la fiche ou il se lit. */
+  affiche?: number;
+  aniId?: number;
   /** « Oct 4, 2026 » (ou « Oct 2026 », « 2026 ») pour un anime a venir. */
   comingSoonLine: string | null;
   /** La personne est a jour : le bouton reste sur le dernier episode diffuse,
@@ -174,6 +177,8 @@ export function warmWatchPath(
     router.prefetch(cta.href, undefined, { priority: true });
   } catch {}
   preloadPlayerCode();
+  // L'episode est dans une autre fiche de la meme saison : `info` n'est pas la sienne.
+  if (cta.aniId && cta.aniId !== info.id) return void prefetchEpisodeList(cta.aniId, { priority: "high" });
   handWatchProps(info, cta.href);
   try {
     const srv = getPlannedServer(info.id);

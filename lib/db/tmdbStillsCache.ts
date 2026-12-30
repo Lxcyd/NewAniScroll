@@ -1,5 +1,6 @@
 import { getFanartsClient } from "./turso-fanarts";
 import { tableEnsurer } from "./turso";
+import { versionImages } from "@/lib/anilist/saisonsFusionnees";
 
 /**
  * tmdb_stills_cache — per-anime episode still URLs, and the refusals.
@@ -97,7 +98,7 @@ const KEY_PREFIX: Record<StillsSource, string> = {
 
 /** Exportée pour le surveillant (tools/veille/tmdb.ts). */
 export function keyFor(anilistId: number, source: StillsSource): string {
-  return `${KEY_PREFIX[source]}${anilistId}`;
+  return `${KEY_PREFIX[source]}${anilistId}${versionImages(anilistId)}`;
 }
 
 /** La ligne en cache : `fresh` si elle est servable telle quelle, sinon

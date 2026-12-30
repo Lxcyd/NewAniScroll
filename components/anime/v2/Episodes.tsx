@@ -28,6 +28,7 @@ import { useFanarts } from "@/lib/hooks/useFanarts";
 import { getPrefetchedEpisodes, prefetchEpisodeList } from "@/lib/watch/episodePrefetch";
 import { airedAhead, checkAiredAhead, subscribeAiredAhead } from "@/lib/watch/airedAhead";
 import { peekLocalEntry } from "@/lib/list/localList";
+import { assemble, dureeAmbigue, episodeReel, fusionDe, voisinAilleurs, type Reel } from "@/lib/anilist/saisonsFusionnees";
 import { useTranslation } from "react-i18next";
 import ScrollGrip from "@/components/shared/ScrollGrip";
 import { VIGNETTE_MAX_MS, vignetteEpisode } from "@/lib/images/vignetteEpisode";
@@ -57,6 +58,8 @@ export type EpisodeRow = {
   /** From MAL (AniList has no per-episode equivalent). */
   kind?: "filler" | "recap";
   aired?: string;
+  /** Saison reunie : la vraie fiche et le vrai numero (`number` est celui de l'ecran). */
+  reel?: Reel;
 };
 
 /* MAL per-episode facts for one season (/api/v2/episode-meta): filler / recap
@@ -278,10 +281,27 @@ export default function Episodes({ info, progress, seasonList, bonusFilms, onEpi
   /* Les langues de la saison affichee, et celle qu'on y ouvre (lib/watch/useLangues). */
   const langues = useLangues(activeSeasonId, activeSeasonId === info.id ? info.idMal : seasonList?.find((s) => s.id === activeSeasonId)?.idMal);
   const [langue, choisisLangue] = useLangueChoisie(activeSeasonId);
+  const fusion = source.kind === "episodes" ? fusionDe(source.id) : null;
+  const autreId = fusion?.membres.find((m) => m.id !== activeSeasonId)?.id ?? null;
+  const languesAutre = useLangues(autreId);
   /* Ce qui s'ouvrira : sans VF, un episode part en VOSTFR. */
   const seulementVf = !!langues?.vf && langues.vo === false;
-  const enVf = (n: number) => source.kind === "episodes" && (langue === "vf" || seulementVf) && !!langues?.vf && (langues.eps?.has(n) ?? true);
-  const lang: LangueEp = { vf: enVf, minutes: (n) => (source.kind === "episodes" ? langues?.min?.[enVf(n) ? "vf" : "vo"][n] : null) };
+  /** Les langues de la fiche ou se lit cet episode, et son vrai numero. */
+  const langueDe = (n: number) => {
+    const r = episodeReel(activeSeasonId, n);
+    return { l: r.id === activeSeasonId ? langues : languesAutre, id: r.id, num: r.num };
+  };
+  const enVf = (n: number) => {
+    const { l, num } = langueDe(n);
+    return source.kind === "episodes" && (langue === "vf" || seulementVf) && !!l?.vf && (l.eps?.has(num) ?? true);
+  };
+  const lang: LangueEp = {
+    vf: enVf,
+    minutes: (n) => {
+      const { l, id, num } = langueDe(n);
+      return source.kind === "episodes" && !dureeAmbigue(id, num) ? l?.min?.[enVf(n) ? "vf" : "vo"][num] : null;
+    },
+  };
 
   /* Which panel the main list area shows. The season selector drives the
      "episodes" panel; the Films / OP-ED tab buttons swap the whole list out for
@@ -373,6 +393,33 @@ export default function Episodes({ info, progress, seasonList, bonusFilms, onEpi
           setError(e?.message || "Failed to load films");
           setLoading(false);
         });
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    /* Saison reunie : les listes de ses fiches, bout a bout. */
+    const f = fusionDe(source.id);
+    if (f) {
+      const pose = (listes: (any[] | null)[]) => {
+        const parId = new Map(f.membres.map((m, i) => [m.id, mapProvider(listes[i])]));
+        setEps(
+          assemble<EpisodeRow>(
+            f,
+            (id) => parId.get(id),
+            (id, number) => ({ number, id: `${id}-${number}`, title: "", ownTitle: false, duration: null, img: null }),
+          ).map((e) => ({
+            ...e,
+            title: e.ownTitle && !/^Episode \d+$/.test(e.title) ? e.title : `${t("common.episode")} ${e.number}`,
+            ownTitle: e.ownTitle && !/^Episode \d+$/.test(e.title),
+            duration: f.membres.find((m) => m.id === e.reel.id)?.duree ?? null,
+          })),
+        );
+        setLoading(false);
+      };
+      const pretes = f.membres.map((m) => getPrefetchedEpisodes(m.id, false));
+      if (pretes.every(Boolean)) pose(pretes);
+      else Promise.all(f.membres.map((m) => prefetchEpisodeList(m.id))).then((l) => !cancelled && pose(l));
       return () => {
         cancelled = true;
       };
@@ -775,13 +822,13 @@ function watchHref(
    *  of S2 from the S1 info page sends the user to the right player. */
   overrideAnimeId?: number
 ) {
-  const id = overrideAnimeId ?? info.id;
+  const id = ep.reel?.id ?? overrideAnimeId ?? info.id;
   // Second path segment is now the human-readable anime slug (was "megaplay").
   // It's cosmetic for routing; the watch page re-canonicalizes it from the
   // loaded metadata, so when an override season is picked the slug self-heals
   // to that season's title on arrival. Falls back to "watch" when unresolved.
   const slug = slugifyTitle(info?.title) || "watch";
-  return `/en/anime/watch/${id}/${slug}?id=${ep.id}&num=${ep.number}`;
+  return `/en/anime/watch/${id}/${slug}?id=${ep.id}&num=${ep.reel?.num ?? ep.number}`;
 }
 
 function classifyEp(
@@ -795,6 +842,15 @@ function classifyEp(
   otherSeason: boolean = false,
   activeAnimeId?: number,
 ) {
+  if (ep.reel) {
+    // Saison reunie : chaque ligne suit la progression de SA fiche. « A suivre » est la
+    // premiere pas vue apres une vue (ou la toute premiere).
+    const vuReel = (r: Reel) => (r.id === info.id ? progress : peekLocalEntry(r.id)?.progress ?? 0) >= r.num;
+    const vu = vuReel(ep.reel);
+    if (otherSeason) return { watched: false, current: false, locked: false, vu };
+    const avant = ep.reel.num > 1 ? { id: ep.reel.id, num: ep.reel.num - 1 } : voisinAilleurs(ep.reel.id, ep.reel.num, -1);
+    return { watched: vu, current: !vu && (!avant || vuReel(avant)), locked: false, vu };
+  }
   if (otherSeason) {
     // `vu` ne sert qu'aux spoilers : la liste de l'appareil connait aussi les autres saisons.
     return { watched: false, current: false, locked: false, vu: (peekLocalEntry(activeAnimeId ?? 0)?.progress ?? 0) >= ep.number };

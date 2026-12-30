@@ -68,7 +68,9 @@ import TrailerTile from "@/components/anime/v2/TrailerTile";
 import AmisFiche from "@/components/anime/v2/AmisFiche";
 import tokenStyles from "../styles.module.css";
 import { replaceUrlPreservingState } from "@/lib/navigation/replaceUrl";
-import { watchCta, warmWatchPath, formatNextEpCourt } from "@/lib/anime/watchCta";
+import { warmWatchPath, formatNextEpCourt } from "@/lib/anime/watchCta";
+import { totalAffiche } from "@/lib/anilist/saisonsFusionnees";
+import { useWatchCta } from "@/lib/anime/useWatchCta";
 import { notify } from "@/lib/notifications/noticeStore";
 import { useSwipeTabs } from "@/lib/mobile/useSwipeTabs";
 import { useRouter } from "next/router";
@@ -171,6 +173,7 @@ export default function InfoPageMobile({
   useEffect(() => preloadTabBodies(), []);
   const epCount =
     loadedEpCount ??
+    totalAffiche(info.id) ??
     info.episodes ??
     (info.nextAiringEpisode?.episode ? info.nextAiringEpisode.episode - 1 : 0);
   const artCount = fanartsMeta?.total || 0;
@@ -369,7 +372,7 @@ function MHero({
     .slice(0, 2);
   // Bouton « Regarder » : meme logique que le PC (lib/anime/watchCta.ts).
   const router = useRouter();
-  const cta = watchCta(info, watchUrl, statusLabel, t);
+  const cta = useWatchCta(info, watchUrl, statusLabel, t);
   // Repréchauffé passé 40 s, comme le PC (Hero.tsx).
   const warmed = useRef(0);
   const warm = () => {
@@ -388,13 +391,14 @@ function MHero({
   // Episodes, comme le PC (Hero.tsx) : « 7/12 » en cours de diffusion, « 1102+ »
   // pour une serie sans fin connue.
   const sortis = info.nextAiringEpisode?.episode ? Math.max(0, info.nextAiringEpisode.episode - 1) : null;
+  const epTotal = totalAffiche(info.id) ?? info.episodes;
   const epLabel =
     info.status === "RELEASING" && sortis != null
       ? info.episodes
         ? `${sortis}/${info.episodes}`
         : `${sortis}+`
-      : info.episodes
-        ? `${info.episodes}`
+      : epTotal
+        ? `${epTotal}`
         : "?";
   /* Le trait entre genres et studio : seulement s'ils sont sur la meme ligne. Il
      garde sa place une fois cache, sinon le retour a la ligne changerait. */
@@ -663,7 +667,7 @@ function MHero({
                       ? cta.comingSoonLine || "—"
                       : cta.nextEp
                       ? nextEpDate || " "
-                      : `${seasonInfo.number ? `S${seasonInfo.number} · ` : ""}EP ${String(cta.epNum).padStart(2, "0")}`}
+                      : `${seasonInfo.number ? `S${seasonInfo.number} · ` : ""}EP ${String(cta.affiche ?? cta.epNum).padStart(2, "0")}`}
                   </div>
                 </div>
               </Link>

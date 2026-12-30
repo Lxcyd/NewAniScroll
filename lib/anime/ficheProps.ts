@@ -16,6 +16,7 @@ import { ogCardUrl } from "@/lib/og/sign";
 import { totalAnimeCharacters } from "@/lib/db/animeCharacters";
 import { loadFanarts } from "@/lib/db/fanarts";
 import { getMalMeta, type MalMeta } from "@/lib/jikan/animeMeta";
+import { numeroReuni } from "@/lib/anilist/saisonsFusionnees";
 import { resolveSeasonChain, resolveSeasonList, resolveBonusFilms, type SeasonEntry } from "@/lib/anilist/seasonChain";
 import type { FilmVariant } from "@/lib/anilist/resolveSeason";
 import { OfflineMiss } from "@/lib/anilist/offline";
@@ -247,7 +248,7 @@ export async function buildFicheProps(o: FichePropsOpts) {
     chapterNotFound: o.chapterNotFound || null,
     fanartsMeta,
     initialTitleImage,
-    seasonInfo,
+    seasonInfo: numeroReuni(seasonInfo, seasonList, id),
     seasonList,
     bonusFilms: Array.isArray(bonusFilms) ? bonusFilms.map(cardCover) : bonusFilms,
     // Per-user fields hydrate client-side (see the component) so this SSR

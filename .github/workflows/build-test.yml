@@ -80,6 +80,9 @@ jobs:
         # (cf. tools/checks/check-aired.ts).
         run: npx --yes tsx tools/checks/check-aired.ts
 
+      - name: Saisons reunies (lib/anilist/saisonsFusionnees.ts)
+        run: npx --yes tsx tools/checks/check-saisons-fusionnees.ts
+
       - name: Memoire de l'accueil
         run: npx --yes tsx tools/checks/check-accueil.ts
       - name: Le doigt sur la barre du profil

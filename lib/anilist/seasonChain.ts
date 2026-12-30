@@ -10,6 +10,7 @@ import {
 import { seasonCacheGetEntry, seasonCacheSet } from "@/lib/db/seasonCache";
 import { isAnilistLikelyUp } from "./health";
 import { isOffline } from "./offline";
+import { regroupeSaisons } from "./saisonsFusionnees";
 import {
   computeSeasonInfo,
   extractSeasonFromTitle,
@@ -307,9 +308,12 @@ export type SeasonEntry = {
    season-like anime in the franchise (with id + label + air year).
    Powers the season picker in the Episodes tab so a viewer on Slime S1
    can jump straight to S2 or S2 Part 2. */
-export async function resolveSeasonList(
-  startId: number
-): Promise<SeasonEntry[]> {
+export async function resolveSeasonList(startId: number): Promise<SeasonEntry[]> {
+  // APRES le cache : les morceaux reunis ne demandent aucune eviction.
+  return regroupeSaisons(await seasonListBrute(startId), startId);
+}
+
+async function seasonListBrute(startId: number): Promise<SeasonEntry[]> {
   const cached = await cacheGetJson<SeasonEntry[]>(REDIS_KEY_LIST(startId));
   if (cached) return cached;
   // Unified path: the season list now comes from the same franchise builder as

@@ -8,7 +8,7 @@ import { getServer } from "@/lib/servers";
 import { Curseur } from "@/components/shared/Curseur";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import { useTele } from "@/lib/tele/etat";
-import { useInfos, voisin } from "@/lib/tele/infos";
+import { chargeInfos, useInfos, voisin } from "@/lib/tele/infos";
 import { touche } from "@/lib/tele/raccourcis";
 import { agrandis, arrete, bascule, cherche, choisis, estVF, installe, muet, nomLecteur, poseTraduction, saute, va, vitesse, volume } from "@/lib/tele/seance";
 import BarreChapitres from "./BarreChapitres";
@@ -245,7 +245,11 @@ function Episodes() {
         track={piste as any}
         dub={vf ? "true" : ""}
         server={media.server}
-        onPick={(item) => infos && void choisis(infos, item)}
+        onPick={(item: any) => {
+          // Saison reunie : l'episode peut etre dans une autre fiche.
+          if (item.reel && item.reel.id !== saison) return void chargeInfos(item.reel.id, vf).then((i) => i && choisis(i, item));
+          if (infos) void choisis(infos, item);
+        }}
         onSeason={(s) => setSaison(Number(s.id))}
       />
     </div>

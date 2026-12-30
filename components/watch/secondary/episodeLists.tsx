@@ -46,6 +46,8 @@ import ViewModeIcon from "@/components/shared/ViewModeIcon";
 import { DEFAULT_SERVER_ID } from "@/lib/servers";
 import { airedAhead, subscribeAiredAhead } from "@/lib/watch/airedAhead";
 import { getPrefetchedSeasons } from "@/lib/watch/seasonsPrefetch";
+import { assemble, dureeAmbigue, fusionDe, numeroAffiche, type Reel } from "@/lib/anilist/saisonsFusionnees";
+import { prefetchEpisodeList } from "@/lib/watch/episodePrefetch";
 
 type EpisodeListsProps = {
   info: AniListInfoTypes;
@@ -552,12 +554,22 @@ function Runtime({
   );
 }
 
+const sansMesure = () => {};
+
+/** Les positions gardees, par « fiche:numero » : une saison reunie lit celles de ses fiches. */
+function positionsDe(id: number): Record<string, ProgressEntry> {
+  const out: Record<string, ProgressEntry> = {};
+  for (const x of fusionDe(id)?.membres.map((m) => m.id) ?? [id])
+    for (const [ep, e] of Object.entries(getAnimeProgress(x))) out[`${x}:${ep}`] = e;
+  return out;
+}
+
 export default function EpisodeLists({
   info,
-  map,
+  map: carteDeLaFiche,
   providerId,
   watchId,
-  episode,
+  episode: episodesDeLaFiche,
   track,
   dub,
   server,
@@ -589,6 +601,44 @@ export default function EpisodeLists({
   }, [info?.id]);
   const progress = demo ? demo.vus : syncEnabled ? info.mediaListEntry?.progress : localProgress;
 
+  /* SAISON REUNIE (lib/anilist/saisonsFusionnees) : la page tient les episodes de sa fiche,
+     on va chercher ceux des autres. Chaque ligne porte `reel`, la fiche et le numero ou elle
+     se lit ; `number` est celui de l'ecran. Sans elles, leurs lignes sont posees nues. */
+  const fusion = demo ? null : fusionDe(info?.id);
+  const [autres, setAutres] = useState<Record<number, any[]>>({});
+  useEffect(() => {
+    if (!fusion) return;
+    let la = true;
+    for (const m of fusion.membres) {
+      if (m.id === Number(info?.id)) continue;
+      void prefetchEpisodeList(m.id, { dub: !!dub }).then((l) => {
+        const rows = (l?.find((i: any) => i?.map === true) || l?.[0])?.episodes;
+        if (la && rows) setAutres((a) => ({ ...a, [m.id]: rows }));
+      });
+    }
+    return () => {
+      la = false;
+    };
+  }, [fusion, info?.id, dub]);
+  const reunis = useCallback(
+    (ici: any[]) =>
+      assemble<any>(
+        fusion!,
+        (id) => (id === Number(info?.id) ? ici : autres[id]),
+        (id, number) => ({ id: `${DEFAULT_SERVER_ID}-${id}-${number}`, number }),
+      ),
+    [fusion, info?.id, autres],
+  );
+  const episode: Episode[] = useMemo(
+    () => (fusion && episodesDeLaFiche?.length ? reunis(episodesDeLaFiche) : episodesDeLaFiche),
+    [fusion, episodesDeLaFiche, reunis],
+  );
+  const map = useMemo(
+    () => (fusion && carteDeLaFiche?.length ? reunis(carteDeLaFiche) : carteDeLaFiche),
+    [fusion, carteDeLaFiche, reunis],
+  );
+  const reelDe = (item: any): Reel => item.reel ?? { id: Number(info?.id), num: item.number };
+
   /* Positions sauvegardees de CET anime (lib/watch/progress.ts), une lecture
      pour toute la liste. Elles portent aussi la duree reelle mesuree par le
      lecteur, episode par episode. On relit au changement d'episode : celui
@@ -597,7 +647,7 @@ export default function EpisodeLists({
   const [saved, setSaved] = useState<Record<string, ProgressEntry>>({});
   useEffect(() => {
     if (info?.id == null) return;
-    setSaved(getAnimeProgress(info.id));
+    setSaved(positionsDe(info.id));
   }, [info?.id, watchId]);
 
   /* Un episode qui se termine sous nos yeux doit passer au vert sans attendre
@@ -611,7 +661,7 @@ export default function EpisodeLists({
       const d = (e as CustomEvent<ProgressTick>).detail;
       if (!d || String(d.aniId) !== String(info.id)) return;
       if (!(d.duration > 0) || d.time < d.duration) return;
-      setSaved(getAnimeProgress(info.id));
+      setSaved(positionsDe(info.id));
     };
     window.addEventListener(PROGRESS_EVENT, onTick);
     return () => window.removeEventListener(PROGRESS_EVENT, onTick);
@@ -1067,22 +1117,24 @@ export default function EpisodeLists({
      vignette assombrie, et surtout plus rien pour designer la ligne qui doit
      suivre la lecture en direct. Le repli sur `watchId` reste pour le cas ou la
      navigation n'est pas encore resolue. */
-  const playingNumber = Number(track?.playing?.number);
+  const playingNumber = numeroAffiche(info?.id, Number(track?.playing?.number));
 
   /** L'episode en cours ne mene nulle part ; avec `onPick`, aucun ne change de page. */
   function clicFor(item: Episode, playing: boolean) {
     if (!playing && !onPick) return undefined;
     return (e: { preventDefault: () => void }) => {
       e.preventDefault();
-      if (!playing) onPick?.(item);
+      // La telecommande joue la vraie fiche : elle lit `reel`, et le vrai numero.
+      if (!playing) onPick?.({ ...item, number: reelDe(item).num } as Episode);
     };
   }
   function hrefFor(item: Episode) {
     // Pas une adresse de lecture : watchInstant prechaufferait une page qu'on n'ouvre pas.
     if (onPick) return `/en#ep-${item.number}`;
-    return `/en/anime/watch/${info.id}/${providerId}?id=${encodeURIComponent(
+    const reel = reelDe(item);
+    return `/en/anime/watch/${reel.id}/${providerId}?id=${encodeURIComponent(
       item.id,
-    )}&num=${item.number}${dub ? `&dub=${dub}` : ""}`;
+    )}&num=${reel.num}${dub ? `&dub=${dub}` : ""}`;
   }
 
   /* Per-episode facts shared by all three views. `barWidth` is the resume bar:
@@ -1094,12 +1146,16 @@ export default function EpisodeLists({
        pouvait rien rendre : ce store est indexe par ID D'ANIME, jamais par id
        d'episode, donc la recherche echouait a tous les coups et la barre ne
        bougeait que pour les episodes deja comptes comme vus. */
-    const store = saved[String(item.number)];
-    const watched = progress !== undefined && progress >= item?.number;
+    const reel = reelDe(item);
+    const ici = reel.id === Number(info?.id);
+    const store = saved[`${reel.id}:${reel.num}`];
+    const vus = ici || demo ? progress : peekLocalEntry(reel.id)?.progress;
+    const watched = vus !== undefined && vus >= reel.num;
     const prog =
       store && store.duration > 0
         ? Math.min(100, (store.time / store.duration) * 100)
         : 0;
+    const duree = fusion?.membres.find((m) => m.id === reel.id)?.duree ?? info?.duration;
     const mapData = byNumber.get(item.number);
     const parsedImage = mapData
       ? mapData?.img?.includes("null") || mapData?.image?.includes("null")
@@ -1135,14 +1191,16 @@ export default function EpisodeLists({
       /* Duree stockee pour CET encodage. Prime sur `known` ci-dessus, qui est
          une mesure de fichier elle aussi mais sans memoire du lecteur sur
          lequel elle a ete faite (cf. l'en-tete de <Runtime>). */
-      hostKnown: hostRuntimeOf(item.number),
+      hostKnown: dureeAmbigue(reel.id, reel.num) ? null : hostRuntimeOf(reel.num),
+      reel,
+      ici,
       /* "Fini" au sens du site : soit la liste de visionnage l'a compte, soit
          la position sauvegardee est arrivee au bout — ce que `markComplete`
          ecrit aussi bien a la fin naturelle de la video qu'au passage a
          l'episode suivant (bouton ou enchainement automatique). */
       done: watched || isCompleted(store),
-      estimate: info?.duration
-        ? `~${t("home.minutesShort", { count: info.duration })}`
+      estimate: duree
+        ? `~${t("home.minutesShort", { count: duree })}`
         : null,
     };
   }
@@ -1593,8 +1651,8 @@ export default function EpisodeLists({
                       }}
                     />
                     <ProgressBar
-                      aniId={info.id}
-                      episode={item.number}
+                      aniId={f.reel.id}
+                      episode={f.reel.num}
                       live={f.playing}
                       width={f.barWidth}
                     />
@@ -1640,18 +1698,18 @@ export default function EpisodeLists({
                         quelle carte video. */}
                     <div className="mt-auto self-end">
                       <Runtime
-                        aniId={info.id}
-                        episode={item.number}
-                        malId={info?.idMal ?? null}
+                        aniId={f.reel.id}
+                        episode={f.reel.num}
+                        malId={dureeAmbigue(f.reel.id, f.reel.num) ? null : info?.idMal ?? null}
                         server={server}
                         live={f.playing}
                         known={f.known}
                         hostKnown={f.hostKnown}
                         done={f.done}
                         doneLabel={t("anime.episodeDone")}
-                        anchor={anchor}
+                        anchor={dureeAmbigue(f.reel.id, f.reel.num) ? null : anchor}
                         estimate={f.estimate}
-                        onMeasured={reportRuntime}
+                        onMeasured={dureeAmbigue(f.reel.id, f.reel.num) ? sansMesure : reportRuntime}
                       />
                     </div>
                   </div>

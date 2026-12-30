@@ -308,6 +308,7 @@ construit depuis `git log --since=<derniere release>`.
 
 ### Pages, saisons, relations & sources de donnees — [`devlog/site.md`](site.md)
 
+- 2026-12-30 (6) — **Steel Ball Run : une saison 7 de 12 épisodes, avec ses images** : fiches AniList réunies à l'écran (`saisonsFusionnees.ts`) → [site](site.md)
 - 2026-12-30 — **Accueil : cartes « Pour toi » à glisser, image fixe des playlists, images d'épisodes des amis** → [site](site.md)
 - 2026-12-30 — **Accueil : reprendre d'abord, une recommandation en grand, cartes plus grandes** → [site](site.md)
 - 2026-12-30 — **Accueil en six blocs à onglets, ouverture des playlists refaite** : retour toujours animé, croix en haut à droite, `transform` seul, images en 1920 px → [site](site.md)

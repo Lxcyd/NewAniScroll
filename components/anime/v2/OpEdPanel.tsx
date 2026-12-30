@@ -1,3 +1,4 @@
+import { fusionDe } from "@/lib/anilist/saisonsFusionnees";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import { useSheetExit } from "@/lib/mobile/useSheetExit";
 import Sheet from "@/components/mobile/Sheet";
@@ -77,15 +78,19 @@ export function useOpEdThemes(
     setLoading(true);
     Promise.all(
       seasons.map((s) =>
-        fetch(`/api/v2/themes/${s.id}${s.idMal ? `?malId=${s.idMal}` : ""}`)
-          .then((r) => (r.ok ? r.json() : { themes: [] }))
-          .then((j) => ({
-            season: s,
-            themes: (j?.themes || []).filter(
-              (th: Theme) => th?.video?.url,
-            ) as Theme[],
-          }))
-          .catch(() => ({ season: s, themes: [] as Theme[] })),
+        /* Une saison reunie demande chacune de ses fiches ; un generique que deux fiches
+           rendent n'est compte qu'une fois. */
+        Promise.all(
+          (fusionDe(s.id)?.membres ?? [s]).map((m) =>
+            fetch(`/api/v2/themes/${m.id}${s.idMal ? `?malId=${s.idMal}` : ""}`)
+              .then((r) => (r.ok ? r.json() : { themes: [] }))
+              .then((j) => (j?.themes || []).filter((th: Theme) => th?.video?.url) as Theme[])
+              .catch(() => [] as Theme[]),
+          ),
+        ).then((l) => ({
+          season: s,
+          themes: l.flat().filter((th, i, tous) => l.length < 2 || tous.findIndex((x) => x.slug === th.slug) === i),
+        })),
       ),
     ).then((results) => {
       if (cancelled) return;

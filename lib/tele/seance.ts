@@ -7,6 +7,7 @@ import { peekLocalEntry } from "@/lib/list/localList";
 import { fixApostrophes } from "@/lib/text/apostrophes";
 import { getResumeTime, saveProgress } from "@/lib/watch/progress";
 import { decoupe, getOutroStart, nettoieSkips } from "@/lib/watch/chapitres";
+import { numeroAffiche } from "@/lib/anilist/saisonsFusionnees";
 import { prefetchSkips, type Skip } from "@/lib/skip/prefetchSkips";
 import { prechargeSuivant, suisEpisode } from "./suivi";
 import { connecte, donneCompte, parChromecast, prepare, quitte, relis } from "./chromecast";
@@ -386,7 +387,7 @@ export function demandeDe(infos: InfosAnime, item: any, server: string): Demande
     episode: n,
     server,
     titre: pickTitle(infos.info.title, getTitlePref()),
-    sousTitre: `${t("common.episode")} ${n}${nom ? ` · ${fixApostrophes(nom)}` : ""}`,
+    sousTitre: `${t("common.episode")} ${numeroAffiche(infos.info.id, n)}${nom ? ` · ${fixApostrophes(nom)}` : ""}`,
     image: (!cache && (fiche?.imgHd || fiche?.img || fiche?.image)) || infos.info.coverImage?.extraLarge || infos.info.coverImage?.large || null,
   };
 }
@@ -401,8 +402,9 @@ export function choisis(infos: InfosAnime, item: any): Promise<boolean> {
 export async function va(ecart: 1 | -1): Promise<boolean> {
   const m = lisEtat().media;
   if (!m) return false;
-  const infos = await chargeInfos(m.aniId, estVF(m.server));
-  const item = voisin(infos, m.episode, ecart);
+  const ici = await chargeInfos(m.aniId, estVF(m.server));
+  const item = voisin(ici, m.episode, ecart);
+  const infos = item?.reel ? await chargeInfos(item.reel.id, estVF(m.server)) : ici;
   if (!infos || !item) return false;
   memorise();
   return envoie(demandeDe(infos, item, m.voulu ?? m.server), 0);

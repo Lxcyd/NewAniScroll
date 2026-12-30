@@ -6,6 +6,18 @@ ani.zip, Fribb).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 30/12/2026 (6) - Steel Ball Run : une saison 7 de 12 épisodes
+
+- AniList coupe la saison en trois fiches (190327 : 1 épisode ; 210482 : 11 ; 220622 : partie 2, juin 2027). Le site en
+  faisait les saisons 7, 8 et 9. **`lib/anilist/saisonsFusionnees.ts`** réunit les deux premières et nomme la troisième « Saison 7 Partie 2 ».
+- **C'est un affichage.** Lecture, progression, listes et notes gardent la vraie fiche et le vrai numéro ; les deux fiches restent
+  ouvrables (Luc). Ne pas appliquer le registre dans `resolveSeasonChain` ni `fribbMap` : `/api/v2/source` y choisit le fichier vidéo.
+- **Images absentes** : Fribb n'a pas d'id TMDB pour 210482, et ani.zip range les 12 épisodes sous 190327. Le registre donne la
+  source et le décalage (+1, et +12 pour la partie 2). Caches renouvelés pour ces fiches seulement (`versionImages`).
+- MAL n'a qu'une fiche (61469) pour les deux : titres et notes suivent déjà la numérotation 1-12. En revanche nos durées par lecteur
+  se mélangent sur l'épisode 1 (`dureeAmbigue`) : la liste montre alors l'estimation d'AniList.
+- Contrôle : `tools/checks/check-saisons-fusionnees.ts`.
+
 ## 30/12/2026 (5) - Fiche : les amis qui regardent cet anime
 
 - La liste n'existait que sur l'accueil. `AmisFiche.tsx` la met sous « Partager », sur PC et téléphone : l'épisode, la date, « en ce moment ».

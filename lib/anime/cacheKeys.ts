@@ -7,6 +7,7 @@
  * sans dépendance lourde : le surveillant l'importe hors du site.
  */
 import { FRANCHISE_TREE_V } from "@/lib/anilist/franchiseTreeVersion";
+import { versionImages } from "@/lib/anilist/saisonsFusionnees";
 
 /** La forme d'une fiche préchargée (lib/anime/ficheEntries.ts). */
 export const FICHE_V = 2;
@@ -30,7 +31,7 @@ export const SEASON_LIST_KEY = (id: number) => `seasonList:v23:${id}`;
 export const BONUS_FILMS_KEY = (id: number) => `bonusFilms:v10:${id}`;
 
 /** Redis : la liste des épisodes et leurs images (pages/api/v2/episode/[id].tsx). */
-export const EPISODE_KEY = (id: number | string) => `episode:v12:${id}`;
+export const EPISODE_KEY = (id: number | string) => `episode:v12:${id}${versionImages(id)}`;
 
 /** Les langues d'une fiche préchargée. */
 export const FICHE_LANG_LIST = ["en", "fr"] as const;

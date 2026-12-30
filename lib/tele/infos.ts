@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { voisinAilleurs } from "@/lib/anilist/saisonsFusionnees";
 import { prefetchEpisodeList, getPrefetchedEpisodes } from "@/lib/watch/episodePrefetch";
 
 /** La fiche et les episodes d'un anime, pour la telecommande : elle vit hors de la page de
@@ -55,11 +56,15 @@ export function useInfos(aniId: number | undefined, dub: boolean): InfosAnime | 
   return v?.cle === cle ? v.infos : null;
 }
 
-/** L'episode a `ecart` de celui-ci, s'il est sorti. */
+/** L'episode a `ecart` de celui-ci, s'il est sorti. `reel` : il est dans une autre fiche de
+    la meme saison (lib/anilist/saisonsFusionnees). */
 export function voisin(infos: InfosAnime | null, episode: number, ecart: 1 | -1): any | null {
   if (!infos) return null;
   const n = episode + ecart;
   const aVenir = Number(infos.info?.nextAiringEpisode?.episode);
   if (ecart > 0 && Number.isFinite(aVenir) && n >= aVenir) return null;
-  return infos.episodes.find((e) => Number(e.number) === n) ?? null;
+  const ici = infos.episodes.find((e) => Number(e.number) === n);
+  if (ici) return ici;
+  const r = voisinAilleurs(infos.info?.id, episode, ecart);
+  return r && { number: r.num, reel: r };
 }

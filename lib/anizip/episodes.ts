@@ -32,6 +32,7 @@ import {
   setCachedStills,
   type StillsCacheValue,
 } from "@/lib/db/tmdbStillsCache";
+import { sourceImages } from "@/lib/anilist/saisonsFusionnees";
 
 const ANIZIP_BASE = "https://api.ani.zip";
 const TIMEOUT_MS = 5000;
@@ -115,12 +116,16 @@ export async function getAniZipEpisodes(
     return await refuse("unknown-episode-count");
   }
 
+  // Une fiche qu'ani.zip range sous une autre (Steel Ball Run).
+  const ailleurs = sourceImages(anilistId);
+  const decalage = ailleurs?.decalage ?? 0;
+
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
   let data: RawResponse | null = null;
   try {
     const res = await fetch(
-      `${ANIZIP_BASE}/v1/episodes?anilist_id=${anilistId}`,
+      `${ANIZIP_BASE}/v1/episodes?anilist_id=${ailleurs?.anizip ?? anilistId}`,
       {
         signal: ctrl.signal,
         headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
@@ -151,7 +156,7 @@ export async function getAniZipEpisodes(
        — Number("S1") is NaN, which is what filters them out. They'd otherwise
        collide with real episode numbers, the same trap the TMDB path handles
        by dropping `type: "special"`. */
-    const n = Number(key);
+    const n = Number(key) - decalage;
     if (!Number.isInteger(n) || n < 1 || n > displayedEpisodes) continue;
 
     if (ep?.image) stills[n] = ep.image;

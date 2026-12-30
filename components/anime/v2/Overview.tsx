@@ -1,3 +1,4 @@
+import { dureeSaison, totalAffiche } from "@/lib/anilist/saisonsFusionnees";
 import { CSSProperties, useEffect, useMemo, useState } from "react";
 import { AniListInfoTypes } from "@/lib/types/info/AnilistInfoTypes";
 import {
@@ -537,8 +538,8 @@ function buildDetails(
     [t("anime.detailSource"), prettySource(info.source)],
     [t("anime.detailAired"), aired || na],
     [t("anime.detailPremiered"), premiered || na],
-    [t("anime.detailEpisodes"), info.episodes ? String(info.episodes) : na],
-    [t("anime.detailDuration"), info.duration ? t("anime.minutes", { count: info.duration }) : na],
+    [t("anime.detailEpisodes"), (totalAffiche(info.id) ?? info.episodes) ? String(totalAffiche(info.id) ?? info.episodes) : na],
+    [t("anime.detailDuration"), (dureeSaison(info.id) ?? info.duration) ? t("anime.minutes", { count: dureeSaison(info.id) ?? info.duration }) : na],
     /* La ligne est la des le depart : rien ne se decale quand la reponse arrive. */
     [t("anime.detailLangues"), t(!langues?.vf ? "anime.languesVo" : langues.vo === false ? "anime.langueVf" : "anime.languesVf")],
     [t("anime.detailStudios"), studios.length > 0 ? studios.join(", ") : na],

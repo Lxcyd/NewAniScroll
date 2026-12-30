@@ -1,3 +1,5 @@
+import { dureeSaison, partieDe, totalAffiche } from "@/lib/anilist/saisonsFusionnees";
+import { useWatchCta } from "@/lib/anime/useWatchCta";
 import { logoEntranceDelay, logoEntranceStyle, logoLeft, MM_FADE_UP_CSS } from "@/lib/images/logoShown";
 import { CSSProperties, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/router";
@@ -19,7 +21,7 @@ import { notify } from "@/lib/notifications/noticeStore";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
 import { useTranslation } from "react-i18next";
 import { genreLabel } from "@/lib/i18n/genreLabel";
-import { watchCta, warmWatchPath, formatNextEpDate } from "@/lib/anime/watchCta";
+import { warmWatchPath, formatNextEpDate } from "@/lib/anime/watchCta";
 import { useFanartSrc, fanartSrcNow, onFanartError } from "@/lib/images/fanartFallback";
 import { useNavBackdrop } from "@/lib/color/navContrast";
 import CalqueBarre from "@/components/anime/v2/CalqueBarre";
@@ -87,6 +89,7 @@ export default function Hero({
      - nothing known                       → "N/A"
      `nextAiringEpisode.episode` is the *next* episode to air, so episodes
      aired so far = that number - 1. */
+  const epTotal = totalAffiche(info.id) ?? info.episodes;
   const airedSoFar = info.nextAiringEpisode?.episode
     ? Math.max(0, info.nextAiringEpisode.episode - 1)
     : null;
@@ -99,10 +102,11 @@ export default function Hero({
       : info.episodes
       ? `${info.episodes}`
       : "N/A"
-    : info.episodes
-    ? `${info.episodes}`
+    : epTotal
+    ? `${epTotal}`
     : "N/A";
-  const durLabel = info.duration ? `EP · ${info.duration}min` : "EP";
+  const duree = dureeSaison(info.id) ?? info.duration;
+  const durLabel = duree ? `EP · ${duree}min` : "EP";
 
   const list = (statusLabel && STATUS_TO_LIST[statusLabel]) || "Add to List";
   const listColor = LIST_COLORS[list] || "#8a8fa3";
@@ -117,8 +121,9 @@ export default function Hero({
      sinon la reprise calculee par la page (progression + 1). Le prechauffage
      (route, code du lecteur, liste des episodes, embed du lecteur prevu) part
      au survol ou a l'appui : la personne est a un clic de la lecture. */
-  const cta = watchCta(info, watchUrl, statusLabel, t);
-  const { isNotYetReleased, isCompleted, epNum, comingSoonLine } = cta;
+  const cta = useWatchCta(info, watchUrl, statusLabel, t);
+  const { isNotYetReleased, comingSoonLine } = cta;
+  const epNum = cta.affiche ?? cta.epNum;
   const watchLabel = cta.label;
   const watchHref = cta.href;
   /* Repréchauffé à chaque intention passé 40 s (10/12/2026) : l'extraction
@@ -345,7 +350,8 @@ export default function Hero({
       const m = t.match(/\b(?:Part|Cour)\s+(\d+|[IVX]+)\b/i);
       if (m) return ` Part ${m[1].toUpperCase()}`;
     }
-    return "";
+    const partie = partieDe(info.id);
+    return partie ? ` Part ${partie}` : "";
   })();
 
   // Pick the most reliable season number we can get:

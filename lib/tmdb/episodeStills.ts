@@ -60,6 +60,7 @@ import {
   getFribbFranchise,
   isFribbGroupConsistent,
 } from "@/lib/fribb/fribbMap";
+import { sourceImages } from "@/lib/anilist/saisonsFusionnees";
 import {
   getSeasonEpisodes,
   getTvSeasons,
@@ -202,20 +203,30 @@ export async function getTmdbEpisodeStills(
     return refuse("unknown-episode-count");
   }
 
-  const entry = await getFribbEntry(anilistId);
+  // Fiche au registre : saison TMDB et decalage verifies a la main, Fribb n'a rien a dire.
+  const fixe = sourceImages(anilistId);
+  const entry = fixe
+    ? { tmdbTvId: fixe.tmdb.tv, tmdbSeason: fixe.tmdb.saison }
+    : await getFribbEntry(anilistId);
   if (!entry) return await refuse("no-fribb");
   if (!entry.tmdbTvId) return await refuse("no-tmdb-id");
   if (entry.tmdbSeason == null) {
     return await refuse("no-season", entry.tmdbTvId);
   }
 
-  const franchise = await getFribbFranchise(entry.tmdbTvId);
+  const franchise = fixe ? [] : await getFribbFranchise(entry.tmdbTvId);
   const groupeDouteux = franchise.length > 1 && !isFribbGroupConsistent(franchise);
 
   let episodes = await getSeasonEpisodes(entry.tmdbTvId, entry.tmdbSeason);
   let season = entry.tmdbSeason;
   let offset = 0;
-  if (!episodes) {
+  if (fixe) {
+    if (!episodes) return await refuse("tmdb-error", entry.tmdbTvId, entry.tmdbSeason);
+    offset = fixe.decalage;
+    episodes = episodes
+      .filter((e) => e.episode_number > offset)
+      .map((e) => ({ ...e, episode_number: e.episode_number - offset }));
+  } else if (!episodes) {
     /* null = panne OU saison inconnue de TMDB. La liste des saisons tranche :
        injoignable ou saison presente → panne, rien en cache ; saison absente →
        la suite est peut-etre rangee dans la saison d'avant (alignOnStartDate). */
