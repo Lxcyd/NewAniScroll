@@ -8,12 +8,9 @@ import Rangee, { Defile, useImages, useMaintenant } from "./Rangee";
 
 function Tuiles({ f }: { f: Famille }) {
   const images = useImages();
-  const f0 = deFamille(f);
-  // Deux lignes qui se lisent de gauche a droite quand tout tient a l'ecran.
-  const moitie = Math.ceil(f0.length / 2);
-  const l = f0.length > 10 ? f0 : f0.map((_, i) => f0[i % 2 ? moitie + (i - 1) / 2 : i / 2]);
+  const l = deFamille(f);
   return (
-    <Defile id={`playlists-${f}`} n={l.length} className="as-rg-double">
+    <Defile id={`playlists-${f}`} n={l.length}>
       {l.map((p) => (
         <Tuile key={p.cle} p={p} attend={!images} />
       ))}
@@ -21,7 +18,7 @@ function Tuiles({ f }: { f: Famille }) {
   );
 }
 
-/** PLAYLISTS : un onglet par famille, les tuiles sur deux lignes. */
+/** PLAYLISTS : un onglet par famille, les tuiles sur une seule ligne (Luc, 30/12/2026). */
 export function BlocPlaylists() {
   const { t } = useTranslation();
   return (

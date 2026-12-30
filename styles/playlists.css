@@ -6,7 +6,7 @@
   --as-fond: #0c0d10;
   /* Le bord de page : celui des titres de rangee de l'accueil. */
   --as-bord: 20px;
-  --as-tuile-l: 260px;
+  --as-tuile-l: 300px;
   --as-poster-l: 150px;
   --as-large-l: 290px;
   /* La largeur de tuile dont le titre ouvert est un pourcentage. */
@@ -15,7 +15,7 @@
 @media (min-width: 1024px) {
   :root {
     --as-bord: calc(2.5vw + 20px);
-    --as-tuile-l: 350px;
+    --as-tuile-l: 410px;
     --as-poster-l: 220px;
     --as-large-l: 390px;
     --as-pl-ref: 600px;
@@ -269,7 +269,6 @@
 .as-onglets-affiches { --as-ong-corps: calc(var(--as-poster-l) * 325 / 230 + 85px); }
 .as-accueil .as-large b { -webkit-line-clamp: 1; }
 .as-accueil :is(.as-poster, .as-large) small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.as-rg-double { display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, auto); justify-content: start; }
 
 /* ── Boutons ── */
 .as-bouton { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 20px; border-radius: 10px; font: 700 16px/1.2 Karla, sans-serif; white-space: nowrap; color: #111; background: #fff; transition: background-color 0.15s; }

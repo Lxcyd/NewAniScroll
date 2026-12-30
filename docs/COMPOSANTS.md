@@ -281,7 +281,7 @@ variante, on l'ajoute au composant.
 - **« À reprendre »** : « En pause », et « En cours » sans épisode vu depuis 30 jours (`LACHE_JOURS`). Jamais les abandonnés.
 - **Des onglets seulement pour choisir** (Pour toi, Playlists, En ce moment, un ami), tous de la même hauteur. Ce qui est à toi et les sélections ont
   leur propre rangée. Onglet ou rangée vide : rien ne s'affiche. L'onglet choisi est retenu au retour.
-- **Tailles des cartes** : `--as-poster-l`, `--as-large-l`, `--as-tuile-l` en tête de [playlists.css](../styles/playlists.css) ; Luc les veut grandes.
+- **Tailles des cartes** : `--as-poster-l`, `--as-large-l`, `--as-tuile-l` en tête de [playlists.css](../styles/playlists.css) ; Luc les veut grandes. Playlists : **une seule ligne** de tuiles, jamais deux (Luc, 30/12/2026).
 - Aucune raison inventée. Sans compte ni liste, la carte dit « Parmi les mieux notés de la saison ».
 - Les flèches ne sont que pour la souris ; au doigt, on fait glisser.
 - **« Les meilleurs de la saison »** ([MeilleursSaison](../components/home/MeilleursSaison.tsx) ; Luc, 30/12/2026) : un vrai classement,
