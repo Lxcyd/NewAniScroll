@@ -35,6 +35,9 @@ type Vol = {
   fond: HTMLElement;
   ombre: HTMLElement;
   degrade: HTMLElement;
+  /** Suit le cadre sans etre coupe par lui : son trait couvre le bord du bas, qui laissait une ligne claire. */
+  bord: HTMLElement;
+  trait: HTMLElement;
   titre: HTMLImageElement;
   /** Le haut de la page, et le titre a l'arrivee. */
   H: Boite;
@@ -137,14 +140,16 @@ function vaCadre(v: Vol, b: Boite, r: number, duree: number) {
   const m = new DOMMatrixReadOnly(s.transform);
   const de: Boite = { x: v.H.x + m.e, y: v.H.y + m.f, w: v.H.w * m.a, h: v.H.h * m.d };
   const radius = s.borderRadius;
-  [v.cadre, v.fond].forEach((e) => e.getAnimations().forEach((a) => a.cancel()));
+  [v.cadre, v.fond, v.bord].forEach((e) => e.getAnimations().forEach((a) => a.cancel()));
   const pas = Array.from({ length: ETAPES + 1 }, (_, i) => etat(v, entre(de, b, avance(i / ETAPES))));
   const o = { duration: duree, fill: "backwards" as const };
   [v.cadre.style.transform, v.fond.style.transform] = pas[ETAPES];
+  v.bord.style.transform = pas[ETAPES][0];
   v.cadre.style.borderRadius = coins(v, b, r);
   // A part : un coin se redessine, le deplacement ne doit pas l'attendre.
   v.cadre.animate([{ borderRadius: radius }, { borderRadius: coins(v, b, r) }], { ...o, easing: COURBE });
   v.fond.animate(pas.map((x) => ({ transform: x[1] })), o);
+  v.bord.animate(pas.map((x) => ({ transform: x[0] })), o);
   return v.cadre.animate(pas.map((x) => ({ transform: x[0] })), o).finished.catch(() => {});
 }
 
@@ -182,7 +187,11 @@ function construit(p: Playlist, l: "fr" | "en"): Vol {
   grande.decode().then(() => (grande.dataset.la = ""), () => {});
   const ombre = cree("as-tuile-voile", cadre);
   const degrade = cree("as-pl-degrade", cadre);
-  return { p, couche, voile, cadre, fond, ombre, degrade, titre, H, T, tuile: null, debut: performance.now(), fin: Promise.resolve(), filet: 0 };
+  const bord = cree("as-envol-bord");
+  couche.insertBefore(bord, tete);
+  Object.assign(bord.style, { left: `${H.x}px`, top: `${H.y}px`, width: `${H.w}px`, height: `${H.h}px` });
+  const trait = cree("", bord);
+  return { p, couche, voile, cadre, fond, ombre, degrade, bord, trait, titre, H, T, tuile: null, debut: performance.now(), fin: Promise.resolve(), filet: 0 };
 }
 
 /** L'image et le titre de la page, caches tant que ceux du calque volent. */
@@ -210,6 +219,7 @@ export function decolle(tuile: HTMLElement, p: Playlist, l: "fr" | "en", adresse
   if (t) v.titre.style.transform = etatTitre(v, boite(t));
   v.voile.style.opacity = "0";
   v.degrade.style.opacity = "0";
+  v.trait.style.opacity = "0";
   v.tuile = tuile;
   tuile.style.visibility = "hidden";
   v.fin = Promise.all([
@@ -218,6 +228,7 @@ export function decolle(tuile: HTMLElement, p: Playlist, l: "fr" | "en", adresse
     va(v.voile, { opacity: "1" }, NOIR, 0, "ease-in-out"),
     va(v.ombre, { opacity: "0" }, 380, 40, "ease-out"),
     va(v.degrade, { opacity: "1" }, 380, 40, "ease-out"),
+    va(v.trait, { opacity: "1" }, 380, 40, "ease-out"),
   ]);
   void Router.prefetch(adresse);
   window.setTimeout(() => {
@@ -336,6 +347,7 @@ function seRange(v: Vol, o: { page: string; rangee?: string }) {
     titre ? va(v.titre, { transform: etatTitre(v, boite(titre)) }, RETOUR) : null,
     va(v.voile, { opacity: "0" }, 340, 0, "ease-out"),
     va(v.degrade, { opacity: "0" }, 260, 0, "ease-out"),
+    va(v.trait, { opacity: "0" }, 260, 0, "ease-out"),
     va(v.ombre, { opacity: "1" }, 300, 100, "ease-out"),
   ]).then(() => enleve(v));
 }

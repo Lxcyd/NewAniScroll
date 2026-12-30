@@ -1,5 +1,5 @@
 // Usage : node tools/browser-check/playlists.mjs <site> <largeur> <port cdp> [page de depart] [dossier de captures] [ralenti]
-// Variables : TUILE (rang), RETOUR (croix|echap|retour), DEFILE=1 (page defilee avant), ARRIVEE (premiere page visitee), CPU (ralentissement).
+// Variables : TUILE (rang), RETOUR (croix|echap|retour), DEFILE=1 (page defilee avant), OUVRE (categorie depliee), CHERCHE (texte cherche), ARRIVEE (premiere page visitee), CPU (ralentissement).
 // L'OUVERTURE D'UNE PLAYLIST (lib/playlists/envol.ts) : depart sur la tuile, arrivee sur la page, retour sur la
 // tuile, au pixel pres ; images par seconde ; clic puis Retour en plein vol. Une visite par execution : ne pas boucler.
 import { spawn } from "node:child_process";
@@ -18,6 +18,8 @@ ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id) wait.get(d.id)?.
 const ev = async (expression) => { const r = await cdp("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true }); return r.exceptionDetails ? "EXC " + r.exceptionDetails.exception?.description : r.result?.value; };
 const photo = async (nom) => { if (!caps) return; const c = await Promise.race([cdp("Page.captureScreenshot", { format: "jpeg", quality: 80 }), dors(4000)]); if (!c?.data) return; writeFileSync(join(caps, `${nom}-${W}.jpg`), Buffer.from(c.data, "base64")); };
 await cdp("Runtime.enable"); await cdp("Page.enable");
+// Le WAF Cloudflare defie « HeadlessChrome » (cf. hydration-check.mjs).
+await cdp("Network.setUserAgentOverride", { userAgent: (await cdp("Browser.getVersion")).userAgent.replace("HeadlessChrome", "Chrome") });
 await cdp("Emulation.setDeviceMetricsOverride", { width: W, height: tel ? 844 : 900, deviceScaleFactor: 1, mobile: tel });
 if (tel) await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
 await cdp("Page.addScriptToEvaluateOnNewDocument", { source: `try { localStorage.setItem("aniscroll:syncPrefs", JSON.stringify({ enabled: false, directionChosen: true })) } catch {}
@@ -34,9 +36,15 @@ await dors(3000);
 for (let i = 0; i < 12 && (await ev(`(() => { const b = [...document.querySelectorAll('[role=dialog] button, .as-sheet-root button')].find((b) => /Compris|Got it/.test(b.innerText)); b?.click(); return !b })()`)); i++) await dors(300);
 await dors(900);
 await cdp("Animation.enable"); if (ralenti !== "1") await cdp("Animation.setPlaybackRate", { playbackRate: 1 / +ralenti });
-const choisie = await ev(`(() => { const t = (document.querySelectorAll("[data-playlist]")[+(${JSON.stringify(process.env.TUILE || "20")})]); t.scrollIntoView({ block: "center" }); return t.dataset.playlist })()`); await dors(700);
+const { OUVRE, CHERCHE } = process.env;
+if (OUVRE) await ev(`document.querySelector("#${OUVRE} h2 button").click()`);
+if (CHERCHE) await ev(`(() => { const c = document.querySelector(".as-pl-cherche input"); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(c, ${JSON.stringify(CHERCHE)}); c.dispatchEvent(new Event("input", { bubbles: true })); })()`);
+await dors(400);
+// Une categorie reduite cache ses dernieres tuiles : seulement celles qu'on voit.
+await ev(`window.__vues = () => [...document.querySelectorAll("[data-playlist]")].filter((e) => e.getBoundingClientRect().width > 0)`);
+const choisie = await ev(`(() => { const t = (__vues()[+(${JSON.stringify(process.env.TUILE || "20")})]); t.scrollIntoView({ block: "center" }); return t.dataset.playlist })()`); await dors(700);
 // Une playlist peut etre plusieurs fois sur l'accueil : son rang parmi les siennes.
-const rang = await ev(`(() => { const l = [...document.querySelectorAll("[data-playlist]")]; return l.filter((e) => e.dataset.playlist === "${choisie}").indexOf(l[+(${JSON.stringify(process.env.TUILE || "20")})]) })()`);
+const rang = await ev(`(() => { const l = [...document.querySelectorAll("[data-playlist]")]; return l.filter((e) => e.dataset.playlist === "${choisie}").indexOf(__vues()[+(${JSON.stringify(process.env.TUILE || "20")})]) })()`);
 const tuile = `document.querySelectorAll('[data-playlist="${choisie}"]')[${rang}]`;
 // Compiler / precharger la page d'arrivee : on mesure l'animation, pas le reseau.
 await ev(`next.router.prefetch(${tuile}.getAttribute("href"), undefined, { priority: true }).then(() => 1)`); await dors(1500);
