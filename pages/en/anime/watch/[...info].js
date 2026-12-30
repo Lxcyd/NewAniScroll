@@ -1702,8 +1702,11 @@ export default function Watch({
   // don't wait for the episode list to come back from the API because
   // that fetch can fail (404 on source) and we still want the row in
   // history. We refine it later (image / nextId) once data arrives.
+  /* Au changement de fiche, `info` est encore l'ancienne pendant un rendu alors que le numero
+     est deja le nouveau : on inscrivait l'episode 4 de la suite sous une fiche d'un episode. */
+  const infoPerimee = !!aniId && !!info?.id && String(info.id) !== String(aniId);
   useEffect(() => {
-    if (!info?.id) return;
+    if (!info?.id || infoPerimee) return;
     try {
       const raw = localStorage.getItem("artplayer_settings");
       const existing = raw ? JSON.parse(raw) : {};
@@ -1737,7 +1740,7 @@ export default function Watch({
       localStorage.setItem("artplayer_settings", JSON.stringify(existing));
       touchHistory();
     } catch {}
-  }, [info?.id, epiNumber, dub, provider, watchId]);
+  }, [info?.id, infoPerimee, epiNumber, dub, provider, watchId]);
 
   // Close a lingering rate popup whenever the anime changes. The rating state
   // lives in the app-wide WatchPageProvider (so it survives client-side nav), so
@@ -1903,7 +1906,7 @@ export default function Watch({
   // ── Episode list + navigation ────────────────────────────────
   useEffect(() => {
     async function getInfo() {
-      if (!info) return;
+      if (!info || infoPerimee) return;
       setDataMedia(info);
 
       // Fast path: the info page may have already fetched + cached this exact

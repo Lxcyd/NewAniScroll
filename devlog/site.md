@@ -25,6 +25,8 @@ fois toutes les 2 h, et un titre lent n'efface plus les images des autres.
   se mélangent sur l'épisode 1 (`dureeAmbigue`) : la liste montre alors l'estimation d'AniList.
 - **Piège** : la fiche est aussi gardée toute faite (Redis `fentry`, 24 h, et le bord), liste des saisons comprise. Dev et prod partagent
   Redis : `versionFiche` donne leur propre clé aux fiches JoJo, sinon la prod y remettrait les saisons 8 et 9.
+- **Historique faussé au changement de fiche** (toutes les séries) : la page de lecture inscrivait le nouveau numéro sous l'ancienne
+  fiche, le temps d'un rendu (`infoPerimee`). « Reprendre » pouvait viser un épisode absent.
 - Contrôle : `tools/checks/check-saisons-fusionnees.ts`.
 
 ## 30/12/2026 (5) - Fiche : les amis qui regardent cet anime
