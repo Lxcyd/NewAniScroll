@@ -6,8 +6,16 @@
  * vient d'ouvrir. On pose donc `data-retour` sur le menu, le temps qu'il reste ouvert.
  */
 export function suisRetour(menu: HTMLElement): () => void {
-  const enSection = () =>
-    !!menu.querySelector('.vds-menu[data-open], [data-slot="moopa-settings-host"][data-panel]');
+  /* Et quelle section est ouverte : la notre ou celle de Vidstack (`data-section`). */
+  const enSection = () => {
+    const quoi = menu.querySelector('[data-slot="moopa-settings-host"][data-panel]')
+      ? "notre"
+      : menu.querySelector(".vds-menu[data-open]")
+        ? "vidstack"
+        : null;
+    if (quoi !== menu.getAttribute("data-section")) quoi ? menu.setAttribute("data-section", quoi) : menu.removeAttribute("data-section");
+    return !!quoi;
+  };
   const ouvert = () => menu.getAttribute("aria-hidden") === "false";
   let avant = enSection();
   let pret = 0;
@@ -31,6 +39,7 @@ export function suisRetour(menu: HTMLElement): () => void {
     window.clearTimeout(pret);
     menu.removeAttribute("data-retour");
     menu.removeAttribute("data-pret");
+    menu.removeAttribute("data-section");
   };
 }
 

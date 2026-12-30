@@ -358,7 +358,7 @@ function ProgressBar({
       // `time: -1` = remontee de duree seule (le fichier vient d'etre charge),
       // sans position a montrer : la barre n'a rien a en faire.
       if (d.time < 0) return;
-      ref.current.style.width = `${Math.min(100, (d.time / d.duration) * 100)}%`;
+      ref.current.style.transform = `scaleX(${Math.min(1, d.time / d.duration)})`;
     };
     window.addEventListener(PROGRESS_EVENT, onTick);
     return () => window.removeEventListener(PROGRESS_EVENT, onTick);
@@ -366,13 +366,14 @@ function ProgressBar({
   return (
     <span
       ref={ref}
-      className="absolute bottom-0 left-0 h-[3px]"
+      className="absolute bottom-0 left-0 h-[3px] w-full origin-left"
       style={{
-        width,
+        // Pas `width` : elle refait la mise en page a chaque image, pendant toute la lecture.
+        transform: `scaleX(${Math.min(100, parseFloat(width) || 0) / 100})`,
         background: ACCENT,
         // Les remontees arrivent par paliers de 3 s ; la transition rattrape
         // l'intervalle, sinon la barre sauterait au lieu d'avancer.
-        transition: "width 1s linear",
+        transition: "transform 1s linear",
       }}
     />
   );

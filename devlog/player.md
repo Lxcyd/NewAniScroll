@@ -6,6 +6,20 @@ megaplay, vidmoly...).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 31/12/2026 - Lecteur saccade : 29 images par seconde sur AniZone
+
+Mesure dans Chrome avec la puce graphique du PC, video en lecture : 29 images/s, chaque clic affiche en 100 a 200 ms alors que son
+code prend 1 a 2 ms. Megaplay : 59 images/s. Trois causes :
+
+- **Lumieres d'ambiance** : AniZone interdit de lire ses pixels, donc repli 2D de l'extension : 55 toiles etalees a deux fois le
+  lecteur + flou CSS. `projecteurUnique.ts` fait le meme dessin dans une seule petite toile. Et une peinture par image de la video
+  (`requestVideoFrameCallback`), plus une par image de l'ecran.
+- **`:has()` du menu des reglages** (pose le 30/12) : `> :not(...)` derriere un `:has()` = toute la page recalculee a chaque
+  changement, sous-titre compris (11 ms au lieu de 0,2). Remplace par `data-section` ; `data-menu-ouvert` pour les coins ronds.
+- Barre de l'episode en cours dans la liste : animait `width`, donc une mise en page par image. `transform` maintenant.
+
+**Piege** : un clic lent dont le code est court = regarder le dessin (toiles, flous) et le style, pas le JavaScript.
+
 ## 30/12/2026 (11) - Menus rapides, vrai menu des sous-titres, qualites d'AniZone
 
 - **Menu des reglages lent** : nos lignes etaient posees apres l'ouverture et retirees des la fermeture. La hauteur changeait donc a

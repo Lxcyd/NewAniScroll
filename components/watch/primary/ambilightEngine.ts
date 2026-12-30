@@ -9,13 +9,14 @@
  *   - `resizeCanvasses`  : nombre de niveaux et leurs echelles ;
  *   - `drawAmbientlight` : video -> tampon -> projecteur.
  *
- * WebGL d'abord, comme chez eux, et LEUR projecteur 2D en repli. Le repli sert
+ * WebGL d'abord, comme chez eux, et un projecteur 2D en repli : le meme dessin que le leur, mais
+ * en une toile au lieu de 55 (projecteurUnique.ts). Le repli sert
  * ici plus souvent que sur YouTube : un flux cross-origin sans CORS se dessine
  * en 2D mais `texImage2D` le refuse (SecurityError). `draw` le signale par
  * `false`, et LiveAmbient reconstruit le moteur en 2D.
  */
 import ProjectorWebGL from "@/lib/vendor/youtube-ambilight/projector-webgl";
-import Projector2d from "@/lib/vendor/youtube-ambilight/projector-2d";
+import { ProjecteurUnique, flouEnToile } from "./projecteurUnique";
 import { WebGLOffscreenCanvas } from "@/lib/vendor/youtube-ambilight/canvas-webgl";
 import {
   SafeOffscreenCanvas,
@@ -136,12 +137,7 @@ export class AmbilightEngine {
       } else {
         const elem: any = new (SafeOffscreenCanvas as any)(1, 1, true);
         this.projectorBuffer = { elem, ctx: elem.getContext("2d", ctxOptions) };
-        this.projector = new (Projector2d as any)(
-          this,
-          this.projectorListElem,
-          this.initProjectorListeners,
-          this.settings,
-        );
+        this.projector = new ProjecteurUnique(this.root, this.projectorListElem);
       }
     } catch (ex) {
       console.warn("[ambilight] init", ex);
@@ -196,13 +192,14 @@ export class AmbilightEngine {
       if (buf.width !== this.p.w * 2) buf.width = this.p.w * 2;
       if (buf.height !== this.p.h * 2) buf.height = this.p.h * 2;
     } else {
-      buf.width = this.p.w;
-      buf.height = this.p.h;
+      // La petite toile du projecteur est plus fine encore.
+      buf.width = Math.ceil(this.p.w / 2);
+      buf.height = Math.ceil(this.p.h / 2);
     }
 
-    // Leur flou 2D est un filtre CSS sur l'element parent des projecteurs.
+    // Leur flou 2D est un filtre CSS sur l'element parent ; ici, dans la toile quand c'est possible.
     this.root.style.filter =
-      !s.webGL && s.blur2 != 0
+      !s.webGL && s.blur2 != 0 && !flouEnToile()
         ? `blur(${Math.round(this.root.clientHeight * 0.0025 * s.blur2)}px)`
         : "";
 

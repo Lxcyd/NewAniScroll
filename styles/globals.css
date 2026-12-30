@@ -936,7 +936,7 @@ a {
     transform: none;
   }
   /* Un menu ouvert dit deja ce qu'il est : pas de bulle derriere lui. */
-  .vds-player:has(.vds-menu-items[data-open]) [data-bulle]::after {
+  .vds-player[data-menu-ouvert] [data-bulle]::after {
     display: none;
   }
 }
@@ -1082,16 +1082,16 @@ a {
    PAS PENDANT QU'UN MENU EST OUVERT : les menus vivent dans le lecteur (pour
    le plein écran) et un grand menu sur un lecteur bas peut dépasser du cadre ;
    la découpe le couperait. PAS EN PLEIN ÉCRAN : rien n'y est arrondi. */
-.vds-player:not([data-fullscreen]):not(:has(.vds-menu-items[data-open])) {
+.vds-player:not([data-fullscreen]):not([data-menu-ouvert]) {
   clip-path: inset(0 round var(--video-border-radius, 12px));
 }
 /* MENU OUVERT : la decoupe passe a chaque couche d'IMAGE, et les coins restent ronds (Luc,
    30/12/2026 : ils devenaient carres). Le menu, lui, n'est pas coupe. */
-.vds-player:not([data-fullscreen]):has(.vds-menu-items[data-open])
+.vds-player:not([data-fullscreen])[data-menu-ouvert]
   > :is([data-media-provider], .as-cover, .as-premiere, .as-composee) {
   clip-path: inset(0 round var(--video-border-radius, 12px));
 }
-.vds-player:not([data-fullscreen]):has(.vds-menu-items[data-open]) > .as-plafond {
+.vds-player:not([data-fullscreen])[data-menu-ouvert] > .as-plafond {
   clip-path: inset(0 round 0 0 var(--video-border-radius, 12px) var(--video-border-radius, 12px));
 }
 .vds-player [data-media-provider],
@@ -1567,9 +1567,14 @@ a {
 }
 /* MENU DES REGLAGES : une section ouverte (Automatisation, Vitesse…) est SEULE a l'ecran, avec son
    titre pour revenir (Luc, 23/12/2026 au doigt, 30/12/2026 partout). Rien a refaire pour une
-   nouvelle section : `data-panel` sur l'hote de nos lignes, ou un sous-menu de Vidstack. */
-.vds-settings-menu-items:has(.vds-menu[data-open]) > :is([data-slot="moopa-settings-host"], .vds-menu:not([data-open])),
-.vds-settings-menu-items:has(> [data-slot="moopa-settings-host"][data-panel]) > :not([data-slot="moopa-settings-host"]) {
+   nouvelle section : `data-panel` sur l'hote de nos lignes, ou un sous-menu de Vidstack.
+   JAMAIS DE `:has()` DANS LE LECTEUR : ces deux regles en avaient un, et chaque changement de la page
+   (menu, sous-titre…) recalculait les 1 400 elements, 11 ms au lieu de 0,2 (31/12/2026). `data-section`
+   est pose par lib/player/menuRetour.ts. */
+.vds-settings-menu-items[data-section="vidstack"] > [data-slot="moopa-settings-host"],
+.vds-settings-menu-items[data-section="vidstack"] > .vds-menu:not([data-open]),
+.vds-settings-menu-items[data-section="notre"] > .vds-menu,
+.vds-settings-menu-items[data-section] > .as-reglages-bas {
   display: none !important;
 }
 /* Le glissement d'arrivee ne doit pas faire paraitre une barre du bas. */
@@ -1586,6 +1591,7 @@ a {
   animation: as-section-entre 0.16s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .vds-settings-menu-items[data-retour] > [data-slot="moopa-settings-host"] > *,
+.vds-settings-menu-items[data-retour] > .as-reglages-bas > *,
 .vds-settings-menu-items[data-retour] > .vds-menu > .vds-menu-button {
   animation: as-section-revient 0.16s cubic-bezier(0.22, 1, 0.36, 1);
 }

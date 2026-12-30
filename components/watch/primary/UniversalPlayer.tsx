@@ -724,6 +724,25 @@ function LiveAmbient({
       root.style.opacity = "1"; // fondu a la premiere couleur
     };
 
+    /* Une peinture par image de la VIDEO (24 par seconde), pas par image de l'ecran : l'heure de
+       lecture, elle, avance a chaque lecture et faisait tout redessiner 60 fois (31/12/2026). */
+    let suivie: HTMLVideoElement | null = null;
+    let demande = 0;
+    let numero = 0;
+    const suivante = () => {
+      numero++;
+      demande = suivie?.requestVideoFrameCallback(suivante) ?? 0;
+    };
+    const numeroImage = (v: HTMLVideoElement): number => {
+      if (!("requestVideoFrameCallback" in v)) return (v as HTMLVideoElement).currentTime;
+      if (v !== suivie) {
+        suivie?.cancelVideoFrameCallback(demande);
+        suivie = v;
+        suivante();
+      }
+      return numero;
+    };
+
     const tick = (now: number) => {
       // Skip all work while hidden / off-screen — cheapest possible early-out.
       if (document.hidden || !onScreen || !engine || building) return;
@@ -775,12 +794,9 @@ function LiveAmbient({
       }
 
       // Frame inchangee et meme flou : rien a refaire.
-      if (
-        video!.currentTime === lastFrameTime &&
-        engine.settings.blur2 === blurRef.current
-      )
-        return;
-      lastFrameTime = video!.currentTime;
+      const frame = numeroImage(video!);
+      if (frame === lastFrameTime && engine.settings.blur2 === blurRef.current) return;
+      lastFrameTime = frame;
       paint(video!, video!.videoWidth, video!.videoHeight, "video");
     };
 
@@ -793,6 +809,7 @@ function LiveAmbient({
     return () => {
       disposed = true;
       tourne.arrete();
+      suivie?.cancelVideoFrameCallback?.(demande);
       for (const e of ["play", "seeked"]) playerEl0?.removeEventListener(e, tourne.reveille, true);
       io?.disconnect();
       ancien?.destroy();
@@ -3246,6 +3263,7 @@ export default function UniversalPlayer({
   const [controlsHostAttached, setControlsHostAttached] = useState(false);
   const [settingsHostAttached, setSettingsHostAttached] = useState(false);
   const [reglagesOuverts, setReglagesOuverts] = useState(false);
+  const reglagesBasRef = useRef<HTMLDivElement | null>(null);
   const [navHostAttached, setNavHostAttached] = useState(false);
   const [fsHostAttached, setFsHostAttached] = useState(false);
   // True while ANY Vidstack menu (settings, chapters, quality, and the native
@@ -3509,9 +3527,13 @@ export default function UniversalPlayer({
         if (settingsHost.parentElement !== itemsEl || itemsEl.firstChild !== settingsHost) {
           itemsEl.insertBefore(settingsHost, itemsEl.firstChild);
         }
+        // « Qualite », sous Vitesse, a la place de celle de Vidstack (Luc, 31/12/2026).
+        const bas = (reglagesBasRef.current ??= Object.assign(document.createElement("div"), { className: "as-reglages-bas" }));
+        if (itemsEl.lastElementChild !== bas) itemsEl.appendChild(bas);
         setSettingsHostAttached((p) => (p ? p : true));
       } else {
         if (settingsHost?.parentElement) settingsHost.remove();
+        reglagesBasRef.current?.remove();
         setSettingsHostAttached((p) => (p ? false : p));
       }
 
@@ -3522,6 +3544,8 @@ export default function UniversalPlayer({
         !!playerEl.querySelector(".vds-menu[data-open]") ||
         !!document.querySelector(".vds-menu[data-open]");
       setVdsMenuOpen((p) => (p === anyMenuOpen ? p : anyMenuOpen));
+      /* Pour le CSS (coins ronds, bulles) : un `:has()` ici faisait recalculer la page entiere. */
+      if (playerEl.hasAttribute("data-menu-ouvert") !== anyMenuOpen) playerEl.toggleAttribute("data-menu-ouvert", anyMenuOpen);
     };
 
     setup();
@@ -7505,6 +7529,7 @@ export default function UniversalPlayer({
       {/* Custom toggles injected at the top of Vidstack's Settings menu, via the
           STABLE settingsHostRef the observer parks at the top of the open menu
           list. Same rationale as above: stable container → no portal teardown. */}
+      {settingsHostAttached && reglagesBasRef.current && createPortal(qualiteMenuRow, reglagesBasRef.current)}
       {settingsHostAttached && settingsHostRef.current && createPortal(
         audioOpen && nativeM ? (
           <>
@@ -7697,7 +7722,6 @@ export default function UniversalPlayer({
               </>
             )}
             {audioMenuRow}
-            {qualiteMenuRow}
             {ambientMenuRow}
             {automationMenuRow}
             {/* No stats row here — the video-stats overlay is reachable via its
