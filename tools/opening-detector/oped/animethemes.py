@@ -134,10 +134,10 @@ class Theme:
 
 _OVERLAP = {"NONE": "None", "TRANS": "Transition", "OVER": "Over"}  # enum VideoOverlap
 
-_ANIME_FIELDS = """slug animethemes { type sequence slug
-  song { title { romaji } performances { artist { name { main } } } }
-  animethemeentries { episodes version nsfw spoiler
-    videos(first: 100) { nodes { link nc overlap resolution source } } } }"""
+_ANIME_FIELDS = """slug themes { type sequence slug
+  song { title { romaji } staff { role artist { name { main } } } }
+  entries { episodes version nsfw spoiler
+    videos { nodes { link nc overlap resolution source } } } }"""
 
 
 def _gql(query: str, variables: dict) -> dict:
@@ -156,19 +156,21 @@ def _as_jsonapi(anime: dict | None) -> dict:
     if not anime:
         return {}
     themes = []
-    for t in anime.get("animethemes") or []:
+    for t in anime.get("themes") or []:
         song = t.get("song") or {}
         themes.append({
             "type": t.get("type"), "sequence": t.get("sequence"), "slug": t.get("slug"),
             "song": {"title": (song.get("title") or {}).get("romaji"),
-                     "artists": [{"name": ((p.get("artist") or {}).get("name") or {}).get("main")}
-                                 for p in song.get("performances") or [] if p.get("artist")]},
+                     "artists": [{"name": n} for n in dict.fromkeys(
+                         ((p.get("artist") or {}).get("name") or {}).get("main")
+                         for p in song.get("staff") or []
+                         if p.get("role") == "Performance" and p.get("artist"))]},
             "animethemeentries": [{
                 "episodes": e.get("episodes"), "version": e.get("version"),
                 "nsfw": e.get("nsfw"), "spoiler": e.get("spoiler"),
                 "videos": [dict(v, overlap=_OVERLAP.get(v.get("overlap"), v.get("overlap")))
                            for v in (e.get("videos") or {}).get("nodes") or []],
-            } for e in t.get("animethemeentries") or []],
+            } for e in t.get("entries") or []],
         })
     return {"slug": anime.get("slug"), "animethemes": themes}
 
@@ -177,9 +179,9 @@ def _get(path: str, params: dict) -> dict:
     """Les deux lectures de ce module, servies par le GraphQL a la forme JSON:API."""
     if path == "/resource":
         site = {"MyAnimeList": "MAL", "AniList": "ANILIST"}[params["filter[site]"]]
-        d = _gql("query($site: ResourceSite!, $id: [Int!]) { findAnimeByExternalSite(site: $site, id: $id) { slug } }",
+        d = _gql("query($site: ResourceSite!, $id: [Int!]) { filterAnimeByExternalSite(site: $site, id: $id) { slug } }",
                  {"site": site, "id": [int(params["filter[external_id]"])]})
-        return {"resources": [{"anime": [{"slug": a.get("slug")} for a in d.get("findAnimeByExternalSite") or []]}]}
+        return {"resources": [{"anime": [{"slug": a.get("slug")} for a in d.get("filterAnimeByExternalSite") or []]}]}
     if path.startswith("/anime/"):
         d = _gql(f"query($slug: String!) {{ anime(slug: $slug) {{ {_ANIME_FIELDS} }} }}", {"slug": path[len("/anime/"):]})
         return {"anime": _as_jsonapi(d.get("anime"))}

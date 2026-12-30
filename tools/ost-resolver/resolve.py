@@ -153,9 +153,9 @@ def has_bad_marker(title: str) -> str | None:
 
 # ------------------------------------------------------------- AnimeThemes
 
-_AT_QUERY = """query($q: String!) { animePagination(titleRomaji_like: $q, first: 100) { data {
-  title { romaji } year resources { nodes { site externalId } }
-  animethemes { slug song { id title { romaji } performances { artist { name { main } } } } } } } }"""
+_AT_QUERY = """query($q: String!) { animeConnection(filter: {titleLike: $q}, pagination: {first: 100}) { nodes {
+  title { romaji } year resourcesV2 { site externalId }
+  themes { type slug song { id title { romaji } staff { role artist { name { main } } } } } } } }"""
 
 
 def _graphql(query: str, variables: dict, attempts: int = 3):
@@ -184,20 +184,20 @@ def fetch_themes(anime_query: str) -> list[dict]:
     renvoyait une liste d'artistes VIDE sans lever d'erreur).
     """
     data = _graphql(_AT_QUERY, {"q": f"%{anime_query}%"})
-    animes = ((data or {}).get("animePagination") or {}).get("data") or []
+    animes = ((data or {}).get("animeConnection") or {}).get("nodes") or []
     out = []
     for anime in animes:
-        # `resources` porte les identifiants externes : c'est par la que l'id
+        # `resourcesV2` porte les identifiants externes : c'est par la que l'id
         # AniList arrive, et sans lui rien n'est importable en base — la table
         # est indexee dessus, pas sur le nom de l'anime.
         anilist_id = next(
-            (r.get("externalId") for r in (anime.get("resources") or {}).get("nodes") or []
+            (r.get("externalId") for r in anime.get("resourcesV2") or []
              if r.get("site") == "ANILIST" and r.get("externalId")),
             None,
         )
-        for th in anime.get("animethemes") or []:
+        for th in anime.get("themes") or []:
             song = th.get("song") or {}
-            if not song.get("id"):
+            if th.get("type") not in ("OP", "ED") or not song.get("id"):
                 continue
             out.append({
                 "anime": (anime.get("title") or {}).get("romaji"),
@@ -206,8 +206,9 @@ def fetch_themes(anime_query: str) -> list[dict]:
                 "slot": th.get("slug"),
                 "song_id": song["id"],
                 "title": (song.get("title") or {}).get("romaji"),
-                "artists": [((pf.get("artist") or {}).get("name") or {}).get("main")
-                            for pf in song.get("performances") or [] if pf.get("artist")],
+                "artists": list(dict.fromkeys(((pf.get("artist") or {}).get("name") or {}).get("main")
+                            for pf in song.get("staff") or []
+                            if pf.get("role") == "Performance" and pf.get("artist"))),
             })
     return out
 

@@ -11,7 +11,7 @@ import { animethemesQuery } from "@/lib/animethemes/themes";
  *
  *   GET /api/v2/theme-counts?ids=99423,20954,120377   (AniList, 100 au plus)
  *
- * UN appel AnimeThemes pour toute la liste (GraphQL findAnimeByExternalSite
+ * UN appel AnimeThemes pour toute la liste (GraphQL filterAnimeByExternalSite
  * en liste, vérifié le 02/12/2026 : DARLING 8, Koe no Katachi 2, Cyberpunk 2,
  * One Piece 73). Avant, le compte n'apparaissait qu'après avoir ouvert l'anime.
  *
@@ -43,8 +43,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   /* GraphQL (02/12/2026 : le JSON:API d'AnimeThemes repond 503 et sera
      retire) : la meme liste d'ids AniList en UNE requete. */
-  const query = `query($id: [Int!]) { findAnimeByExternalSite(site: ANILIST, id: $id) {
-    resources { nodes { externalId site } } animethemes { slug } } }`;
+  const query = `query($id: [Int!]) { filterAnimeByExternalSite(site: ANILIST, id: $id) {
+    resourcesV2 { externalId site } themes { type slug } } }`;
   try {
     const counts: Record<number, number> = Object.fromEntries(ids.map((id) => [id, 0]));
     const slugs = new Map<number, Set<string>>();
@@ -57,9 +57,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         timeoutMs: 8000,
         userAgent: "NewAniScroll/1.0 (+studio-music)",
       });
-      for (const a of d?.findAnimeByExternalSite ?? []) {
-        const list = Array.isArray(a?.animethemes) ? a.animethemes : [];
-        for (const res of a?.resources?.nodes ?? []) {
+      for (const a of d?.filterAnimeByExternalSite ?? []) {
+        const list = (a?.themes ?? []).filter((t: any) => t?.type === "OP" || t?.type === "ED");
+        for (const res of a?.resourcesV2 ?? []) {
           const id = Number(res?.externalId);
           if (res?.site === "ANILIST" && id in counts && list.length >= counts[id]) {
             counts[id] = list.length;

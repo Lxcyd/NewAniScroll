@@ -5,6 +5,21 @@ replis F1-F7, garde-fous P1-P8, audits et lots de mesure.
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 2026-12-30 — AnimeThemes a renomme son GraphQL ; pourquoi deux intros de films sont ecartees
+
+**Panne.** `Unknown field "findAnimeByExternalSite"` : toutes nos requetes etaient refusees,
+site et detecteur. Seuls les caches masquaient la panne. Correspondance des noms dans
+docs/RESSOURCES.md. Leur type `IN` (insert) est ignore cote site : il aurait ete range en OP.
+
+**429 permanents.** Leur limite (90 / minute) est presque toujours a zero, meme apres une minute
+sans appel de notre part (sans doute partagee entre tous) : environ un appel sur deux refuse,
+`Retry-After: 1`. Le site retente 6 fois (10 s en tout), le detecteur et la liste 14 fois.
+
+**Your Name et Silent Voice, OP absent.** Le son de la VOSTFR est reconnu en entier ; le refus
+(`reference_avec_dialogue`) vient de la seule etiquette `overlap: TRANS` d'AnimeThemes, pas
+d'une mesure. Elle ecarte des OP sur 112 animes et des ED sur 809. Regle inchangee : Luc
+ecoute les references d'abord.
+
 ## 2026-12-29 (4) — Une intro jouee a la toute fin s'affiche « Outro »
 
 - **Decision de Luc** : la base garde `op` (c'est bien la chanson de l'intro), le site dit « Outro ». Exemple : Chii Fuyo (mal 63431) ep. 1, intro de 93,8 a 100 %, aucune outro.
