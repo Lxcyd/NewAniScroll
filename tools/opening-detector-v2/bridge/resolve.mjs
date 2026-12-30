@@ -456,10 +456,11 @@ async function extractMegaplayRange(malId, lang, start, end) {
 // domaine, le CDN REFUSE ce meme Referer. D'ou `referer: null` en sortie. Le
 // domaine tourne (casa -> surf le 19/09) : on suit la redirection et on
 // rejoue avec le Referer du domaine d'arrivee.
-const FREMBED_BASE = "https://frembed.cv"; // surf -> rest le 01/12/2026, rest -> cv (vu le 18/12/2026)
+const FREMBED_BASE = "https://frembed.blog"; // surf -> rest le 01/12/2026, rest -> cv (18/12), cv -> blog (vu le 30/12/2026)
 
 async function frembedPayload(tmdb, sa, ep) {
-  const query = `?tmdb=${tmdb}&type=serie&sa=${sa}&ep=${ep}`;
+  // Film : id TMDB *movie*, sans saison ni episode (= fetchFrembedPayload du site).
+  const query = sa == null ? `?tmdb=${tmdb}&type=movie` : `?tmdb=${tmdb}&type=serie&sa=${sa}&ep=${ep}`;
   const call = (base) =>
     fetch(`${base}/api/streaming/player${query}`, {
       headers: { Referer: `${base}/streaming/player`, Accept: "application/json" },
@@ -478,6 +479,20 @@ async function frembedPayload(tmdb, sa, ep) {
 async function resolveFrembed(spec, start, end) {
   const episodes = [];
   const errors = [];
+  // "<tv>:<saison>[:<decalage>]", ou "movie:<id>" pour un film (un seul fichier).
+  const film = String(spec).match(/^movie:(\d+)$/);
+  if (film) {
+    if (start !== 1) return { episodes, errors: [`ep ${start}: un film n'a qu'un fichier`] };
+    try {
+      const url = (await frembedPayload(film[1], null, null))?.sources?.[0]?.url;
+      if (typeof url === "string" && /\.m3u8/i.test(url)) {
+        episodes.push({ ep: 1, url, isM3U8: true, host: "frembed", referer: null });
+      } else errors.push(`ep 1: pas de source (tmdb film ${film[1]})`);
+    } catch (e) {
+      errors.push(`ep 1: ${e.message}`);
+    }
+    return { episodes, errors };
+  }
   const [tmdb, sa, offS] = String(spec).split(":");
   const off = Number(offS || 0);
   if (!tmdb || !sa) return { episodes, errors: [`spec invalide ${JSON.stringify(spec)}`] };
@@ -523,7 +538,15 @@ async function voirEpisodeUrl(slug, ep) {
   while ((m = re.exec(html)) !== null) {
     if (parseInt(m[2], 10) === ep) return m[1];
   }
-  return null;
+  // Film : une seule page enfant sans numero (`film-vf-koe-no-katachi/`), que le
+  // site lit comme l'episode 1 (= tools/voir-anime/copie.mjs). Sans cela, aucun
+  // film n'etait mesure chez vidmoly-va (410 sur 426, 30/12/2026).
+  re.lastIndex = 0;
+  if (ep !== 1 || re.test(html)) return null;
+  const esc = (t) => t.replace(/[-/\\^$*+?.()|[\]{}]/g, "\\$&");
+  const f = html.match(new RegExp(
+    `href=["'](${esc(VOIRANIME_BASE)}/anime/${esc(slug)}(?:-[a-z0-9]{1,3})?/(?:film|movie|ova|oav|special)[^"']*/)["']`, "i"));
+  return f ? f[1] : null;
 }
 
 /**

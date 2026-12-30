@@ -45,7 +45,7 @@ def lance(dossier: Path, liste: list[dict], panne, **kw) -> tuple[lot.Lot, dict]
         return out
 
     lot.resolve = resolve
-    lot.detect = lambda mal, lang, ep, s, refs, plan=None: {"duration": 1400.0, "op": {"start": 1, "end": 90, "ref": "R", "serve": True}}
+    lot.detect = lambda mal, lang, ep, s, refs, plan=None, anime=None: {"duration": 1400.0, "op": {"start": 1, "end": 90, "ref": "R", "serve": True}}
     l = lot.Lot(argparse.Namespace(**(ARGS | {"out": str(dossier / "cat")} | kw)), dossier / "cat", liste)
     l.no_refs, l.run_id = {}, str(dossier) + str(next(PASSAGES))
     l.finish_anime = lambda entry, path, recs, ledger, keys: None
@@ -386,6 +386,149 @@ def test_repartition():
     r = lot.repartir(liste, d, 4)
     assert sorted(x for p in r["parts"] for x in p) == list(range(1, 30))
     assert max(r["charge"]) - min(r["charge"]) <= 10
+
+
+def _ancien(dossier: Path, mal: int, ep: int, per_host: dict, lang: str = "vostfr", absent: dict | None = None) -> None:
+    lot.append(dossier / "cat" / f"{mal}.jsonl", {"mal_id": mal, "episode": ep, "lang": lang, "n_refs": 1, "at": "2026-12-20T10:00:00",
+                                                 "per_host": per_host, "absent": absent or {}})
+
+
+def _vieux(duree=1400.0, clock=0.1, cands=(), **slots) -> dict:
+    return {"duration": duree, "clock_offset": clock, "algo_version": 103, "candidates": list(cands), "notes": [], **slots}
+
+
+_t = lambda a, b, **k: {"start": a, "end": b, "ref": "R", "serve": True, **k}
+_c = lambda k, a, b, *r: {"kind": k, "start": a, "end": b, "reasons": list(r)}
+
+
+def _reprise(d, liste, etape, mesure, panne=lambda h, m, e: None):
+    """Un lancement ou chaque mesure rend `mesure(hote, mal, ep)`."""
+    vrai, avant = lot.Lot.main, lot.revoir.ETAPE
+
+    def main(self):
+        lot.detect = lambda mal, lang, ep, s, refs, plan=None, anime=None: mesures.append((s["host"], mal, ep, plan)) or mesure(s["host"], mal, ep)
+        return vrai(self)
+
+    mesures: list = []
+    lot.Lot.main, lot.revoir.ETAPE = main, etape
+    try:
+        l, recs = lance(d, liste, panne)
+    finally:
+        lot.Lot.main, lot.revoir.ETAPE = vrai, avant
+    return mesures, recs
+
+
+def test_reprise_seulement_ce_qui_manque_et_une_fois():
+    d, liste = neuf(), [anime(1, 4, fr=False), anime(2, 1, fr=False)]
+    liste[0]["seasons"].append({"season_dir": "s", "lang": "vf", "ep_start": 1, "ep_end": 0, "episodes": []})
+    op, ed, scene = _t(10, 100), _t(1300, 1390), _c("ed", 1300, 1390, "reference_avec_dialogue")
+    for ep, e in ((1, _vieux(op=op, ed=ed)), (2, _vieux(op=op, cands=[scene])), (3, _vieux(op=op)),
+                  (4, _vieux(op=op, cands=[_c("ed", 1300, 1390, "couverture", "trou")]))):
+        _ancien(d, 1, ep, {"megaplay": e, "vidmoly-va": _vieux(op=op, ed=ed)})
+    _ancien(d, 2, 1, {"megaplay": _vieux(7000.0, op=op, ed=_t(6800, 6960)), "vidmoly-va": _vieux(1400.0, op=op, ed=ed)})
+    bon = lambda h, m, e: _vieux(7000.0 if m == 2 else 1400.0, op=op, ed=_t(6800, 7000, film_end="fin") if m == 2 else ed) | {"algo_version": 104}
+    rien, _ = _reprise(d, liste, "", bon)
+    assert not rien
+    m, recs = _reprise(d, liste, "films", bon)
+    assert [x[:3] for x in m] == [("megaplay", 2, 1)] and m[0][3] is None, m
+    assert recs[(2, 1, "vostfr")]["per_host"]["megaplay"]["ed"]["end"] == 7000, "outro menee a la fin du film"
+    m, recs = _reprise(d, liste, "tout", bon)
+    assert sorted(x[:3] for x in m) == [("megaplay", 1, 2), ("megaplay", 1, 4)] and all(x[3] for x in m), m
+    assert "ed" in recs[(1, 2, "vostfr")]["per_host"]["megaplay"]
+    assert not _reprise(d, liste, "tout", bon)[0], "repris deux fois"
+
+
+def test_reprise_ratee_garde_l_ancien():
+    d, liste = neuf(), [anime(1, 1, fr=False)]
+    v = _vieux(7000.0, op=_t(10, 100))
+    _ancien(d, 1, 1, {"megaplay": v, "vidmoly-va": v})
+    absent = lambda h, m, e: "absent" if h == "megaplay" else None
+    for tour in range(4):
+        m, recs = _reprise(d, liste, "tout", lambda *a: {"detect_error": "coupure"}, absent)
+        ph = recs[(1, 1, "vostfr")]["per_host"]
+        assert all(ph[h]["op"] == v["op"] and "detect_error" not in ph[h] for h in ("megaplay", "vidmoly-va")), ph
+        assert bool(m) == (tour < 2), (tour, m)
+    assert not recs[(1, 1, "vostfr")]["absent"].get("megaplay")
+
+
+def test_reprise_ne_perd_ni_ne_bouge():
+    op, ed = _t(10, 100), _t(1300, 1390)
+    v, f = _vieux(op=op, ed=ed), lot.revoir.fusion
+    r = f(v, _vieux(op=_t(10.2, 100.1)))
+    assert r["ed"] == ed and r["op"] == op and r["garde"] == {"ed": ["perdu"]}
+    r = f(v, _vieux(op=_t(20, 100), ed=ed))
+    assert r["op"] == op and r["garde"]["op"][0] == "bouge"
+    r = f(v, _vieux(op=op, ed=_t(1300, 1400, film_end="fin")))
+    assert r["ed"]["end"] == 1400 and "garde" not in r
+    # Autre fichier chez ce lecteur : jamais une borne de l'un sur l'horloge de l'autre.
+    r = f(v, _vieux(1500.0, op=_t(30, 120)))
+    assert r["op"] == op and r["ed"] == ed and r["duration"] == 1400.0 and lot.revoir.a_jour(r)
+    r = f(v, _vieux(1500.0, op=_t(30, 120), ed=_t(1400, 1490)))
+    assert r["op"]["start"] == 30 and r["duration"] == 1500.0
+
+
+def test_meme_chanson_op_et_ed():
+    """One Piece 460-516 : l'intro etait rangee en outro."""
+    v = _vieux(ed=_t(1.66, 150.2), cands=[_c("op", 0.4, 150.4), _c("ed", 1.7, 150.3)])
+    assert lot.revoir.mauvais_nom(v) and not lot.revoir.mauvais_nom(_vieux(ed=_t(1250, 1399), cands=[_c("op", 1250, 1399), _c("ed", 1250, 1399)]))
+    r = lot.revoir.fusion(v, _vieux(op=_t(0.4, 150.2)) | {"notes": [lot.decide.SAME_SONG]})
+    assert "ed" not in r and r["op"]["start"] == 0.4 and "garde" not in r
+    r = lot.revoir.fusion(v, _vieux(op=_t(0.4, 150.2)))  # ep515 : l'OP gagne tout seul, sans la note
+    assert "ed" not in r and "garde" not in r, r
+
+    import numpy as np
+    from match.ber import Occurrence
+    champs = {k: 0 for k in Occurrence.__dataclass_fields__}
+    def cand(k, debut, duree=150.0, cov=1.0):
+        return lot.decide.Candidate(k, k, duree, Occurrence(**(champs | {"offset": round(debut / lot.decide.FRAME_S), "coverage": cov, "curve": np.zeros(10)})))
+    for debut, attendu in ((2.0, "op"), (1200.0, "ed")):
+        for a, b in ((1.0, .99), (.99, 1.0)):
+            slots, _ = lot.decide.pick([cand("op", debut, cov=a), cand("ed", debut, cov=b)], 1400.0)
+            assert list(slots) == [attendu], (debut, slots)
+    assert list(lot.decide.pick([cand("op", 1200.0)], 1400.0)[0]) == ["op"], "OP rejoue en fin d'episode : reste l'OP"
+
+
+def test_vidmoly_films_rouverts_une_fois():
+    d, liste = neuf(), [anime(1, 1, fr=False), anime(2, 2, fr=False)]
+    v, motif = _vieux(7000.0, op=_t(1, 2)) | {"algo_version": 104}, "resolution failed: ['vidmoly-va: ep 1: not in voir-anime page']"
+    for mal, ep in ((1, 1), (2, 1), (2, 2)):
+        _ancien(d, mal, ep, {"megaplay": v}, absent={"vidmoly-va": motif})
+    m, recs = _reprise(d, liste, "films", lambda *a: v)
+    assert [x[:3] for x in m] == [("vidmoly-va", 1, 1)], m
+    assert not _reprise(d, liste, "films", lambda *a: v)[0]
+
+
+def test_reprise_n_insiste_pas():
+    """20 episodes ou rien ne revient : on s'arrete ; la tranche suivante a sa chance."""
+    d, liste = neuf(), [anime(1, 60, va=False, fr=False)]
+    v = _vieux(op=_t(10, 100), cands=[_c("ed", 1300, 1390, "trou")])
+    for ep in range(1, 61):
+        _ancien(d, 1, ep, {"megaplay": v})
+    m, recs = _reprise(d, liste, "tout", lambda h, mal, ep: v | {"algo_version": 104} | ({"ed": _t(1300, 1390)} if ep >= 52 else {}))
+    par = [sum(ep // 26 == t for _, _, ep, _ in m) for t in range(3)]
+    assert 6 <= par[0] <= 9 and 6 <= par[1] <= 9 and par[2] == 9, par
+    assert lot.anime_count(liste[0], lot.read_anime(d / "cat" / "1.jsonl"))["lecteurs_restants"] == 0
+
+
+def test_anizone_attend():
+    v = _vieux(7000.0)
+    assert not lot.revoir.a_revoir(anime(1, 1), 1, "anizone", v)
+    assert lot.revoir.a_revoir(anime(1, 1), 1, "megaplay", v)
+
+
+def test_un_flux_partage_n_est_efface_qu_au_dernier():
+    h, faits = lot.hls_cache, []
+    vrai, h._free = h._free, lambda u: faits.append(u) or 0
+    try:
+        h.hold("https://x/a?1"), h.hold("https://x/a?2")
+        h.release("https://x/a?1")
+        assert not faits
+        h.release("https://x/a?2")
+        assert sorted(faits) == ["https://x/a?1", "https://x/a?2"] and not h._held
+        h.release("https://x/b")
+        assert faits[-1] == "https://x/b"
+    finally:
+        h._free = vrai
 
 
 def main() -> int:

@@ -631,7 +631,35 @@ def local_mp4(url: str, *, referer: str | None = None) -> str | None:
     return str(out)
 
 
+# Flux en cours de lecture, par fichier : la VF peut ecouter le fichier que la VO
+# mesure au meme moment (run.proven_span). Le DERNIER lecteur efface.
+_held: dict[str, int] = {}
+_late: dict[str, set[str]] = {}
+_held_lock = threading.Lock()
+
+
+def hold(url: str) -> None:
+    with _held_lock:
+        k = _stable_key(url)
+        _held[k] = _held.get(k, 0) + 1
+
+
 def release(url: str) -> int:
+    """Rend un flux pris par `hold` (ou jamais pris) ; efface ses fichiers
+    quand plus personne ne le lit."""
+    k = _stable_key(url)
+    with _held_lock:
+        n = _held.get(k, 1) - 1
+        _late.setdefault(k, set()).add(url)
+        if n > 0:
+            _held[k] = n
+            return 0
+        _held.pop(k, None)
+        urls = _late.pop(k)
+    return sum(_free(u) for u in urls)
+
+
+def _free(url: str) -> int:
     """Supprime tout ce qui a ete telecharge pour ce flux (segments, fenetres,
     MP4 complet) et rend le nombre d'octets liberes. Le lot catalogue l'appelle
     des qu'un lecteur-episode est ecrit : ~100 Mo par lecteur-episode, 13 To

@@ -2,8 +2,11 @@
 #
 # Un passage = le job `partage` repartit le travail RESTANT en 12 parts egales,
 # puis 12 machines en font ~5 h 20 et ecrivent leurs resultats. Le lot reprend
-# ou il en etait : un episode-langue fait n'est jamais refait, un lecteur
+# ou il en etait : un episode-langue fait n'est pas refait, un lecteur
 # ajoute au registre (lib/lecteurs.json) est passe sur les episodes deja faits.
+# REPRISE (30/12/2026) : un film, ou un episode sans intro / outro pour une cause
+# que la version 104 traite, est repris UNE fois, apres les nouveautes ; ce qui
+# etait deja servi reste (tools/opening-detector-v2/revoir.py).
 #
 # ENCHAINEMENT (13/12/2026) : un passage qui a avance et qui laisse du travail
 # lance le suivant (le cron de GitHub n'en donnait qu'un ou deux par jour au

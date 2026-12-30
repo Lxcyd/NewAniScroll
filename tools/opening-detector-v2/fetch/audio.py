@@ -335,6 +335,13 @@ def _decode_audio_abs(
         # annoncee par la playlist (Mob Psycho 100 VF, ansembed : 1,9 s plus
         # tot, et l'ED de 8 episodes sur 12 partait en panne). 3 s de marge la ;
         # un dernier segment manquant (10 a 20 s) reste refuse.
+        # Piste son nettement plus courte que l'image (Silent Voice ansembed :
+        # 22 s) : sa fin a elle fait foi, si l'IMAGE va bien au bout — sinon
+        # c'est un segment qui manque.
+        if want_end is not None and stream_end and want_end >= stream_end - 0.01:
+            image, son = _track_end(src, "v:0"), _track_end(src, "a:0")
+            if image and son and image >= stream_end - 3.0 and son < want_end:
+                want_end = son
         slack = 3.0 if want_end is not None and stream_end and want_end >= stream_end - 0.01 else 1.0
         covered = (
             abs_start <= start_abs + 1.0
@@ -343,6 +350,18 @@ def _decode_audio_abs(
     _reject_degraded(proc.stderr, str(src), f"start_abs={start_abs}, dur={dur}",
                      local_covered=covered, seconds=samples.size / sample_rate)
     return samples, abs_start
+
+
+def _track_end(path: str, track: str) -> float | None:
+    """Fin (PTS) d'une piste d'un fichier local, ou None."""
+    try:
+        out = subprocess.run(
+            ["ffprobe", "-v", "error", "-select_streams", track, "-show_entries", "stream=start_time,duration",
+             "-of", "csv=p=0", str(path)], capture_output=True, text=True, timeout=60).stdout.split()[0]
+        a, b = (float(x) for x in out.strip(",").split(",")[:2])
+        return a + b
+    except (IndexError, ValueError, OSError, subprocess.SubprocessError):
+        return None
 
 
 def _container_start(path: str) -> float:

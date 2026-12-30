@@ -26,11 +26,13 @@ import numpy as np
 
 import archive
 import decide
-from fetch import SAMPLE_RATE, stats
+from fetch import SAMPLE_RATE, hls_cache, stats
 from fetch.clock import stream_origin
 from fetch.episode import CACHE, GUIDE_GUARD_S, cached_windows, fingerprint_stream, resolve
 from fp.chroma import decode_file
-from match.audio_edges import PIECE_S, mute_end, refine, sound_span
+from match.audio_edges import PIECE_S, confirm, mute_end, refine, sound_span
+from match.ber import occurrences
+from match import film_end
 from match.image import MATCH_NCC, SHIFT_MAX_S, best_shift, compare, episode_frames, ref_frames
 from refs.animethemes import download
 from refs.bank import load
@@ -41,7 +43,7 @@ from refs.bank import load
 # 103 (03/10/2026) : l'enveloppe fait foi quand la forme d'onde est trop faible
 # pour situer, et vitesse estimee quand les trois tranches derivent sur une
 # droite (doublage accelere 1000/1001).
-ALGO_VERSION = 103
+ALGO_VERSION = 104
 _write = threading.Lock()
 RETRY_DELAY_S = 15
 # --hosts : ne repasser que ces lecteurs (megaplay ecarte d'un lot par des 403
@@ -126,8 +128,11 @@ def theme_bounds(stream: dict, c: decide.Candidate, theme, src=None) -> dict:
     # Fin seule : les tranches de calage viennent du bout propre.
     pieces = ([c.tail_from + 1.0, (c.tail_from + last - PIECE_S) / 2, last - PIECE_S - 1.0]
               if c.tail_from else None)
+    if c.clean:
+        a, b = c.clean[0] or lead, c.clean[1] or last
+        pieces = [a + 2.0, (a + b - PIECE_S) / 2, b - PIECE_S - 2.0]
     try:
-        t0, rate = refine(src, referer, c.start, pcm, pieces) or (None, 1.0)
+        t0, rate = c.placed or refine(src, referer, c.start, pcm, pieces) or (None, 1.0)
     except Exception:
         t0, rate = None, 1.0
     file_start = c.start if t0 is None else t0
@@ -139,6 +144,11 @@ def theme_bounds(stream: dict, c: decide.Candidate, theme, src=None) -> dict:
     # Temps de l'empreinte, donc compte depuis c.start et non file_start.
     cut = c.head_cut(lead)
     start = max(first - head, c.start + cut) if cut else first - head
+    if c.clean:
+        if c.clean[0] is not None:
+            start = file_start + c.clean[0] * rate
+        if c.clean[1] is not None:
+            end, quiet = file_start + c.clean[1] * rate, None
     return {"start": start, "end": end, "music": [first, final], "exact": t0 is not None,
             "length": length, "lead": lead, "tail": length - last, "declared": (head, tail),
             # L'episode est muet jusqu'au BOUT du fichier de reference.
@@ -146,12 +156,58 @@ def theme_bounds(stream: dict, c: decide.Candidate, theme, src=None) -> dict:
             "head_cut": float(start - (first - head)), "env": env}
 
 
-def detect_host(mal: int, lang: str, ep: int, stream: dict, refs, plan: dict | None = None) -> dict:
+AUDIO_OF = {"vf": "fr", "vostfr": "ja"}
+# Qui donne les flux de l'autre langue : lot.py y met le sien (decalages de saison, sans AniZone).
+other_resolve = None
+
+
+def _in_audio(stream: dict, audio: str) -> dict:
+    """Le meme flux frembed, piste son imposee : un fichier, deux langues, et la
+    mesure ordinaire y ecoute le japonais MEME pour la VF. `host` a part :
+    l'empreinte gardee est rangee par lecteur."""
+    return {**stream, "url": f"{stream['url']}#audio={audio}", "host": f"frembed-{audio}"}
+
+
+def other_streams(entry: dict, lang: str, ep: int, stream: dict):
+    """Les flux ou entendre l'AUTRE langue, un par un (rien n'est resolu de trop)."""
+    if stream["host"] == "frembed":  # tout est dans son propre fichier
+        yield from ((lang, _in_audio(stream, a)) for a in ("fr", "ja"))
+    for season in entry["seasons"]:
+        if season["lang"] == lang or not season["ep_start"] <= ep <= season["ep_end"]:
+            continue
+        for s in (other_resolve or resolve)(entry, season, ep):
+            yield season["lang"], _in_audio(s, AUDIO_OF[season["lang"]]) if s["host"] == "frembed" else s
+
+
+def proven_span(entry: dict, lang: str, ep: int, stream: dict, ref, c) -> tuple | None:
+    """decide.clean_span contre le premier lecteur de l'autre langue qui prouve
+    quelque chose. Un seul ne suffit pas : une « VF » au son japonais ne montre
+    aucune difference (Silent Voice, frembed, 30/12/2026)."""
+    for olang, s in other_streams(entry, lang, ep, stream):
+        hls_cache.hold(s["url"])
+        try:
+            _, efp = fingerprint_stream(entry["mal_id"], olang, ep, s, windows=[
+                (c.start - GUIDE_GUARD_S, c.start + ref.duration + GUIDE_GUARD_S)])
+        except Exception:
+            continue
+        finally:
+            hls_cache.release(s["url"])
+        for o in occurrences(ref.fp, efp):
+            if abs(o.start_s - c.start) <= GUIDE_GUARD_S and o.coverage >= decide.REPORT_COVERAGE:
+                span = decide.clean_span([c.occ.curve, o.curve])
+                if span:
+                    return span
+                break
+    return None
+
+
+def detect_host(mal: int, lang: str, ep: int, stream: dict, refs, plan: dict | None = None,
+                anime: dict | None = None) -> dict:
     """Detection + ce qu'elle a coute : temps reel par etape et reseau. Les
     octets sont ceux du lot entier pendant ce lecteur : exacts avec
     --workers 1, melanges entre episodes sinon."""
     t0, net, steps = time.perf_counter(), stats.snapshot(), {}
-    entry = _detect_host(mal, lang, ep, stream, refs, steps, plan)
+    entry = _detect_host(mal, lang, ep, stream, refs, steps, plan, anime)
     entry["timing"] = {**{k: round(v, 2) if isinstance(v, float) else v for k, v in steps.items()},
                        "total_s": round(time.perf_counter() - t0, 2), "reseau": stats.since(net)}
     return entry
@@ -169,7 +225,8 @@ def plan_from(entry: dict) -> dict | None:
             "kinds": sorted({c["kind"] for c in cands if not c["reasons"]})}
 
 
-def _detect_host(mal: int, lang: str, ep: int, stream: dict, refs, steps: dict, plan: dict | None = None) -> dict:
+def _detect_host(mal: int, lang: str, ep: int, stream: dict, refs, steps: dict, plan: dict | None = None,
+                 anime: dict | None = None) -> dict:
     t = time.perf_counter()
     host = stream["host"]
     cached = (CACHE / f"{mal}_{lang}_ep{ep}_{host}.npz").exists()
@@ -212,6 +269,31 @@ def _detect_host(mal: int, lang: str, ep: int, stream: dict, refs, steps: dict, 
             break
     steps["niveau"] = level
     steps["empreinte_s"], steps["empreinte_en_cache"] = time.perf_counter() - t, cached
+    t = time.perf_counter()
+    for c in cands:
+        # Rien d'entendu en version propre : la forme d'onde tranche.
+        if not c.to_confirm() or any(h.kind == c.kind and (h.tail_from or not h.unproven) for h in heard):
+            continue
+        placed = confirm(stream["url"], stream.get("referer"), c.start,
+                         ref_pcm(next(r.theme for r in refs if r.theme.key == c.ref)))
+        if placed:
+            c.use_placed(placed)
+            heard.append(c)
+    if anime:
+        for c in cands:
+            # Seulement les abstentions d'aujourd'hui : rien d'entendu en version propre,
+            # ni fin seule deja servie (One Punch Man ep12 : son debut bougeait de 0,3 s).
+            if not c.dirty or c.occ.coverage < decide.REPORT_COVERAGE or (
+                    c.occ.drift_frames > decide.MAX_DRIFT_FRAMES and not c.occ.drift_steady) or any(
+                    h.kind == c.kind and (h.tail_from or not h.dirty) for h in heard):
+                continue
+            ref = next(r for r in refs if r.theme.key == c.ref)
+            span = proven_span(anime, lang, ep, stream, ref, c)
+            if span:
+                c.use_clean(span)
+                if not any(h is c for h in heard):
+                    heard.append(c)
+    steps["autre_langue_s"] = time.perf_counter() - t
     t = time.perf_counter()
     served = []
     for c in heard:
@@ -256,6 +338,12 @@ def _detect_host(mal: int, lang: str, ep: int, stream: dict, refs, steps: dict, 
         # pour megaplay ep1 (1425,48 - 1,40).
         entry["duration"] = round(dur - clock, 3)
     fill_hits(entry, slots, refs, dur, clock, stream, wins if KEEP else None)
+    if anime and "ed" in entry:
+        ed, total = entry["ed"], entry["duration"]
+        if film_end.wants_end(film_end.is_film(anime, total), total - ed["end"]):
+            ed["film_end"] = film_end.verdict(stream, ed["end"] + clock, dur)
+            if ed["film_end"] == "fin":
+                ed["end"], ed["from_end_end"] = total, 0.0
     steps["bords_s"] = time.perf_counter() - t
     return entry
 
@@ -280,6 +368,7 @@ def fill_hits(entry: dict, slots: dict, refs, dur: float, clock: float, stream: 
                "tail_silence": None if tb["tail"] is None else round(tb["tail"], 3),
                "declared_silence": list(tb["declared"]), "mute_tail": tb["mute_tail"],
                "mixed_head": round(tb["head_cut"], 3), "tail_only": bool(c.tail_from), "dirty_ref": c.dirty,
+               "clean_zone": c.as_dict(dur)["clean"], "placed": bool(c.placed),
                "audio_start": round(c.start - clock, 2),
                "music": [round(m - clock, 3) for m in tb["music"]] if tb["music"] else None,
                "source": "v2-audio", "confirmed_by_video": (c.img or 0.0) >= decide.MIN_IMAGE, "serve": True,
@@ -303,7 +392,7 @@ def detect_episode(entry: dict, season: dict, ep: int) -> dict:
     for stream in resolve(entry, season, ep, **({"hosts": ONLY_HOSTS} if ONLY_HOSTS else {})):
         host = stream["host"]
         try:
-            rec["per_host"][host] = detect_host(mal, lang, ep, stream, refs)
+            rec["per_host"][host] = detect_host(mal, lang, ep, stream, refs, anime=entry)
         except Exception as exc:
             rec["per_host"][host] = {"detect_error": f"{type(exc).__name__}: {str(exc)[:200]}"}
     # Second essai des lecteurs en panne, URL fraiches : sur gt10, les echecs
@@ -314,7 +403,7 @@ def detect_episode(entry: dict, season: dict, ep: int) -> dict:
         time.sleep(RETRY_DELAY_S)
         for stream in resolve(entry, season, ep, hosts=failed, fresh=True):
             try:
-                rec["per_host"][stream["host"]] = detect_host(mal, lang, ep, stream, refs) | {"retried": True}
+                rec["per_host"][stream["host"]] = detect_host(mal, lang, ep, stream, refs, anime=entry) | {"retried": True}
             except Exception as exc:
                 rec["per_host"][stream["host"]]["detect_error_retry"] = f"{type(exc).__name__}: {str(exc)[:200]}"
     return rec
