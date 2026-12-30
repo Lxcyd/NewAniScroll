@@ -13,6 +13,10 @@ toute la carte, et au clic l'affiche qui s'agrandit (`lib/ui/morphe.ts`, `transf
 panneaux ont tous la même hauteur. Le lot de l'accueil (`index_server_v6`) garde en plus les images TMDB et les logos des neuf : lus une
 fois toutes les 2 h, et un titre lent n'efface plus les images des autres.
 
+Le même jour, retour de Luc : l'image de chaque bannière va sur toute sa longueur (plus de couleur unie à gauche), plus aucun mouvement au
+survol, et le bloc prend toute la largeur de l'écran au lieu d'une carte de 1 250 px. ⚠️ La compilation réécrit `0%` en `0` dans un
+`color-mix`, ce qui annule tout le dégradé : écrire la couleur transparente en clair (`#0c0d1000`).
+
 ## 30/12/2026 (6) - Steel Ball Run : une saison 7 de 12 épisodes
 
 - AniList coupe la saison en trois fiches (190327 : 1 épisode ; 210482 : 11 ; 220622 : partie 2, juin 2027). Le site en

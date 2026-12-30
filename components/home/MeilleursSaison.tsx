@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { InformationCircleIcon } from "@heroicons/react/24/outline";
 import { PlayIcon } from "@heroicons/react/24/solid";
@@ -70,8 +70,9 @@ function Texte({ a, rang, actif }: { a: Classe; rang: number; actif: boolean }) 
 
 /**
  * LES MEILLEURS DE LA SAISON (docs/COMPOSANTS.md ; Luc, 30/12/2026) : un classement. L'image de l'anime
- * choisi remplit toute la carte ; a droite, une banniere par rang, grise, qui prend ses couleurs. Au clic,
- * l'affiche de la banniere s'agrandit jusqu'a remplir la carte, puis le chiffre et le logo arrivent.
+ * choisi en grand, sur toute la largeur de l'ecran, qui se fond dans le noir ; a droite, une banniere par rang,
+ * grise, qui prend ses couleurs. Au clic, son affiche s'agrandit jusqu'a la grande place, puis le chiffre et le
+ * logo arrivent. Rien d'autre ne bouge dans les bannieres.
  */
 export default function MeilleursSaison({ saison: s }: { saison: Saison }) {
   const { t, i18n } = useTranslation();
@@ -147,7 +148,7 @@ export default function MeilleursSaison({ saison: s }: { saison: Saison }) {
         lien={`/en/search/anime?season=${s.saison.toLowerCase()}&year=${s.annee}`}
         texteLien={t("home.toutVoir")}
       />
-      <div ref={carte} className="as-ms" style={{ "--c": couleur(s.l[ici]) } as CSSProperties}>
+      <div ref={carte} className="as-ms">
         <div ref={fonds} className="as-ms-fonds">
           {pile.map(({ k, i }) => (
             <div key={k}>
@@ -170,7 +171,6 @@ export default function MeilleursSaison({ saison: s }: { saison: Saison }) {
               <button
                 type="button"
                 aria-pressed={i === ici}
-                style={{ "--c": couleur(a) } as CSSProperties}
                 onClick={() => choisit(i)}
                 onPointerEnter={(e) => e.pointerType === "mouse" && prepare(a)}
               >

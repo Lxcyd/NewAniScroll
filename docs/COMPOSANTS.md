@@ -279,8 +279,9 @@ variante, on l'ajoute au composant.
 - **« Les meilleurs de la saison »** ([MeilleursSaison](../components/home/MeilleursSaison.tsx) ; Luc, 30/12/2026) : un vrai classement,
   du n° 1 au n° 9, avec une bannière par rang (petite affiche, titre, note), grise, qui prend ses couleurs au survol et quand elle est choisie.
   **Au clic**, jamais au survol, son affiche s'agrandit jusqu'à remplir la carte, puis le chiffre et le vrai logo arrivent.
-  **L'image va d'un bord à l'autre de la carte**, derrière les bannières : la carte a la forme de l'image (1 250 px au plus), jamais de
-  bande unie à côté. Au doigt, les bannières sont sous l'image et toucher un rang y remonte. Test : `tools/browser-check/meilleurs.mjs`.
+  **Chaque bannière garde son image sur toute sa longueur** : assombrie à gauche sous le chiffre et l'affiche, nette à droite, un peu plus claire
+  quand elle est choisie ; jamais une couleur unie. **Rien n'y bouge au survol**, ni l'affiche ni l'image. Le bloc prend **toute la largeur de
+  l'écran** ; là où la grande image s'arrête, elle se fond dans le noir de la page. Au doigt, les bannières sont sous l'image et toucher un rang y remonte. Test : `tools/browser-check/meilleurs.mjs`.
 - **« Tes amis regardent » montre l'image de l'épisode**, déjà en cache (`readEpisodeStills`), sinon la bannière ; aussi quand
   l'appareil masque les images d'épisodes.
 - **« Tes amis regardent » se complète** (Luc, 30/12/2026) avec des animes que tes amis aiment, favoris puis notes de 8 et plus, jusqu'à 12
