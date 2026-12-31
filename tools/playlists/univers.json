@@ -11,7 +11,8 @@
    "fr": "Asta, Yuno et la course au titre d’Empereur-Mage.",
    "en": "Asta, Yuno and the race to become Wizard King."
   },
-  "image": "https://image.tmdb.org/t/p/original/ccufnTJSJ7qOvD9wnPYASvDiUi8.jpg",
+  "image": "https://image.tmdb.org/t/p/original/4RzRtLMlTeJvpvvdXDe854VLEG8.jpg",
+  "zone": [0.15, 0, 0.75],
   "logo": "https://image.tmdb.org/t/p/original/kujoFVeajvCrhlpqhW48s9EYIgm.png",
   "animes": [97940, 155017, 106223, 110318, 131680, 195604]
  },
@@ -27,8 +28,8 @@
    "fr": "Les deux séries, les OVA et les films.",
    "en": "Both series, the OVAs and the films."
   },
-  "image": "https://image.tmdb.org/t/p/original/cdPhhmyCUT2dWuUMSex15FXulxa.jpg",
-  "zone": [0.1, 0.18, 0.82],
+  "image": "https://image.tmdb.org/t/p/original/6U0e6OHklJAcMAuIoGXjTBS5zsI.jpg",
+  "zone": [0, 0.12, 0.88],
   "logo": "https://image.tmdb.org/t/p/original/jTzF5T8Ob6oZRinUCnhbLqrxFsM.png",
   "animes": [136, 137, 138, 139, 11061, 13271, 19951]
  },
@@ -125,8 +126,8 @@
    "fr": "Subaru meurt, revient et recommence.",
    "en": "Subaru dies, comes back and starts over."
   },
-  "image": "https://image.tmdb.org/t/p/original/e0770pcg8ZLR7sWnpiaOz4wlOco.jpg",
-  "zone": [0, 0.1, 0.9],
+  "image": "https://image.tmdb.org/t/p/original/2xF0xgyxKrst9ONyeOxhTUzYsUM.jpg",
+  "zone": [0.05, 0, 0.9],
   "logo": "https://image.tmdb.org/t/p/original/pNrSDtReRbuYwjxAGds8ndTdzgU.png",
   "animes": [21355, 100049, 108632, 119661, 163134, 189046]
  },
@@ -142,8 +143,8 @@
    "fr": "Toutes les saisons de Karasuno et les films.",
    "en": "Every Karasuno season and the films."
   },
-  "image": "https://image.tmdb.org/t/p/original/4cTTQWICQG9haO3Fq6oTvzZPNcP.jpg",
-  "zone": [0.04, 0, 0.96],
+  "image": "https://image.tmdb.org/t/p/original/vJ1LDhtsQjitETpVdYZOej37iuW.jpg",
+  "zone": [0.12, 0, 0.88],
   "logo": "https://image.tmdb.org/t/p/original/p5FxSYg0sOqnOQqfT8LLFxDyfI6.png",
   "animes": [20464, 107263, 20884, 21120, 21244, 20992, 21348, 21698, 107351, 98884, 98885, 111790, 106625, 115217, 113538, 153658]
  },
