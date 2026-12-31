@@ -2493,6 +2493,7 @@
     "sortAsc": "Du premier au dernier",
     "sortDesc": "Du dernier au premier",
     "noEpisodeMatch": "Aucun épisode ne correspond.",
+    "episodesKo": "La liste des épisodes ne se charge pas.",
     "upNext": "À suivre",
     "epFiller": "Filler",
     "epRecap": "Récap",
@@ -3689,6 +3690,7 @@
     "title": "Tu es hors ligne :\\",
     "retry": "Réessayer"
   },
+  "erreurPage": {"serveur": "Le serveur a rencontré une erreur ({{code}}).", "page": "La page a rencontré une erreur.", "accueil": "Retour à l’accueil", "titre": "Erreur"},
   "notFound": {
     "pageTitle": "Page introuvable",
     "title": "Oups ! Page introuvable",

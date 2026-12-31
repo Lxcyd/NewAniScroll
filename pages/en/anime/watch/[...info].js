@@ -1914,7 +1914,19 @@ export default function Watch({
      a une nouvelle tentative, elle demontait le lecteur en pleine lecture (30/12/2026). */
   useEffect(() => () => setEpisodeNavigation(null), [epiNumber, dub, info?.id]);
 
+  /* LA LISTE QUI NE VIENT PAS (31/12/2026) : un refus laissait son squelette tourner sans fin. Une
+     seconde demande part seule, puis la colonne le dit et propose de reessayer. Le lecteur, lui, n'en
+     depend pas et n'est pas touche. */
+  const [listeKo, setListeKo] = useState(false);
+  const [essaiListe, setEssaiListe] = useState(0);
+  const listeRetentee = useRef(null);
+  const relanceListe = useCallback(() => {
+    setListeKo(false);
+    setEssaiListe((n) => n + 1);
+  }, []);
+
   useEffect(() => {
+    let vivant = true, minuteur;
     async function getInfo() {
       if (!info || infoPerimee) return;
       setDataMedia(info);
@@ -1941,6 +1953,13 @@ export default function Watch({
           dub: !!dub,
           priority: "high",
         });
+      }
+
+      if (vivant && raw) setListeKo(false);
+      else if (vivant && listeRetentee.current === info.id) setListeKo(true);
+      else if (vivant) {
+        listeRetentee.current = info.id;
+        minuteur = setTimeout(relanceListe, 4000);
       }
 
       const response = Array.isArray(raw) ? raw : [];
@@ -2053,13 +2072,17 @@ export default function Watch({
     }
 
     getInfo();
+    return () => {
+      vivant = false;
+      clearTimeout(minuteur);
+    };
     // `info?.id` is a dependency now that `info` is hydrated client-side — on a
     // cold SSR it arrives after mount, and without it here getInfo() would bail
     // early (if (!info) return) and never re-run, leaving the player stuck.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     // `tentative` : idem, pour que la liste d'episodes soit retentee elle aussi
     // au retour du reseau (son fetch avale desormais les pannes, cf. plus haut).
-  }, [sessions?.user?.name, epiNumber, dub, info?.id, tentative]);
+  }, [sessions?.user?.name, epiNumber, dub, info?.id, tentative, essaiListe]);
 
   // ── List sync on episode finish ──────────────────────────────
   // Hands the sync engine the full media context (total episodes, title,
@@ -3612,6 +3635,7 @@ export default function Watch({
       /* Changement d'anime depuis la lecture : `info` repasse par null, et la liste
          de l'ancien faisait planter la page (24/12/2026). */
       episode={info ? episodesList : undefined}
+      relance={listeKo ? relanceListe : undefined}
       track={episodeNavigation}
       dub={dub}
       /* La duree d'un episode depend de l'ENCODAGE, donc du lecteur : la liste

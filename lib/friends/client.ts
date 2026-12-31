@@ -4,6 +4,7 @@
  * Amis et le widget « Affinité de goûts ».
  */
 
+import { currentSession } from "@/lib/auth/clientSession";
 import { rafraichis } from "@/lib/notifications/boite";
 import type { AvatarCrop } from "@/lib/profile/dressing";
 
@@ -87,7 +88,9 @@ export function cachedFriendTastes(owner: string | undefined): FriendTaste[] | n
 
 export function friendTastes(owner?: string): Promise<FriendTaste[] | null> {
   if (!inflight) {
-    inflight = get<{ friends: FriendTaste[] }>("?tastes=1")
+    // Le profil d'un invite a le meme widget : sans compte, la reponse est toujours un refus.
+    inflight = currentSession()
+      .then((s) => (s?.user ? get<{ friends: FriendTaste[] }>("?tastes=1") : null))
       .then((r) => {
         const f = r?.friends ?? null;
         if (f && owner) {

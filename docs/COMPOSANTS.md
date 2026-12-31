@@ -48,6 +48,7 @@ variante, on l'ajoute au composant.
 | Affiche, image large (accueil et playlists) | `Affiche` et `Large` dans [Cartes](../components/home/Cartes.tsx) | |
 | Choix en ligne (onglets d'un bloc, tri d'une playlist, Personnages ou Voix d'une fiche) | `.as-seg` dans [playlists.css](../styles/playlists.css), au doigt aussi : **le choisi est une case rose**, texte blanc, comme dans les paramètres (Luc, 30/12/2026) | |
 | Fenêtre d'un personnage ou d'une voix (clic sur une carte de l'onglet Personnages) | [FenetrePerso](../components/anime/v2/FenetrePerso.tsx), données : [notre base](../lib/db/distribution.ts), refaite chaque nuit, sinon [AniList](../lib/anilist/distribution.ts). **En haut, toujours la même bannière, avec les deux ; à gauche, celui de la section d'où l'on vient** (Personnages : le personnage ; Voix : le comédien). Bas de bannière en dégradé vers la fenêtre, mais **bord des photos net** (dégradé essayé et refusé) ; derrière, `as-voile-flou` (Luc, 30/12/2026). Dessous, ses animés, ou les autres personnages du comédien (un personnage = une carte). La carte de l'onglet ne se retourne pas : essayé et refusé (Luc, 30/12/2026) | |
+| Protection d'un élément global (fenêtre, bandeau, aperçu posé dans `_app`) | [Isole](../components/shared/Isole.tsx) : s'il plante, il disparaît et la page reste. Une page qui plante : [_error](../pages/_error.tsx), qui recharge une fois | |
 | Cloche qui sonne (notification) | [useSonne](../lib/notifications/useSonne.ts) | |
 
 ## Barre de défilement

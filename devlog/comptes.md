@@ -7,6 +7,17 @@ sauvegarde serveur des donnees du visiteur. Couvre `lib/auth/*`,
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 2026-12-31 (2) — Moins de CPU par visite : session et synchro
+
+- **Session** : next-auth previent tous les onglets a chaque page ouverte, et chacun relancait `/api/auth/session`.
+  `lib/auth/sessionOnglets.ts` ne laisse passer ce signal que si l'empreinte de la session a change. Connexion,
+  deconnexion et compte modifie se voient toujours partout (`check-onglets.ts`, `tools/browser-check/onglets.mjs`).
+- **Synchro** : une categorie identique a la derniere copie acceptee ne repart plus (`ENVOYE_KEY`), sauf `badges`. Une page
+  fermee avant la reponse ne fait plus tout renvoyer par la suivante. 30 s entre deux envois, sauf en quittant ou en cachant
+  la page. Contrepartie : un autre appareil peut voir un changement 30 s plus tard.
+- `siDeconnecte` : une demande par navigateur ouvert, plus une par page. Gouts des amis : plus demandes sans compte.
+- **Laisse** : le demarrage a froid du profil. Son poids est next-auth et des blocs visibles d'emblee.
+
 ## 2026-12-31 — Audit de securite des routes publiques
 
 `check-securite.ts` : 26 cas, 22 echouaient avant.

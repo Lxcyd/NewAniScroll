@@ -62,6 +62,8 @@ type EpisodeListsProps = {
    *  meme episode ne dure pas la meme chose chez deux hotes. Absent = on
    *  retombe sur la moyenne d'AniList. */
   server?: string | null;
+  /** La liste n'est pas venue : de quoi la redemander. */
+  relance?: () => void;
   /** Telecommande de la tele : choisir un episode ou une saison sans changer de page. */
   onPick?: (item: Episode) => void;
   onSeason?: (s: SeasonRow) => void;
@@ -581,6 +583,7 @@ export default function EpisodeLists({
   track,
   dub,
   server,
+  relance,
   onPick,
   onSeason,
   demo,
@@ -1498,7 +1501,14 @@ export default function EpisodeLists({
                 : "flex flex-col gap-2 p-2"
           }`}
         >
-          {!episode || episode.length === 0 ? (
+          {(!episode || episode.length === 0) && relance ? (
+            <div className="col-span-full flex flex-col items-center gap-3 px-2 py-6 text-center text-[13px]" style={{ color: T.txt3 }} role="status">
+              {t("anime.episodesKo")}
+              <button type="button" onClick={relance} className="min-h-[44px] rounded-full bg-action px-5 font-karla font-bold text-white">
+                {t("common.retry")}
+              </button>
+            </div>
+          ) : !episode || episode.length === 0 ? (
             <Skeleton className="h-[86px] w-full rounded-[10px]" />
           ) : shown.length === 0 ? (
             <p

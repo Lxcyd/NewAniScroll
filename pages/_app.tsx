@@ -13,6 +13,7 @@ import { useVersionNeuve } from "@/lib/navigation/versionNeuve";
 import dynamic from "next/dynamic";
 import Router, { useRouter } from "next/router";
 import RouteProgress from "@/components/shared/RouteProgress";
+import Isole from "@/components/shared/Isole";
 import { SessionProvider, signOut, useSession } from "next-auth/react";
 import { publishSession } from "@/lib/auth/clientSession";
 import { noteSession } from "@/lib/auth/sessionOnglets";
@@ -1034,22 +1035,22 @@ export default function App({
         <SearchProvider>
           <WatchPageProvider>
             <SkeletonTheme baseColor="#232329" highlightColor="#2a2a32">
-                <NoticeStack />
-                <MobileRuntime />
+                <Isole><NoticeStack /></Isole>
+                <Isole><MobileRuntime /></Isole>
                 {/* La telecommande de la tele : hors de <Component>, elle suit d'une page a l'autre. */}
-                <TeleGate />
+                <Isole><TeleGate /></Isole>
                 {/* Holds fullscreen (and shows the pink loading bar) while the
                     player navigates to another episode. Must live OUTSIDE
                     <Component> so it survives the navigation. */}
-                <EpisodeTransitionOverlay />
+                <Isole><EpisodeTransitionOverlay /></Isole>
                 {/* Rien à montrer au chargement : code et appels réseau
                     après `load` + repos (07/12/2026, passe vitesse). */}
                 <AfterLoad>
-                  <ChangeLogs />
-                  <AnilistHealthBanner />
-                  <PushRuntime />
+                  <Isole><ChangeLogs /></Isole>
+                  <Isole><AnilistHealthBanner /></Isole>
+                  <Isole><PushRuntime /></Isole>
                 </AfterLoad>
-                <PanneauGate />
+                <Isole><PanneauGate /></Isole>
                 <Appui />
                 <SessionBridge />
                 <SyncBootstrap />
@@ -1059,11 +1060,11 @@ export default function App({
                 {/* La notification d'achievement. Comme <NoticeStack/>, elle
                     vit HORS de <Component> : un badge peut tomber pendant une
                     navigation d'épisode, et elle doit y survivre. */}
-                <AchievementGate />
+                <Isole><AchievementGate /></Isole>
                 {/* Site-wide anime hover preview. One delegated listener +
                     one portal for every card on the page — see
                     lib/preview/anchor.ts for how a card opts in. */}
-                <HoverPreviewGate />
+                <Isole><HoverPreviewGate /></Isole>
                 {/* App-shell fade-in only (CSS keyframe, see globals.css). We
                     deliberately do NOT use an enter/exit transition here: on
                     browser back/forward (popstate) the exit animation could
@@ -1083,15 +1084,15 @@ export default function App({
                 <div className="isolate z-50 w-full">
                   <RouteProgress color={BRAND.primary} />
 
-                  <SearchPaletteMount />
+                  <Isole><SearchPaletteMount /></Isole>
                   {/* Dans CE conteneur, pas a cote : il cree un contexte
                       d'empilement (`isolate`, avant l'animation d'opacite), et le squelette doit
                       partager celui de la navbar de la page (z-[9999]) pour
                       passer dessous au lieu de la recouvrir. */}
                   <AfterLoad>
-                    <RouteSkeleton />
+                    <Isole><RouteSkeleton /></Isole>
                   </AfterLoad>
-                  <FicheSheetGate />
+                  <Isole><FicheSheetGate /></Isole>
                   <PagesGardees Component={Component} pageProps={pageProps} router={router} />
                   {/* Vercel Web Analytics — free, beacon-based, doesn't count
                       against the Hobby function quota and gives us per-page
@@ -1106,7 +1107,7 @@ export default function App({
                       balise envoyee en fin de page : aucun CPU Fluid. */}
                   {process.env.NEXT_PUBLIC_VERCEL_ENV === "production" && <SpeedInsights />}
                 </div>
-                <BarreOnglets />
+                <Isole><BarreOnglets /></Isole>
               </SkeletonTheme>
           </WatchPageProvider>
         </SearchProvider>

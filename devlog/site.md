@@ -6,6 +6,15 @@ ani.zip, Fribb).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 2026-12-31 — Ce qui casse, page par page
+
+`tools/browser-check/parcours-erreurs.mjs` : 25 pages, en invite, avec un compte au telephone, toutes les API en panne, et
+hors ligne. Aucune exception.
+
+- **Liste des episodes** : un refus laissait son squelette tourner sans fin. Une seconde demande seule, puis « Reessayer ».
+- **`Isole`** autour des fenetres, bandeaux et apercus de `_app` : s'ils plantent, la page reste. Une page qui plante etait
+  deja reprise par `_error`, maintenant traduit.
+
 ## 31/12/2026 - Vingt univers de plus dans les playlists
 
 À la suite de Monogatari : Black Clover, Hunter x Hunter, Fairy Tail, One-Punch Man, Tokyo Ghoul, Fullmetal Alchemist, Sword Art Online,

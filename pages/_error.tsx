@@ -4,6 +4,7 @@ import Head from "next/head";
 import Link from "next/link";
 import { recharge as rechargePage } from "@/lib/ui/recharge";
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 
 /* UNE RECHARGE AVANT D'AFFICHER L'ERREUR (12/12/2026). Une erreur cote
    navigateur vient le plus souvent d'un onglet reste sur une version d'avant un
@@ -23,6 +24,7 @@ function peutRecharger(): boolean {
 }
 
 function Error({ statusCode }: any) {
+  const { t } = useTranslation();
   const [recharge] = useState(() => !statusCode && peutRecharger());
   useEffect(() => {
     if (!recharge) return;
@@ -35,7 +37,7 @@ function Error({ statusCode }: any) {
   return (
     <>
       <Head>
-        <title>An Error Has Occurred</title>
+        <title>{`${t("erreurPage.titre")} • AniScroll`}</title>
       </Head>
       <Navbar withNav shrink />
       <div className="w-screen h-screen flex-center flex-col gap-5">
@@ -43,15 +45,15 @@ function Error({ statusCode }: any) {
         <div className="flex items-center gap-2 text-xl">
           <span>
             {statusCode
-              ? `An error ${statusCode} occurred on server.`
-              : "An error occurred on client."}
+              ? t("erreurPage.serveur", { code: statusCode })
+              : t("erreurPage.page")}
           </span>
         </div>
         <Link
           href="/en"
           className="rounded ring-action/50 ring-1 p-2 font-karla bg-action bg-opacity-0 hover:bg-opacity-20 hover:scale-105 text-white transition-[transform,opacity,background-color] duration-300"
         >
-          Back to home
+          {t("erreurPage.accueil")}
         </Link>
       </div>
       <Footer />

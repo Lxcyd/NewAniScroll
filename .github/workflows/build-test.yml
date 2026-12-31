@@ -127,6 +127,9 @@ jobs:
         # libre passe de nouveau (cf. tools/checks/check-securite.ts).
         run: npx --yes tsx tools/checks/check-securite.ts
 
+      - name: La session entre onglets
+        run: npx --yes tsx tools/checks/check-onglets.ts
+
       - name: Un salon a deux, de bout en bout
         run: npx --yes tsx tools/checks/check-salon.ts
 
