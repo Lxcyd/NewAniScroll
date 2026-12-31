@@ -18,6 +18,8 @@ export type Playlist = {
   nom: Deux<string>;
   phrase: Deux<string>;
   titre: Deux<Titre>;
+  /** Empreinte de l'image, posee par ajoute.py. */
+  v?: string;
 };
 
 export const PLAYLISTS = catalogue as unknown as Playlist[];
@@ -27,7 +29,11 @@ export const playlist = (cle: string): Playlist => index.get(cle)!;
 export const deFamille = (f: Famille) => PLAYLISTS.filter((p) => p.famille === f);
 export const langue = (l?: string): "fr" | "en" => (l?.startsWith("fr") ? "fr" : "en");
 export const adresse = (p: Playlist) => `/en/playlist/${p.slug}`;
-export const image = (cle: string, taille: "t" | "g") => `/playlists/${taille}/${cle}.webp`;
+/** `v` : une image remplacee change d'adresse, sinon le navigateur garde l'ancienne une semaine. */
+export const image = (cle: string, taille: "t" | "g") => {
+  const v = index.get(cle)?.v;
+  return `/playlists/${taille}/${cle}.webp${v ? `?v=${v}` : ""}`;
+};
 
 /** Un anime d'une playlist, tel que les pages le recoivent. */
 export type AnimePlaylist = {

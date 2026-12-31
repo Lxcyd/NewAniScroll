@@ -56,7 +56,7 @@ def une(p):
     for d, w, q in (("t", 640, 76), ("g", 1920, 78)): im.resize((w, w * 9 // 16), Image.LANCZOS, boite, 3).save(f"{OUT}/{d}/{k}.webp", quality=q, method=6)
     l = p["logo"] if isinstance(p["logo"], dict) else {"fr": p["logo"], "en": p["logo"]}
     fr = logo(f"n/{k}.webp", l["fr"], p.get("garde")); en = fr if l["en"] == l["fr"] else logo(f"n/{k}.en.webp", l["en"], p.get("garde"))
-    return {"cle": k, "slug": p["slug"], "famille": p["famille"], "cadre": [50, 30], "nom": p["nom"], "phrase": p["phrase"], "titre": {"fr": fr, "en": en}}
+    return {"cle": k, "slug": p["slug"], "famille": p["famille"], "cadre": [50, 30], "nom": p["nom"], "phrase": p["phrase"], "titre": {"fr": fr, "en": en}, "v": hashlib.sha1(open(f"{OUT}/g/{k}.webp", "rb").read()).hexdigest()[:6]}
 
 def anilist(ids):
     Q = "query($i:[Int]){Page(perPage:50){media(id_in:$i,type:ANIME){id title{romaji english} coverImage{extraLarge color} averageScore popularity seasonYear startDate{year} episodes duration format status genres}}}"
