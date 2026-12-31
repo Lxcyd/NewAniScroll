@@ -29,6 +29,8 @@ import { mergeProgressIntoLocal } from "../badges/publishedProgress";
 const ENDPOINT = "/api/v2/account/sync";
 /** Coalesce bursts: finishing an episode touches three stores at once. */
 const DEBOUNCE_MS = 5000;
+/** Entre deux envois, sauf en quittant ou en cachant la page (31/12/2026). */
+const ECART_MS = 30_000;
 /** Revisions we last saw from the server, per category. */
 const REV_KEY = "aniscroll:cloudRev";
 /** Les lignes (liste, historique) au dernier etat COMMUN avec le compte, et sa date. */
@@ -484,6 +486,41 @@ function writeRevs(patch: Record<string, number>): void {
   }
 }
 
+/**
+ * CE QUE LE COMPTE A DEJA (31/12/2026) : { categorie: [revision, empreinte] }. Une minute de visite
+ * renvoyait neuf fois des copies identiques : chaque page quittee envoyait, et celle d'apres
+ * recommencait quand la reponse n'avait pas pu etre lue. Jamais pour `badges`, que le serveur
+ * doit remesurer. Seuls les envois automatiques passent par ici : un choix explicite part toujours.
+ */
+const ENVOYE_KEY = "aniscroll:ici:cloudEnvoye";
+type Envoye = Partial<Record<DataKind, [number, string]>>;
+function empreinte(payload: unknown): string {
+  const s = JSON.stringify(payload);
+  let a = 0xdeadbeef, b = 0x41c6ce57;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    a = Math.imul(a ^ c, 2654435761);
+    b = Math.imul(b ^ c, 1597334677);
+  }
+  return `${s.length}.${(a >>> 0).toString(36)}.${(b >>> 0).toString(36)}`;
+}
+function noteEnvoye(copies: [DataKind, number, unknown][]): void {
+  if (!copies.length) return;
+  const next = readJson<Envoye>(ENVOYE_KEY) ?? {};
+  for (const [kind, rev, payload] of copies) if (kind !== "badges") next[kind] = [rev, empreinte(payload)];
+  try {
+    localStorage.setItem(ENVOYE_KEY, JSON.stringify(next));
+  } catch {
+    /* best-effort : au pire, un envoi de trop */
+  }
+}
+function dejaSurLeCompte(kind: DataKind): boolean {
+  const e = readJson<Envoye>(ENVOYE_KEY)?.[kind];
+  if (kind === "badges" || !e || e[0] !== readRevs()[kind]) return false;
+  const payload = readKind(kind);
+  return !!payload && empreinte(payload) === e[1];
+}
+
 const SIGNUP_KEY = "aniscroll:justSignedUp";
 /** L'inscription vient de réussir depuis ce navigateur : le premier pull ne
  *  posera pas la question « quelle copie garder ? » (cf. pullAll). */
@@ -739,6 +776,12 @@ async function doPull(options?: { force?: boolean }): Promise<PullResult> {
     mergedSincePull.add("prefs");
 
   writeRevs(nextRevs);
+  const pareilles: [DataKind, number, unknown][] = [];
+  for (const e of data ?? []) {
+    const ici = !e.same && nextRevs[e.kind] === e.rev ? readKind(e.kind) : null;
+    if (ici && sameData(ici, e.payload)) pareilles.push([e.kind, e.rev, ici]);
+  }
+  noteEnvoye(pareilles);
   /* Alignees sur le compte : c'est le nouvel etat commun. */
   for (const e of data ?? [])
     if (isRowKind(e.kind) && nextRevs[e.kind] != null && revs[e.kind] !== e.rev) writeBase(e.kind, e.payload, askedAt);
@@ -814,6 +857,7 @@ export async function pushKinds(kinds: DataKind[]): Promise<void> {
      croyait sauvegardée. Au moins une trace. */
   if (rejected?.length) console.warn(`[cloudSync] catégories refusées (trop lourdes ?) : ${rejected.join(", ")}`);
   writeRevs(revs ?? {});
+  noteEnvoye((Object.keys(entries) as DataKind[]).filter((k) => revs?.[k] != null && !rejected?.includes(k)).map((k) => [k, revs[k], entries[k]]));
   for (const k of Object.keys(ROWS) as RowKind[]) if (entries[k] && revs?.[k] != null) writeBase(k, entries[k], readAt);
   /* Parti : plus rien en attente, sauf ce qui a rebouge pendant l'envoi. Un
      refus (trop lourd) ne se retente pas a chaque chargement. */
@@ -846,6 +890,7 @@ export function pushAll(): Promise<void> {
 let pending = new Set<DataKind>();
 let timer: ReturnType<typeof setTimeout> | null = null;
 let stop: (() => void) | null = null;
+let dernierEnvoi = 0;
 
 function flush(leaving = false): void {
   if (timer) {
@@ -863,6 +908,15 @@ function flush(leaving = false): void {
  *  la derniere lecture si elle a moins de 5 min : la page n'a que le temps d'un
  *  envoi. */
 async function send(kinds: DataKind[], leaving: boolean): Promise<void> {
+  const deja = kinds.filter(dejaSurLeCompte);
+  if (deja.length) {
+    const dirty = readDirty();
+    deja.forEach((k) => delete dirty[k]);
+    writeDirty(dirty);
+    kinds = kinds.filter((k) => !deja.includes(k));
+    if (!kinds.length) return;
+  }
+  dernierEnvoi = Date.now();
   const age = Date.now() - lastPullAt;
   const stale =
     (kinds.includes("list") && age > (leaving ? REFRESH_MS : FRESH_MS)) ||
@@ -889,7 +943,7 @@ function mark(kind: DataKind): void {
   /* Un episode en cours marque toutes les secondes : la date a 5 s pres suffit. */
   if (now - (dirty[kind] ?? 0) > DEBOUNCE_MS) writeDirty({ ...dirty, [kind]: now });
   if (timer) clearTimeout(timer);
-  timer = setTimeout(() => flush(), DEBOUNCE_MS);
+  timer = setTimeout(() => flush(), Math.max(DEBOUNCE_MS, dernierEnvoi + ECART_MS - now));
 }
 
 /**
@@ -1040,6 +1094,7 @@ export function forget(): void {
     localStorage.removeItem(REV_KEY);
     localStorage.removeItem(BASE_KEY);
     localStorage.removeItem(DIRTY_KEY);
+    localStorage.removeItem(ENVOYE_KEY);
     // Les reglages gardes a part sont ceux de CE compte.
     localStorage.removeItem(A_PART_KEY);
     localStorage.removeItem(COMPTE_KEY);

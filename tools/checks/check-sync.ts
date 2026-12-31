@@ -15,6 +15,9 @@ const avance = (s: number) => (now += s * 1000);
 /* ── Le compte ── */
 const compte = new Map<string, { payload: any; rev: number; updatedAt: number }>();
 let lectures = 0, coupe = false, panne = false;
+/** Chaque envoi recu : ses categories. `perdue` : le serveur ecrit, la page n'a pas la reponse. */
+const envois: string[] = [];
+let perdue = false;
 /** `moderne` : le serveur qui ne renvoie pas le contenu d'une revision deja connue. */
 let moderne = true, demande = "", recus: Record<string, "plein" | "same"> = {}, pendant: (() => void) | null = null;
 const json = (v: any, ok = true) => ({ ok, status: ok ? 200 : 500, headers: { get: () => null }, json: async () => JSON.parse(JSON.stringify(v)) });
@@ -36,6 +39,7 @@ G.fetch = async (u: string, o?: any) => {
     return r;
   }
   const revs: any = {};
+  envois.push(Object.keys(JSON.parse(o.body).entries).sort().join());
   for (const [kind, envoi] of Object.entries<any>(JSON.parse(o.body).entries)) {
     const a = compte.get(kind);
     const payload = a && ["list", "recent", "progress"].includes(kind) ? mergeTimed(kind as any, a.payload, envoi) : envoi;
@@ -43,6 +47,7 @@ G.fetch = async (u: string, o?: any) => {
     compte.set(kind, { payload, rev: (a?.rev ?? 0) + 1, updatedAt: now });
     revs[kind] = compte.get(kind)!.rev;
   }
+  if (perdue) throw new TypeError("page fermee");
   return json({ revs });
 };
 
@@ -50,8 +55,8 @@ G.fetch = async (u: string, o?: any) => {
 class Stock { m = new Map<string, string>(); get length() { return this.m.size; } key(i: number) { return [...this.m.keys()][i] ?? null; } getItem(k: string) { return this.m.get(k) ?? null; } setItem(k: string, v: string) { this.m.set(k, String(v)); } removeItem(k: string) { this.m.delete(k); } }
 G.CustomEvent = class extends Event {}; G.StorageEvent = class extends Event {};
 let timers = new Map<number, () => void>();
-let tid = 0;
-G.setTimeout = ((f: () => void) => (timers.set(++tid, f), tid)) as any;
+let tid = 0, attente = 0;
+G.setTimeout = ((f: () => void, ms = 0) => ((attente = ms), timers.set(++tid, f), tid)) as any;
 G.clearTimeout = ((id: number) => void timers.delete(id)) as any;
 const repos = async () => { for (let i = 0; i < 40; i++) await Promise.resolve(); };
 
@@ -73,6 +78,10 @@ function appareil() {
   const ecris = (k: string, v: any, ev: string) => { entre(); local.setItem(k, JSON.stringify(v)); win.dispatchEvent(new Event(ev)); };
   return {
     local, mod,
+    async quitte() { entre(); win.dispatchEvent(new Event("pagehide")); await repos(); },
+    async cache() { entre(); doc.visibilityState = "hidden"; doc.dispatchEvent(new Event("visibilitychange")); await repos(); },
+    /** La page suivante du meme navigateur : meme stockage, module neuf. */
+    async recharge() { entre(); delete req.cache[chemin]; miens.clear(); const m = req(chemin); await m.pullAll().catch(() => {}); m.start(); await repos(); return miens.size; },
     async ouvre() { entre(); await mod.pullAll().catch(() => {}); mod.start(); await this.envoie(); },
     async envoie() { entre(); const dus = [...timers.values()]; timers.clear(); dus.forEach((f) => f()); await repos(); await repos(); },
     async revient() { entre(); doc.visibilityState = "visible"; doc.dispatchEvent(new Event("visibilitychange")); await repos(); await this.envoie(); },
@@ -283,10 +292,45 @@ async function revisions() {
   assert.deepEqual(lisRevisions("list:3,prefs:x,zzz:4,recent:-1,progress:7"), { list: 3, progress: 7 });
   assert.deepEqual([lisRevisions(undefined), lisRevisions(["list:1"])], [{}, {}], "sans parametre : tout, comme avant");
 }
+/** Le CPU de la synchro (31/12/2026) : rien d'identique ne repart, et pas plus d'un envoi par 30 s. */
+async function economies() {
+  const pc = appareil();
+  await pc.ouvre(); pc.pose(1); pc.vu("a"); pc.regle("aniscroll:accent", "rouge"); await pc.envoie();
+  let n = envois.length;
+  avance(60); pc.regle("aniscroll:accent", "rouge"); await pc.envoie();
+  assert.equal(envois.length, n, "un reglage repose a l'identique repart");
+  assert.equal(pc.local.getItem("aniscroll:cloudDirty"), null, "et il reste note en attente");
+  avance(60); pc.regle("aniscroll:accent", "bleu"); assert.equal(attente, 5000, "le premier changement part apres 5 s");
+  await pc.envoie(); assert.deepEqual(envois.slice(n), ["prefs"]);
+  // Dans la foulee : on attend le reste des 30 s, et tout part ensemble.
+  avance(4); pc.regle("aniscroll:accent", "vert"); assert.equal(attente, 26_000);
+  avance(10); pc.pose(2); assert.equal(attente, 16_000);
+  await pc.envoie(); assert.equal(envois.at(-1), "list,prefs"); n = envois.length;
+  // En quittant ou en cachant la page : tout de suite.
+  avance(2); pc.pose(3); await pc.quitte();
+  assert.equal(envois.length, n + 1, "quitter n'envoie pas"); assert.equal(surCompte(), "1,2,3");
+  avance(2); pc.pose(4); await pc.cache(); await pc.quitte();
+  assert.equal(envois.length, n + 2, "cacher puis quitter envoie deux fois"); assert.equal(surCompte(), "1,2,3,4");
+  // Les badges repartent toujours : le serveur les remesure.
+  const badge = () => { pc.local.setItem("aniscroll:badges", '{"x":1}'); G.window.dispatchEvent(new Event("aniscroll:badges:change")); };
+  badge(); await pc.envoie(); n = envois.length; badge(); await pc.envoie();
+  assert.deepEqual(envois.slice(n), ["badges"]);
+  // La page ferme avant la reponse : la suivante voit que le compte a deja tout.
+  avance(60); perdue = true; pc.regle("aniscroll:accent", "noir"); await pc.quitte(); perdue = false;
+  assert.equal(compte.get("prefs")!.payload["aniscroll:accent"], "noir"); n = envois.length;
+  avance(5); await pc.recharge(); await pc.envoie();
+  assert.ok(!envois.slice(n).some((e) => e.includes("prefs")), `renvoye pour rien : ${envois.slice(n)}`);
+  // Un autre appareil a ecrit entre-temps : notre changement part quand meme.
+  const tel = appareil(); avance(600); await tel.ouvre(); tel.regle("aniscroll:accent", "rose"); await tel.envoie();
+  avance(600); await pc.revient(); assert.equal(pc.local.getItem("aniscroll:accent"), "rose");
+  avance(60); pc.regle("aniscroll:accent", "noir"); await pc.envoie();
+  assert.equal(compte.get("prefs")!.payload["aniscroll:accent"], "noir", "revenir a une ancienne valeur n'est plus envoye");
+}
 async function tout() {
   await essai(); // serveur d'aujourd'hui
   compte.clear(); moderne = false; await essai(); // un serveur d'avant, qui ignore `revs`
   compte.clear(); moderne = true; await revisions();
+  compte.clear(); await economies();
   console.log("check-sync : OK");
 }
 tout().catch((e) => { console.error(e); process.exit(1); });

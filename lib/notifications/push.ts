@@ -189,6 +189,7 @@ const JOUR = 86_400_000;
 
 /** A chaque ouverture : iOS peut perdre un abonnement sans prevenir, on le refait. */
 export async function verifie(uid: string): Promise<void> {
+  sessionStorage.removeItem(COUPE);
   await reprends();
   const m = lis();
   if (!m || m.uid !== uid || !VAPID || !("PushManager" in window) || Notification.permission !== "granted") return;
@@ -197,12 +198,17 @@ export async function verifie(uid: string): Promise<void> {
   await inscrit(uid, true);
 }
 
+/** Deja coupe depuis que ce navigateur est ouvert : rien a redemander a chaque page. */
+const COUPE = "aniscroll:pushCoupe";
+
 /** Deconnecte pour de bon ? Une panne de reseau se presente pareil : on redemande. */
 export async function siDeconnecte(): Promise<void> {
   await reprends();
-  if (!lis()) return;
+  if (!lis() || sessionStorage.getItem(COUPE)) return;
   const r = await fetch("/api/auth/session").catch(() => null);
   if (!r?.ok) return;
   const s = await r.json().catch(() => null);
-  if (s && !s.user) await eteint(false);
+  if (!s || s.user) return;
+  await eteint(false);
+  sessionStorage.setItem(COUPE, "1");
 }

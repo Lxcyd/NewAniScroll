@@ -15,6 +15,7 @@ import Router, { useRouter } from "next/router";
 import RouteProgress from "@/components/shared/RouteProgress";
 import { SessionProvider, signOut, useSession } from "next-auth/react";
 import { publishSession } from "@/lib/auth/clientSession";
+import { noteSession } from "@/lib/auth/sessionOnglets";
 import { SkeletonTheme } from "react-loading-skeleton";
 import { SearchProvider, useSearch } from "@/lib/context/isOpenState";
 import { WatchPageProvider } from "@/lib/context/watchPageProvider";
@@ -189,6 +190,7 @@ function SessionBridge() {
     // Révoquée côté serveur (mot de passe changé ailleurs, 29/11/2026).
     if ((data as any)?.user?.revoked) void signOut({ redirect: false });
     publishSession(status, data);
+    if (status !== "loading") noteSession(data);
     if (status === "unauthenticated") {
       oublieListes();
       // Sans reseau, la session est illisible : ce n'est pas une deconnexion.
