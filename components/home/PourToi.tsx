@@ -9,7 +9,6 @@ import { usePropositions, type Proposition } from "@/lib/home/propositions";
 import { duree } from "@/lib/home/temps";
 import { useTranslatedText } from "@/lib/i18n/useTranslatedText";
 import { animeHref, watchHref } from "@/lib/prefs/clickTarget";
-import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
 import { fetchPreview, peekPreview, type PreviewData } from "@/lib/preview/previewStore";
 import Bloc from "./Bloc";
 import { couleur, Note, Titre, type Anime } from "./Cartes";
@@ -29,25 +28,16 @@ export function useApercu(id: number, actif: boolean): PreviewData | null {
   return d;
 }
 
-/** Une proposition, en grand : la raison, le titre, le resume, de quoi la lancer. */
+/** Une proposition, en grand : l'affiche, le titre, le resume, de quoi la lancer. */
 function Grande({ x, proche }: { x: Proposition; proche: boolean }) {
   const { t, i18n } = useTranslation();
-  const pref = useTitlePref();
   const images = useImages();
-  const { a, genre, source, ep } = x;
+  const { a, genre, ep } = x;
   const p = useApercu(a.id, proche);
   const resume = useTranslatedText(p?.description);
   const total = p?.episodes && p.duration ? p.episodes * p.duration : 0;
   const fond = p && (p.bannerImage || p.coverImage?.extraLarge);
   const affiche = a.coverImage ?? a.cover ?? p?.coverImage;
-  const titre = source && pickTitle(source.title, pref);
-  const raison = {
-    suite: () => t("home.recoFini", { titre }),
-    reco: () => t("home.recoAime", { titre }),
-    reprendre: () => t("home.recoArret", { num: ep - 1 }),
-    avoir: () => t("home.recoAvoir"),
-    saison: () => t("home.recoSaison"),
-  }[genre]();
   return (
     <article className="as-reco" data-genre={genre} style={{ backgroundColor: `color-mix(in srgb, ${p?.coverImage?.color || couleur(a)} 24%, #0c0d10)` }}>
       {images && fond && (
@@ -61,7 +51,6 @@ function Grande({ x, proche }: { x: Proposition; proche: boolean }) {
         )}
       </Link>
       <div className="as-reco-texte">
-        <small>{raison}</small>
         <h3>
           <Titre a={a} />
         </h3>

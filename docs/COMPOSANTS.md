@@ -304,15 +304,15 @@ variante, on l'ajoute au composant.
 - **Épisodes = cartes larges, séries = affiches.** « Tes amis regardent » montre des épisodes, « En cours » des affiches ; un épisode
   sorti et pas vu y passe devant, avec le point rose.
 - **La grande carte « Pour toi »** ([PourToi](../components/home/PourToi.tsx), choix : [propositions.ts](../lib/home/propositions.ts)) propose
-  la suite d'un anime fini, un conseil, un anime laissé en route ou un « À voir », et dit toujours pourquoi. Le réglage (Tout, La suite,
+  la suite d'un anime fini, un conseil, un anime laissé en route ou un « À voir ». **Aucune ligne n'explique pourquoi** (« Parce que tu as aimé… » retiré par Luc, 31/12/2026). Le réglage (Tout, La suite,
   Recommandés, À reprendre, À voir) reste sur l'appareil. **On passe d'une proposition à l'autre** en glissant (doigt, souris) ou par les
   flèches, une carte à la fois ; jamais d'un réglage à l'autre. Pas de bouton « Une autre ». **L'affiche est à gauche du texte** (Luc, 31/12/2026 : la bannière seule ne
-  suffit pas à reconnaître l'anime), le tout centré en hauteur sur PC ; au téléphone, à gauche de la raison et du titre, le résumé et les boutons dessous.
+  suffit pas à reconnaître l'anime), le tout centré en hauteur sur PC ; au téléphone, à gauche du titre, le résumé et les boutons dessous.
 - **« À reprendre »** : « En pause », et « En cours » sans épisode vu depuis 30 jours (`LACHE_JOURS`). Jamais les abandonnés.
 - **Des onglets seulement pour choisir** (Pour toi, Playlists, En ce moment, un ami), tous de la même hauteur. Ce qui est à toi et les sélections ont
   leur propre rangée. Onglet ou rangée vide : rien ne s'affiche. L'onglet choisi est retenu au retour.
 - **Tailles des cartes** : `--as-poster-l`, `--as-large-l`, `--as-tuile-l` en tête de [playlists.css](../styles/playlists.css) ; Luc les veut grandes. Playlists : **une seule ligne** de tuiles, jamais deux (Luc, 30/12/2026).
-- Aucune raison inventée. Sans compte ni liste, la carte dit « Parmi les mieux notés de la saison ».
+- Sans compte ni liste, « Pour toi » propose les mieux notés de la saison.
 - Les flèches ne sont que pour la souris ; au doigt, on fait glisser.
 - **Le grand carrousel tout en haut suit Hayase à l'identique, avec 3 animés de plus (8 au lieu de 5)** (Luc, 30/12/2026) : les 15 mieux notés
   de la saison, déjà sortis, avec une bannière ou une bande-annonce, dans l'ordre fixe de Hayase (`pickHeroRotation`, [index.tsx](../pages/en/index.tsx)).

@@ -792,8 +792,6 @@
     "tendancesSous": "Ce que tout le monde regarde",
     "aSuivre": "Épisode {{num}}, à suivre",
     "sorti": "Sorti {{quand}}",
-    "recoAime": "Parce que tu as aimé {{titre}}",
-    "recoSaison": "Parmi les mieux notés de la saison",
     "plusInfos": "Plus d'infos",
     "pourToi": "Pour toi",
     "pourToiOnglets": {
@@ -803,9 +801,6 @@
       "reprendre": "À reprendre",
       "avoir": "À voir"
     },
-    "recoFini": "Tu as fini {{titre}}",
-    "recoArret": "Tu t'es arrêté à l'épisode {{num}}",
-    "recoAvoir": "Dans ta liste « À voir »",
     "reprendreEp": "Reprendre l'épisode {{num}}"
   },
   "report": {

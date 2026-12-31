@@ -324,14 +324,12 @@
 .as-reco { position: relative; isolation: isolate; display: grid; grid-template-columns: 110px minmax(0, 1fr); align-content: end; gap: 10px 14px; min-height: 430px; padding: 16px; border-radius: 16px; overflow: hidden; background: #191b21; }
 .as-reco-fond { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; }
 .as-reco::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(0deg, #0c0d10f2 12%, #0c0d10a6 48%, #0c0d1000 78%); }
-/* L'affiche a gauche du texte (Luc, 31/12/2026). Au telephone : a gauche de la raison et du titre seulement, le reste dessous. */
-.as-reco-affiche { grid-row: 1 / span 2; align-self: end; aspect-ratio: 230 / 325; border-radius: 10px; overflow: hidden; box-shadow: 0 6px 24px #000a; -webkit-touch-callout: none; }
+/* L'affiche a gauche du texte (Luc, 31/12/2026). Au telephone : a gauche du titre seulement, le reste dessous. */
+.as-reco-affiche { align-self: end; aspect-ratio: 230 / 325; border-radius: 10px; overflow: hidden; box-shadow: 0 6px 24px #000a; -webkit-touch-callout: none; }
 .as-reco-affiche > img { width: 100%; height: 100%; object-fit: cover; }
 .as-reco-texte { display: contents; }
-.as-reco-texte > :is(small, h3) { grid-column: 2; }
-.as-reco-texte > small { align-self: end; }
+.as-reco-texte > h3 { grid-column: 2; align-self: center; }
 .as-reco-texte > :is(p, .as-boutons) { grid-column: 1 / -1; }
-.as-reco-texte > small { font-size: 16px; color: #e2e2e8; }
 .as-reco-texte h3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font: 700 28px/1.1 Outfit, sans-serif; color: #fff; }
 .as-rg-une { scroll-snap-type: x mandatory; scroll-padding-inline: var(--as-bord); }
 .as-rg-une > * { width: 100%; scroll-snap-align: start; scroll-snap-stop: always; }

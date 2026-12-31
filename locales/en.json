@@ -792,8 +792,6 @@
     "tendancesSous": "What everyone is watching",
     "aSuivre": "Episode {{num}}, up next",
     "sorti": "Out {{quand}}",
-    "recoAime": "Because you liked {{titre}}",
-    "recoSaison": "Among the best rated this season",
     "plusInfos": "More info",
     "pourToi": "For you",
     "pourToiOnglets": {
@@ -803,9 +801,6 @@
       "reprendre": "Pick back up",
       "avoir": "Planned"
     },
-    "recoFini": "You finished {{titre}}",
-    "recoArret": "You stopped at episode {{num}}",
-    "recoAvoir": "On your \"Planning\" list",
     "reprendreEp": "Resume episode {{num}}"
   },
   "report": {
