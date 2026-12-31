@@ -12,7 +12,7 @@ for (const p of cat) {
   for (const l of ["fr", "en"]) dit(p.nom[l] && p.phrase[l], `${p.cle} : texte ${l} manquant`);
   dit(/^[a-z0-9-]+$/.test(p.slug), `${p.cle} : adresse ${p.slug}`);
   const l = listes[p.cle] ?? [];
-  dit(l.length >= 5, `${p.cle} : ${l.length} animes`);
+  dit(l.length >= (p.famille === "univers" ? 2 : 5), `${p.cle} : ${l.length} animes`);
   dit(new Set(l).size === l.length, `${p.cle} : anime en double`);
   for (const id of l) dit(animes[id]?.cover && animes[id]?.title?.romaji, `${p.cle} : anime ${id} incomplet`);
 }

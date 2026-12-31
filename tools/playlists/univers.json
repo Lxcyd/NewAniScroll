@@ -339,6 +339,40 @@
   "animes": [530, 740, 531, 2937, 532, 997, 1239, 3076, 1240, 1278, 996, 14751, 21462, 103713, 103712, 148149, 160850]
  },
  {
+  "cle": "steinsgate",
+  "slug": "steins-gate",
+  "famille": "univers",
+  "nom": {
+   "fr": "Steins;Gate",
+   "en": "Steins;Gate"
+  },
+  "phrase": {
+   "fr": "Un micro-ondes, des SMS vers le passé et le prix à payer.",
+   "en": "A microwave, texts to the past and the price to pay."
+  },
+  "image": "https://image.tmdb.org/t/p/original/djwcBJXyrB9uW2CUEOJulOO80WP.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/7GEZnpbAgtPr7MeZ04i7HtiLvl3.png",
+  "clair": true,
+  "animes": [9253, 10863, 11577, 20907, 21624, 21127, 104174]
+ },
+ {
+  "cle": "kaguya",
+  "slug": "kaguya-sama-love-is-war",
+  "famille": "univers",
+  "nom": {
+   "fr": "Kaguya-sama: Love Is War",
+   "en": "Kaguya-sama: Love Is War"
+  },
+  "phrase": {
+   "fr": "Deux génies amoureux, et aucun ne veut l’avouer.",
+   "en": "Two geniuses in love, and neither will admit it."
+  },
+  "image": "https://image.tmdb.org/t/p/original/liR8ghAr9Ob1kExlvMGY7F10fSS.jpg",
+  "zone": [0.05, 0.2, 0.8],
+  "logo": "https://image.tmdb.org/t/p/original/56munppXDVJXSBt1GcttOrKMKnH.png",
+  "animes": [101921, 112641, 125368, 125367, 151384, 194884]
+ },
+ {
   "cle": "tokyorev",
   "slug": "tokyo-revengers",
   "famille": "univers",
@@ -377,6 +411,22 @@
   "animes": [108465, 127720, 141534, 146065, 166873, 178789]
  },
  {
+  "cle": "assclass",
+  "slug": "assassination-classroom",
+  "famille": "univers",
+  "nom": {
+   "fr": "Assassination Classroom",
+   "en": "Assassination Classroom"
+  },
+  "phrase": {
+   "fr": "La classe E doit tuer son professeur, le meilleur qu’elle ait eu.",
+   "en": "Class E must kill its teacher, the best it ever had."
+  },
+  "image": "https://w.wallhaven.cc/full/lq/wallhaven-lqwo8p.png",
+  "logo": "https://image.tmdb.org/t/p/original/9ioGkXrT1mNRY3QfSXHrmp6f9pQ.png",
+  "animes": [21303, 20755, 21170, 21678, 101102, 198373]
+ },
+ {
   "cle": "foodwars",
   "slug": "food-wars",
   "famille": "univers",
@@ -391,6 +441,22 @@
   "image": "https://image.tmdb.org/t/p/original/8vuwZBH143HODfQgVMBrOvvQmNM.jpg",
   "logo": "https://image.tmdb.org/t/p/original/9Lh4zpeDHJD3ZW6SdARrqJuMqGo.png",
   "animes": [20923, 21691, 21518, 98702, 99255, 100773, 101924, 109963, 114043]
+ },
+ {
+  "cle": "noragami",
+  "slug": "noragami",
+  "famille": "univers",
+  "nom": {
+   "fr": "Noragami",
+   "en": "Noragami"
+  },
+  "phrase": {
+   "fr": "Yato, dieu sans temple, prêt à tout pour cinq yens.",
+   "en": "Yato, a god without a shrine, ready to do anything for five yen."
+  },
+  "image": "https://image.tmdb.org/t/p/original/vjPd9DpFnN3TbinvtwrqNIlVLhd.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/vxhNbXPyiGCtrN58zE6g9HO0W6e.png",
+  "animes": [20447, 20494, 100716, 21128, 119941]
  },
  {
   "cle": "fireforce",
@@ -446,6 +512,54 @@
   "animes": [20920, 21660, 21676, 101166, 101167, 112125, 112124, 127368, 129196, 155211, 170732]
  },
  {
+  "cle": "abyss",
+  "slug": "made-in-abyss",
+  "famille": "univers",
+  "nom": {
+   "fr": "Made in Abyss",
+   "en": "Made in Abyss"
+  },
+  "phrase": {
+   "fr": "Riko et Reg descendent, et personne ne remonte indemne.",
+   "en": "Riko and Reg go down, and no one comes back unharmed."
+  },
+  "image": "https://image.tmdb.org/t/p/original/en83hjWRJzzolLiXh92VTj8juIY.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/jwjud4Xz2CXCARBEc5m59sPtBwB.png",
+  "animes": [97986, 101343, 101344, 100643, 114745, 160275]
+ },
+ {
+  "cle": "oregairu",
+  "slug": "my-teen-romantic-comedy-snafu",
+  "famille": "univers",
+  "nom": {
+   "fr": "My Teen Romantic Comedy SNAFU",
+   "en": "My Teen Romantic Comedy SNAFU"
+  },
+  "phrase": {
+   "fr": "Hachiman, Yukino et Yui au club des volontaires.",
+   "en": "Hachiman, Yukino and Yui in the Service Club."
+  },
+  "image": "https://image.tmdb.org/t/p/original/5ia24vgulII71sBivGTjtnWCOcz.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/4s8CLAjEuaT86ygyBET5DCpQz3S.png",
+  "animes": [14813, 18753, 20698, 21769, 108489, 128643]
+ },
+ {
+  "cle": "aobuta",
+  "slug": "rascal-does-not-dream",
+  "famille": "univers",
+  "nom": {
+   "fr": "Rascal Does Not Dream",
+   "en": "Rascal Does Not Dream"
+  },
+  "phrase": {
+   "fr": "Sakuta, Mai et le syndrome de l’adolescence : la série et les films.",
+   "en": "Sakuta, Mai and Adolescence Syndrome: the series and the films."
+  },
+  "image": "https://image.tmdb.org/t/p/original/5J4f4XDeRg7c7bHcXK26e1gkb0t.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/p4z7VC61dltNqw58BiiaDq2IbI0.png",
+  "animes": [101291, 104157, 154967, 161474, 171046, 199340]
+ },
+ {
   "cle": "kuroko",
   "slug": "kurokos-basket",
   "famille": "univers",
@@ -460,6 +574,57 @@
   "image": "https://image.tmdb.org/t/p/original/1J4ZeOmfHkA221qo4Tuj66HCSF6.jpg",
   "logo": "https://image.tmdb.org/t/p/original/vAZgBhr0QeR4JruKPh6aW6gQoSz.png",
   "animes": [11771, 16916, 16894, 19669, 20603, 20725, 102093, 102836, 102839, 21377]
+ },
+ {
+  "cle": "psychopass",
+  "slug": "psycho-pass",
+  "famille": "univers",
+  "nom": {
+   "fr": "Psycho-Pass",
+   "en": "Psycho-Pass"
+  },
+  "phrase": {
+   "fr": "Le système Sibyl juge les crimes avant qu’ils n’arrivent.",
+   "en": "The Sibyl System judges crimes before they happen."
+  },
+  "image": "https://image.tmdb.org/t/p/original/yN2QpasWUb0QdUcV3UrkpGkCvYV.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/qif5KoVIdfbRbjTWBBf5aJlj0F3.png",
+  "animes": [13601, 20513, 20514, 102649, 104382, 104990, 108307, 113917, 153687]
+ },
+ {
+  "cle": "kon",
+  "slug": "k-on",
+  "famille": "univers",
+  "nom": {
+   "fr": "K-ON!",
+   "en": "K-ON!"
+  },
+  "phrase": {
+   "fr": "Du thé, des gâteaux et un peu de musique.",
+   "en": "Tea, cakes and a little music."
+  },
+  "image": "https://image.tmdb.org/t/p/original/cTOgkQSIdf5onKaiwYkW5tUkoe3.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/utEX4ko4ZyeNAEDNPRCIyQyASPm.png",
+  "animes": [5680, 7017, 6862, 7791, 9203, 9734, 9617]
+ },
+ {
+  "cle": "clannad",
+  "slug": "clannad",
+  "famille": "univers",
+  "nom": {
+   "fr": "Clannad",
+   "en": "Clannad"
+  },
+  "phrase": {
+   "fr": "Tomoya et Nagisa, jusqu’à After Story.",
+   "en": "Tomoya and Nagisa, all the way to After Story."
+  },
+  "image": "https://image.tmdb.org/t/p/original/iYxp1mzewkaC90IpD8IjQ69KEHh.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/4y8COPgQNfhkGBWlzLKdhwtFmMA.png",
+  "garde": [
+   [0, 0, 1, 0.62]
+  ],
+  "animes": [1723, 2167, 4059, 4181, 6351]
  },
  {
   "cle": "kanokari",
@@ -478,6 +643,70 @@
   "animes": [113813, 124410, 154745, 179344, 199029]
  },
  {
+  "cle": "madoka",
+  "slug": "puella-magi-madoka-magica",
+  "famille": "univers",
+  "nom": {
+   "fr": "Puella Magi Madoka Magica",
+   "en": "Puella Magi Madoka Magica"
+  },
+  "phrase": {
+   "fr": "La série, les films et Magia Record.",
+   "en": "The series, the films and Magia Record."
+  },
+  "image": "https://w.wallhaven.cc/full/72/wallhaven-72k58v.png",
+  "logo": "https://image.tmdb.org/t/p/original/lV2TF6fpofNcGxoyxsXnP77rouZ.png",
+  "animes": [9756, 11977, 11979, 11981, 101090, 104051, 117002, 136080, 133007]
+ },
+ {
+  "cle": "durarara",
+  "slug": "durarara",
+  "famille": "univers",
+  "nom": {
+   "fr": "Durarara!!",
+   "en": "Durarara!!"
+  },
+  "phrase": {
+   "fr": "Ikebukuro, ses gangs et sa motarde sans tête.",
+   "en": "Ikebukuro, its gangs and its headless rider."
+  },
+  "image": "https://image.tmdb.org/t/p/original/kH9iK6krt0VBwAv5xbsYyhn8AW5.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/7NzhRtYvU0XBVZInW993xWkub0l.png",
+  "animes": [6746, 8408, 20652, 21068, 20879, 21331, 20880, 21695]
+ },
+ {
+  "cle": "gurren",
+  "slug": "gurren-lagann",
+  "famille": "univers",
+  "nom": {
+   "fr": "Gurren Lagann",
+   "en": "Gurren Lagann"
+  },
+  "phrase": {
+   "fr": "Simon, Kamina et une foreuse qui perce le ciel.",
+   "en": "Simon, Kamina and a drill that will pierce the heavens."
+  },
+  "image": "https://image.tmdb.org/t/p/original/la3G4VRIVcryxNmxU1YYTZcy9fL.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/4ccwv6H8cjeOPCnvliIkh0dMHJj.png",
+  "animes": [2001, 4705, 4107, 5947, 4565, 8348]
+ },
+ {
+  "cle": "index",
+  "slug": "a-certain-magical-index",
+  "famille": "univers",
+  "nom": {
+   "fr": "A Certain Magical Index",
+   "en": "A Certain Magical Index"
+  },
+  "phrase": {
+   "fr": "La Cité académique au complet : Index, Railgun et Accelerator.",
+   "en": "All of Academy City: Index, Railgun and Accelerator."
+  },
+  "image": "https://image.tmdb.org/t/p/original/rAC69YkmJ46vl7b1HmrH0NFHUkA.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/2fiVqkiPfPHP6EWxYxx7NP91Q1d.png",
+  "animes": [4654, 5955, 6213, 9047, 8937, 10249, 11743, 16049, 100185, 107692, 104463, 112031, 104462, 186742]
+ },
+ {
   "cle": "blackbutler",
   "slug": "black-butler",
   "famille": "univers",
@@ -494,6 +723,22 @@
   "animes": [4898, 6793, 6707, 9136, 20606, 20670, 21425, 166715, 179054]
  },
  {
+  "cle": "danganronpa",
+  "slug": "danganronpa",
+  "famille": "univers",
+  "nom": {
+   "fr": "Danganronpa",
+   "en": "Danganronpa"
+  },
+  "phrase": {
+   "fr": "L’académie du Pic de l’Espoir et les procès de Monokuma.",
+   "en": "Hope’s Peak Academy and Monokuma’s class trials."
+  },
+  "image": "https://image.tmdb.org/t/p/original/eAj5C3Sb4LCQReg3LMCnJ2wh45T.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/qd8NY1xgQoSs5hYwoFPzWGyZXAu.png",
+  "animes": [16592, 21509, 21825, 97672, 98153]
+ },
+ {
   "cle": "berserk",
   "slug": "berserk",
   "famille": "univers",
@@ -508,6 +753,39 @@
   "image": "https://image.tmdb.org/t/p/original/bXi8lEPppxvtNFDkgIw7nj19psC.jpg",
   "logo": "https://image.tmdb.org/t/p/original/s7Cmemu0wt1aXbr3hjuE5Pld0KX.png",
   "animes": [33, 10218, 12113, 12115, 21560, 97643, 155011]
+ },
+ {
+  "cle": "higurashi",
+  "slug": "higurashi",
+  "famille": "univers",
+  "nom": {
+   "fr": "Higurashi",
+   "en": "Higurashi"
+  },
+  "phrase": {
+   "fr": "Hinamizawa, juin 1983, encore et encore.",
+   "en": "Hinamizawa, June 1983, over and over."
+  },
+  "image": "https://image.tmdb.org/t/p/original/uohEQr4Hk7I3bBk3eYq3o2Wga4D.jpg",
+  "zone": [0.02, 0, 0.88],
+  "logo": "https://image.tmdb.org/t/p/original/9sPLFlFK0CM8v1kdmKYhP5UprMD.svg",
+  "animes": [934, 1889, 2899, 3652, 10491, 16700, 114446, 131149]
+ },
+ {
+  "cle": "free",
+  "slug": "free",
+  "famille": "univers",
+  "nom": {
+   "fr": "Free!",
+   "en": "Free!"
+  },
+  "phrase": {
+   "fr": "Haruka, Makoto, Rin et l’appel de l’eau.",
+   "en": "Haruka, Makoto, Rin and the call of the water."
+  },
+  "image": "https://image.tmdb.org/t/p/original/t7X88wWbp5MeCpUHVWwCuwGWF3q.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/iYpmxXw4Ijcbsd3eFJwOsbfGdrS.png",
+  "animes": [18507, 20614, 21091, 21158, 98495, 98496, 98497, 101117, 103588, 107202, 107203, 133124]
  },
  {
   "cle": "gits",
@@ -544,6 +822,22 @@
   "zone": [0.08, 0.16, 0.84],
   "logo": "https://image.tmdb.org/t/p/original/qlJ4cCqnHNs8cPEZDlM67RwZIFQ.png",
   "animes": [263, 264, 265, 5258, 19647]
+ },
+ {
+  "cle": "yurucamp",
+  "slug": "laid-back-camp",
+  "famille": "univers",
+  "nom": {
+   "fr": "Laid-Back Camp",
+   "en": "Laid-Back Camp"
+  },
+  "phrase": {
+   "fr": "Une tente, un feu, le mont Fuji.",
+   "en": "A tent, a campfire, Mount Fuji."
+  },
+  "image": "https://image.tmdb.org/t/p/original/bMWVzjnhahmJhWJbQGDHDOfD0rp.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/a8ig4UyJo54Vb6VQs7leLbemmn7.png",
+  "animes": [98444, 101206, 104459, 134413, 104460, 155908, 177007]
  },
  {
   "cle": "goldenkamuy",
@@ -609,6 +903,22 @@
   "image": "https://image.tmdb.org/t/p/original/tjIs0HY8OFIhlLnIeazL9eOPEpc.jpg",
   "logo": "https://image.tmdb.org/t/p/original/3ilyf6bfJLkRcsjPV5OqyK0D9nS.png",
   "animes": [185, 186, 822, 187, 821, 18, 3931, 5228, 15059, 19613, 20842, 20990, 21289, 132634]
+ },
+ {
+  "cle": "natsume",
+  "slug": "natsumes-book-of-friends",
+  "famille": "univers",
+  "nom": {
+   "fr": "Le Pacte des Yokai",
+   "en": "Natsume’s Book of Friends"
+  },
+  "phrase": {
+   "fr": "Natsume rend leur nom aux yokai, un par un.",
+   "en": "Natsume gives the yokai their names back, one by one."
+  },
+  "image": "https://image.tmdb.org/t/p/original/6XAxefzWd85870YsKDxQbKY10Jd.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/47kLsyoZzaRjsrVAk2NdHqIKuVX.png",
+  "animes": [4081, 5300, 10379, 11665, 20478, 21710, 99363, 97983, 100283, 100268, 124132, 166611, 184762]
  },
  {
   "cle": "kenshin",
@@ -916,5 +1226,715 @@
   "zone": [0, 0.05, 0.9],
   "logo": "https://image.tmdb.org/t/p/original/njxcMoizy5vstTcBK9Sm4BnYaZB.png",
   "animes": [12031, 17389, 113108, 140350, 155227, 190840]
+ },
+ {
+  "cle": "datealive",
+  "slug": "date-a-live",
+  "famille": "univers",
+  "nom": {
+   "fr": "Date A Live",
+   "en": "Date A Live"
+  },
+  "phrase": {
+   "fr": "Pour sauver le monde, il faut séduire les Esprits.",
+   "en": "To save the world, you have to date the Spirits."
+  },
+  "image": "https://image.tmdb.org/t/p/original/lyam6zw2aNwSM6h6sn0wTLgygj6.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/n2SCkC1bU4cPsGoZGEbKURGroT8.png",
+  "garde": [
+   [0, 0.66, 1, 1]
+  ],
+  "animes": [15583, 17641, 19163, 20767, 20741, 100722, 116605, 151380]
+ },
+ {
+  "cle": "mahouka",
+  "slug": "the-irregular-at-magic-high-school",
+  "famille": "univers",
+  "nom": {
+   "fr": "The Irregular at Magic High School",
+   "en": "The Irregular at Magic High School"
+  },
+  "phrase": {
+   "fr": "Tatsuya et Miyuki, au lycée où la magie est une science.",
+   "en": "Tatsuya and Miyuki, at the school where magic is a science."
+  },
+  "image": "https://image.tmdb.org/t/p/original/3MRAWjnZG0G3peY5zlEbVt77Ox6.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/tK4F1w52DDEZs4imUXOTSYQJId4.png",
+  "animes": [20458, 21684, 112300, 130389, 143271, 178707]
+ },
+ {
+  "cle": "frieren",
+  "slug": "frieren",
+  "famille": "univers",
+  "nom": {
+   "fr": "Frieren",
+   "en": "Frieren"
+  },
+  "phrase": {
+   "fr": "L’elfe qui a vaincu le roi démon apprend à connaître les humains.",
+   "en": "The elf who beat the Demon King learns to know humans."
+  },
+  "image": "https://image.tmdb.org/t/p/original/frYmB0ubnWWXObFIxpGyWYouqCt.jpg",
+  "zone": [0.1, 0.12, 0.88],
+  "logo": "https://image.tmdb.org/t/p/original/7qHuu83H2bw3oh3iKbjLJGoLWnY.png",
+  "animes": [154587, 182255]
+ },
+ {
+  "cle": "apothicaire",
+  "slug": "the-apothecary-diaries",
+  "famille": "univers",
+  "nom": {
+   "fr": "Les Carnets de l’apothicaire",
+   "en": "The Apothecary Diaries"
+  },
+  "phrase": {
+   "fr": "Mao Mao, les poisons et les secrets de la cour impériale.",
+   "en": "Maomao, poisons and the secrets of the imperial court."
+  },
+  "image": "https://image.tmdb.org/t/p/original/lJuQBW4w1x6NgD514xDPqZ2Lbpz.jpg",
+  "logo": {
+   "fr": "https://image.tmdb.org/t/p/original/47whhPluUlhasYlTPyBB4LDo0yk.png",
+   "en": "https://image.tmdb.org/t/p/original/6JpmIe9cJcbG6hecyN6ml8AG6RC.png"
+  },
+  "animes": [161645, 176301, 195516, 200929]
+ },
+ {
+  "cle": "soloing",
+  "slug": "solo-leveling",
+  "famille": "univers",
+  "nom": {
+   "fr": "Solo Leveling",
+   "en": "Solo Leveling"
+  },
+  "phrase": {
+   "fr": "Du chasseur le plus faible au Monarque des ombres.",
+   "en": "From the weakest hunter to the Shadow Monarch."
+  },
+  "image": "https://image.tmdb.org/t/p/original/qanL26nbrKNWIDk7rNYS1lOwzgx.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/4CcPZUV1jIzDQ1yG5Amg9j7lyoW.png",
+  "animes": [151807, 184694, 176496]
+ },
+ {
+  "cle": "bluelock",
+  "slug": "blue-lock",
+  "famille": "univers",
+  "nom": {
+   "fr": "Blue Lock",
+   "en": "Blue Lock"
+  },
+  "phrase": {
+   "fr": "Trois cents attaquants, une seule place de numéro un.",
+   "en": "Three hundred strikers, one spot at the top."
+  },
+  "image": "https://image.tmdb.org/t/p/original/seMRyWVwIVBWbC9xaMzDMZJ8fUH.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/5KPRg7SnMG4NUIlSbNhqZkE5Kfb.png",
+  "animes": [137822, 163147, 176317, 163146]
+ },
+ {
+  "cle": "dandadan",
+  "slug": "dandadan",
+  "famille": "univers",
+  "nom": {
+   "fr": "Dandadan",
+   "en": "Dandadan"
+  },
+  "phrase": {
+   "fr": "Momo croit aux fantômes, Okarun aux extraterrestres : tout existe.",
+   "en": "Momo believes in ghosts, Okarun in aliens: it’s all real."
+  },
+  "image": "https://image.tmdb.org/t/p/original/nCzwCX1yZVTmvinoBuJGi7pt5vN.jpg",
+  "zone": [0.05, 0, 0.9],
+  "logo": "https://image.tmdb.org/t/p/original/gGVO3bPGiPEUOggYqwaSWmqKZdb.png",
+  "animes": [171018, 185660]
+ },
+ {
+  "cle": "cote",
+  "slug": "classroom-of-the-elite",
+  "famille": "univers",
+  "nom": {
+   "fr": "Classroom of the Elite",
+   "en": "Classroom of the Elite"
+  },
+  "phrase": {
+   "fr": "Ayanokoji cache son jeu dans le lycée le plus impitoyable.",
+   "en": "Ayanokoji hides his hand in the most ruthless school."
+  },
+  "image": "https://image.tmdb.org/t/p/original/gT1kV1uteYTObWRHqjMlXHGZsPl.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/498mpf7DuhKW1wVKQfXuclMy5GP.png",
+  "animes": [98659, 145545, 146066, 180745]
+ },
+ {
+  "cle": "vinland",
+  "slug": "vinland-saga",
+  "famille": "univers",
+  "nom": {
+   "fr": "Vinland Saga",
+   "en": "Vinland Saga"
+  },
+  "phrase": {
+   "fr": "Thorfinn, de la vengeance à une terre sans guerre.",
+   "en": "Thorfinn, from revenge to a land without war."
+  },
+  "image": "https://image.tmdb.org/t/p/original/sPN7Ylc7swmyukJeQBNcRAl9usS.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/3gRatXdgLfzYU9q9WRwuQaIvpGQ.png",
+  "animes": [101348, 136430]
+ },
+ {
+  "cle": "shieldhero",
+  "slug": "the-rising-of-the-shield-hero",
+  "famille": "univers",
+  "nom": {
+   "fr": "The Rising of the Shield Hero",
+   "en": "The Rising of the Shield Hero"
+  },
+  "phrase": {
+   "fr": "Trahi par tous, Naofumi se relève avec un simple bouclier.",
+   "en": "Betrayed by all, Naofumi rises with only a shield."
+  },
+  "image": "https://image.tmdb.org/t/p/original/1KEfzIbjBj18dIaSq33ClSRIhSX.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/z70hnNCbSaI9cNuTGI3iOLQ37mn.png",
+  "animes": [99263, 111321, 111322, 173780]
+ },
+ {
+  "cle": "oshinoko",
+  "slug": "oshi-no-ko",
+  "famille": "univers",
+  "nom": {
+   "fr": "Oshi no Ko",
+   "en": "Oshi no Ko"
+  },
+  "phrase": {
+   "fr": "Aqua, Ruby et l’envers du monde des idoles.",
+   "en": "Aqua, Ruby and the dark side of show business."
+  },
+  "image": "https://image.tmdb.org/t/p/original/tRUwLWPZD87o8VoahjpFWf6NQM.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/lxzrNYYgM51CtUAeXWzF5OMxiCF.png",
+  "animes": [150672, 166531, 182587]
+ },
+ {
+  "cle": "mob",
+  "slug": "mob-psycho-100",
+  "famille": "univers",
+  "nom": {
+   "fr": "Mob Psycho 100",
+   "en": "Mob Psycho 100"
+  },
+  "phrase": {
+   "fr": "Mob garde ses émotions pour lui, jusqu’à 100 %.",
+   "en": "Mob bottles up his emotions, until he hits 100%."
+  },
+  "image": "https://image.tmdb.org/t/p/original/i314aLh8nWdoov0Tk7nEg5zTIhS.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/nH2KsyLFAj9hB0VZYVhpPkFeKPD.png",
+  "animes": [21507, 100353, 101338, 109819, 140439]
+ },
+ {
+  "cle": "neverland",
+  "slug": "the-promised-neverland",
+  "famille": "univers",
+  "nom": {
+   "fr": "The Promised Neverland",
+   "en": "The Promised Neverland"
+  },
+  "phrase": {
+   "fr": "Emma, Norman et Ray doivent fuir l’orphelinat.",
+   "en": "Emma, Norman and Ray must escape the orphanage."
+  },
+  "image": "https://image.tmdb.org/t/p/original/8q9m5uvdWdqDvDbKiiC90a4IyWe.jpg",
+  "zone": [0, 0.05, 0.95],
+  "logo": "https://image.tmdb.org/t/p/original/o4dhM6xk4Ux7Z3FqtSiZdyeRsyC.png",
+  "animes": [101759, 108725]
+ },
+ {
+  "cle": "quintuplets",
+  "slug": "the-quintessential-quintuplets",
+  "famille": "univers",
+  "nom": {
+   "fr": "The Quintessential Quintuplets",
+   "en": "The Quintessential Quintuplets"
+  },
+  "phrase": {
+   "fr": "Cinq sœurs, un professeur, et une seule future mariée.",
+   "en": "Five sisters, one tutor and only one future bride."
+  },
+  "image": "https://image.tmdb.org/t/p/original/7qr9qMBU6CmFo2HksfzH9HGP4bA.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/8QnRx7nD83S6uVJylQYmPHVUsDF.png",
+  "animes": [103572, 109261, 131520, 163327]
+ },
+ {
+  "cle": "hellsparadise",
+  "slug": "hells-paradise",
+  "famille": "univers",
+  "nom": {
+   "fr": "Hell’s Paradise",
+   "en": "Hell’s Paradise"
+  },
+  "phrase": {
+   "fr": "Gabimaru cherche l’élixir de vie sur une île mortelle.",
+   "en": "Gabimaru seeks the elixir of life on a deadly island."
+  },
+  "image": "https://image.tmdb.org/t/p/original/ay3hAoiqmr2eCWEm3bqCj2AIYhR.jpg",
+  "zone": [0.1, 0.14, 0.86],
+  "logo": "https://image.tmdb.org/t/p/original/12gap9DNVqPvhwrAoa6W4mJj1Po.png",
+  "animes": [128893, 166613]
+ },
+ {
+  "cle": "kaiju",
+  "slug": "kaiju-no-8",
+  "famille": "univers",
+  "nom": {
+   "fr": "Kaiju No. 8",
+   "en": "Kaiju No. 8"
+  },
+  "phrase": {
+   "fr": "Kafka chasse les monstres, et il en est devenu un.",
+   "en": "Kafka hunts monsters, and he has become one."
+  },
+  "image": "https://image.tmdb.org/t/p/original/gjeCeQ4pb4fKdbeh54neqvr6VbG.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/8dryP0b3CtDGF2GUk748gwBCxuj.png",
+  "animes": [153288, 179998, 179999, 178754, 204431]
+ },
+ {
+  "cle": "mashle",
+  "slug": "mashle",
+  "famille": "univers",
+  "nom": {
+   "fr": "Mashle",
+   "en": "Mashle"
+  },
+  "phrase": {
+   "fr": "Dans un monde de magie, Mash n’a que ses muscles.",
+   "en": "In a world of magic, Mash only has his muscles."
+  },
+  "image": "https://image.tmdb.org/t/p/original/kTZueHe2J968j6qK55ysUklNMhV.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/f1iybcTUUU0QnPwvFjJvChxss6b.png",
+  "animes": [151801, 166610]
+ },
+ {
+  "cle": "sakamoto",
+  "slug": "sakamoto-days",
+  "famille": "univers",
+  "nom": {
+   "fr": "Sakamoto Days",
+   "en": "Sakamoto Days"
+  },
+  "phrase": {
+   "fr": "Le plus grand des tueurs tient désormais une supérette.",
+   "en": "The greatest hitman now runs a corner shop."
+  },
+  "image": "https://image.tmdb.org/t/p/original/tjJHUQF4QrVU4ULxrBnXiRl7FP7.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/3DutAMNwLNi7dwxh8T99IUUfat5.png",
+  "animes": [177709, 184237]
+ },
+ {
+  "cle": "windbreaker",
+  "slug": "wind-breaker",
+  "famille": "univers",
+  "nom": {
+   "fr": "Wind Breaker",
+   "en": "Wind Breaker"
+  },
+  "phrase": {
+   "fr": "Les voyous de Furin protègent leur ville à coups de poing.",
+   "en": "Furin’s delinquents protect their town with their fists."
+  },
+  "image": "https://image.tmdb.org/t/p/original/czrAvoN103RYYX8lhkZPs2zgnkl.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/5K4ZpUpqMOq9U0DHjMIxzfxVJkO.png",
+  "animes": [163270, 178680]
+ },
+ {
+  "cle": "eminence",
+  "slug": "the-eminence-in-shadow",
+  "famille": "univers",
+  "nom": {
+   "fr": "The Eminence in Shadow",
+   "en": "The Eminence in Shadow"
+  },
+  "phrase": {
+   "fr": "Cid joue au maître de l’ombre, sans savoir que tout est vrai.",
+   "en": "Cid plays the mastermind, unaware that it’s all real."
+  },
+  "image": "https://image.tmdb.org/t/p/original/z4QSEdTHzxdjc7k5QuxKg8Iwegv.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/7QOjpeoEvit56UEkTluVsYmO17z.png",
+  "animes": [130298, 161964]
+ },
+ {
+  "cle": "horimiya",
+  "slug": "horimiya",
+  "famille": "univers",
+  "nom": {
+   "fr": "Horimiya",
+   "en": "Horimiya"
+  },
+  "phrase": {
+   "fr": "Hori et Miyamura, deux élèves que personne ne connaît vraiment.",
+   "en": "Hori and Miyamura, two students no one really knows."
+  },
+  "image": "https://image.tmdb.org/t/p/original/iAvSplFXsPoVVvzyNQuw2wWQDzU.jpg",
+  "zone": [0, 0.1, 0.9],
+  "logo": "https://image.tmdb.org/t/p/original/7x0ezrWgpaFZHV5PbMvxQnQzmyq.png",
+  "animes": [14753, 124080, 163132]
+ },
+ {
+  "cle": "dressup",
+  "slug": "my-dress-up-darling",
+  "famille": "univers",
+  "nom": {
+   "fr": "My Dress-Up Darling",
+   "en": "My Dress-Up Darling"
+  },
+  "phrase": {
+   "fr": "Marine rêve de cosplay, Gojo sait coudre.",
+   "en": "Marin dreams of cosplay, and Gojo can sew."
+  },
+  "image": "https://image.tmdb.org/t/p/original/ud9r608Qt4KVqlH39jHfWkAFAn5.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/hLSAYKSbDqj4kkPNamBOTt5alD5.png",
+  "animes": [132405, 154768]
+ },
+ {
+  "cle": "fruits",
+  "slug": "fruits-basket",
+  "famille": "univers",
+  "nom": {
+   "fr": "Fruits Basket",
+   "en": "Fruits Basket"
+  },
+  "phrase": {
+   "fr": "Tohru et la malédiction de la famille Soma.",
+   "en": "Tohru and the curse of the Soma family."
+  },
+  "image": "https://image.tmdb.org/t/p/original/7gmJU3jCBAsanNSORcC4fVbuvXm.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/4p7bJ09qRGF665NUpJG9L6gELiT.png",
+  "animes": [120, 105334, 111762, 124194, 136192]
+ },
+ {
+  "cle": "kakegurui",
+  "slug": "kakegurui",
+  "famille": "univers",
+  "nom": {
+   "fr": "Kakegurui",
+   "en": "Kakegurui"
+  },
+  "phrase": {
+   "fr": "Au lycée Hyakkao, Yumeko parie pour le frisson.",
+   "en": "At Hyakkaou Academy, Yumeko gambles for the thrill."
+  },
+  "image": "https://image.tmdb.org/t/p/original/n35AGT8JMMcbdPMxXLg4KMUuLx.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/apuiUZ4rkFWHK0YqlrGyoTJtGER.png",
+  "animes": [98314, 100876, 141351]
+ },
+ {
+  "cle": "blacklagoon",
+  "slug": "black-lagoon",
+  "famille": "univers",
+  "nom": {
+   "fr": "Black Lagoon",
+   "en": "Black Lagoon"
+  },
+  "phrase": {
+   "fr": "Rock, Revy et les mercenaires de Roanapur.",
+   "en": "Rock, Revy and the mercenaries of Roanapur."
+  },
+  "image": "https://image.tmdb.org/t/p/original/bszSdPysVaiod58AO9MkQDT4gsd.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/eIqcHcD5FVxTtCpYFA36PECEK8K.png",
+  "animes": [889, 1519, 4901]
+ },
+ {
+  "cle": "beastars",
+  "slug": "beastars",
+  "famille": "univers",
+  "nom": {
+   "fr": "Beastars",
+   "en": "Beastars"
+  },
+  "phrase": {
+   "fr": "Legoshi le loup, Haru la lapine et l’instinct entre eux.",
+   "en": "Legoshi the wolf, Haru the rabbit and the instinct between them."
+  },
+  "image": "https://image.tmdb.org/t/p/original/xNFWz7kiuXdoOiN7P2zMNuvsyPA.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/eFXtoEAIX8VFIdbhZ7sRCvIJgPS.png",
+  "animes": [107660, 114194, 136880, 187267]
+ },
+ {
+  "cle": "saiki",
+  "slug": "the-disastrous-life-of-saiki-k",
+  "famille": "univers",
+  "nom": {
+   "fr": "Saiki Kusuo no Psi-nan",
+   "en": "The Disastrous Life of Saiki K."
+  },
+  "phrase": {
+   "fr": "Saiki a tous les pouvoirs et ne veut qu’une chose : la paix.",
+   "en": "Saiki has every power and wants just one thing: peace."
+  },
+  "image": "https://image.tmdb.org/t/p/original/5ixOj5tK4y6LDt1yRNq9AiFRs5r.jpg",
+  "zone": [0.2, 0.05, 0.8],
+  "logo": "https://image.tmdb.org/t/p/original/eLqHIN9F9Wo029f8LowGLKwGWmU.png",
+  "animes": [21804, 98034, 104580, 112625]
+ },
+ {
+  "cle": "goblin",
+  "slug": "goblin-slayer",
+  "famille": "univers",
+  "nom": {
+   "fr": "Goblin Slayer",
+   "en": "Goblin Slayer"
+  },
+  "phrase": {
+   "fr": "Un seul but : exterminer tous les gobelins.",
+   "en": "One single goal: to kill every goblin."
+  },
+  "image": "https://image.tmdb.org/t/p/original/9PUZOHdT4FFpXRdGTHdmf6gQZk3.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/Av18FLsofoN92t6IzMNwXXQSSUA.png",
+  "animes": [101165, 108623, 129188]
+ },
+ {
+  "cle": "seraph",
+  "slug": "seraph-of-the-end",
+  "famille": "univers",
+  "nom": {
+   "fr": "Seraph of the End",
+   "en": "Seraph of the End"
+  },
+  "phrase": {
+   "fr": "Yu et Mika, séparés par la guerre contre les vampires.",
+   "en": "Yu and Mika, torn apart by the war against vampires."
+  },
+  "image": "https://image.tmdb.org/t/p/original/wHGbaFfjKXB5RuotUlA5QUFesg6.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/cFgwFEuRNOk60DyMq8hlyLiF2sj.png",
+  "animes": [20829, 21483, 20993, 21586]
+ },
+ {
+  "cle": "eightysix",
+  "slug": "86-eighty-six",
+  "famille": "univers",
+  "nom": {
+   "fr": "86: Eighty-Six",
+   "en": "86: Eighty-Six"
+  },
+  "phrase": {
+   "fr": "Lena commande à distance ceux que son pays envoie mourir.",
+   "en": "Lena remotely commands those her country sends to die."
+  },
+  "image": "https://image.tmdb.org/t/p/original/vWcgWPR0PMNjHypcPDMpTj6K1Sj.jpg",
+  "logo": "https://imgsrv.crunchyroll.com/cdn-cgi/image/fit=contain,format=png,quality=90,width=1200/keyart/GVDHX8DM5-title_logo-en-us#86.png",
+  "garde": [
+   [0, 0, 1, 0.69]
+  ],
+  "animes": [116589, 131586]
+ },
+ {
+  "cle": "dorohedoro",
+  "slug": "dorohedoro",
+  "famille": "univers",
+  "nom": {
+   "fr": "Dorohedoro",
+   "en": "Dorohedoro"
+  },
+  "phrase": {
+   "fr": "Caïman veut retrouver sa tête, et le mage qui l’a maudit.",
+   "en": "Caiman wants his face back, and the sorcerer who cursed him."
+  },
+  "image": "https://image.tmdb.org/t/p/original/smKFUnGZf1lXaZgjUGYENFH53hx.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/6sadh6DH71iCp3v8D1Jit3dpO1L.png",
+  "animes": [105228, 114622, 173172]
+ },
+ {
+  "cle": "rankingkings",
+  "slug": "ranking-of-kings",
+  "famille": "univers",
+  "nom": {
+   "fr": "Ranking of Kings",
+   "en": "Ranking of Kings"
+  },
+  "phrase": {
+   "fr": "Bojji, sourd et sans force, deviendra le plus grand des rois.",
+   "en": "Bojji, deaf and powerless, will become the greatest king."
+  },
+  "image": "https://image.tmdb.org/t/p/original/1d23ENJQrn4TIKhnWF85Eb56Zk8.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/lJDiiBHgfaKqowJn2Fi0lZmTjk8.png",
+  "animes": [113717, 153452]
+ },
+ {
+  "cle": "worldtrigger",
+  "slug": "world-trigger",
+  "famille": "univers",
+  "nom": {
+   "fr": "World Trigger",
+   "en": "World Trigger"
+  },
+  "phrase": {
+   "fr": "Osamu, Yuma et Chika grimpent les rangs de Border.",
+   "en": "Osamu, Yuma and Chika climb the ranks of Border."
+  },
+  "image": "https://image.tmdb.org/t/p/original/q4zS5BRgypeMcF6ui3pxWgn0ABn.jpg",
+  "zone": [0, 0.08, 0.92],
+  "logo": "https://image.tmdb.org/t/p/original/jRHDKO9ea0awc5SQSbZSJKg9KpI.png",
+  "animes": [20729, 114087, 127400]
+ },
+ {
+  "cle": "shamanking",
+  "slug": "shaman-king",
+  "famille": "univers",
+  "nom": {
+   "fr": "Shaman King",
+   "en": "Shaman King"
+  },
+  "phrase": {
+   "fr": "Yoh, Amidamaru et le tournoi des shamans.",
+   "en": "Yoh, Amidamaru and the Shaman Fight."
+  },
+  "image": "https://image.tmdb.org/t/p/original/f7DC5Qu0MJBtbAK9zCOU2rzz6NG.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/bDncrupuu8pihq1Bg7kLqUDqFFi.png",
+  "animes": [154, 119675, 147850]
+ },
+ {
+  "cle": "magi",
+  "slug": "magi",
+  "famille": "univers",
+  "nom": {
+   "fr": "Magi",
+   "en": "Magi"
+  },
+  "phrase": {
+   "fr": "Aladdin, Alibaba, Morgiana et les donjons des djinns.",
+   "en": "Aladdin, Alibaba, Morgiana and the dungeons of the djinn."
+  },
+  "image": "https://image.tmdb.org/t/p/original/AcKnrZgsf8ea8NJWdGWlqSYTQBG.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/vfkAb5990db0TxosUlO2j3ZiuHP.png",
+  "animes": [14513, 18115, 20609, 21394]
+ },
+ {
+  "cle": "ragnarok",
+  "slug": "record-of-ragnarok",
+  "famille": "univers",
+  "nom": {
+   "fr": "Valkyrie Apocalypse",
+   "en": "Record of Ragnarok"
+  },
+  "phrase": {
+   "fr": "Treize duels entre les dieux et l’humanité.",
+   "en": "Thirteen duels between the gods and humanity."
+  },
+  "image": "https://image.tmdb.org/t/p/original/oCERN1FN8uykN3aiu56vYvLPXRy.jpg",
+  "logo": {
+   "fr": "https://image.tmdb.org/t/p/original/w2xfEpHWCcHcCPy0wxBXpiYA8JD.png",
+   "en": "https://image.tmdb.org/t/p/original/8SWLNjjgtGqcKg5JZYPdouao5K3.png"
+  },
+  "animes": [127399, 138056, 165356, 187921]
+ },
+ {
+  "cle": "hellsing",
+  "slug": "hellsing",
+  "famille": "univers",
+  "nom": {
+   "fr": "Hellsing",
+   "en": "Hellsing"
+  },
+  "phrase": {
+   "fr": "Alucard, le vampire qui chasse les vampires.",
+   "en": "Alucard, the vampire who hunts vampires."
+  },
+  "image": "https://image.tmdb.org/t/p/original/PZEdudP5M4FBz5cPoQ4rHCejLj.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/wzNw8sl9vG8b9OcIKGAnzbstALz.png",
+  "animes": [270, 777, 11077]
+ },
+ {
+  "cle": "trigun",
+  "slug": "trigun",
+  "famille": "univers",
+  "nom": {
+   "fr": "Trigun",
+   "en": "Trigun"
+  },
+  "phrase": {
+   "fr": "Vash the Stampede, sa prime colossale et son grand cœur.",
+   "en": "Vash the Stampede, his huge bounty and his big heart."
+  },
+  "image": "https://image.tmdb.org/t/p/original/nSFLMxRhhdOwUEOu5vDG2fyXmQG.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/ezXUKGkOFn2HNylWVpna4836GHf.png",
+  "animes": [6, 4106, 151040, 163144]
+ },
+ {
+  "cle": "dgray",
+  "slug": "d-gray-man",
+  "famille": "univers",
+  "nom": {
+   "fr": "D.Gray-man",
+   "en": "D.Gray-man"
+  },
+  "phrase": {
+   "fr": "Allen et les exorcistes contre le Comte Millénaire.",
+   "en": "Allen and the Exorcists against the Millennium Earl."
+  },
+  "image": "https://image.tmdb.org/t/p/original/5AET6wdLCoerK0cwuhjIJjs9UzU.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/5IgCZ6QVwDOVgbxNwNHrSxDqOKz.png",
+  "animes": [1482, 21558]
+ },
+ {
+  "cle": "towergod",
+  "slug": "tower-of-god",
+  "famille": "univers",
+  "nom": {
+   "fr": "Tower of God",
+   "en": "Tower of God"
+  },
+  "phrase": {
+   "fr": "Bam gravit la Tour pour retrouver Rachel.",
+   "en": "Bam climbs the Tower to find Rachel."
+  },
+  "image": "https://image.tmdb.org/t/p/original/gcvJgJScIt0a5sRt8uLIkGM9IhI.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/knLSj4alqkHpmkNgy1DxTJvxSdV.png",
+  "animes": [115230, 153406]
+ },
+ {
+  "cle": "toyoureternity",
+  "slug": "to-your-eternity",
+  "famille": "univers",
+  "nom": {
+   "fr": "To Your Eternity",
+   "en": "To Your Eternity"
+  },
+  "phrase": {
+   "fr": "Imm, l’être immortel qui apprend à vivre auprès des hommes.",
+   "en": "Fushi, the immortal being who learns to live among humans."
+  },
+  "image": "https://image.tmdb.org/t/p/original/fBWZQOPl5CuYxdXRb0uNVX8mgcG.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/nXXus1FPfyE0FB4nHIFQFBNHuNt.png",
+  "animes": [114535, 138565, 162669]
+ },
+ {
+  "cle": "komi",
+  "slug": "komi-cant-communicate",
+  "famille": "univers",
+  "nom": {
+   "fr": "Komi cherche ses mots",
+   "en": "Komi Can’t Communicate"
+  },
+  "phrase": {
+   "fr": "Komi veut cent amis, mais n’arrive pas à parler.",
+   "en": "Komi wants a hundred friends but can’t manage to speak."
+  },
+  "image": "https://image.tmdb.org/t/p/original/nejEJdSBQ0sFrmoJTyk3NBBGloo.jpg",
+  "logo": {
+   "fr": "https://image.tmdb.org/t/p/original/7cLPDE5ZcVcGMhBhTOIFaXV8LFV.png",
+   "en": "https://image.tmdb.org/t/p/original/l5ZCVm1XVehjBPYk3cTVNLAgcak.png"
+  },
+  "animes": [133965, 142984]
+ },
+ {
+  "cle": "devilpart",
+  "slug": "the-devil-is-a-part-timer",
+  "famille": "univers",
+  "nom": {
+   "fr": "The Devil Is a Part-Timer!",
+   "en": "The Devil Is a Part-Timer!"
+  },
+  "phrase": {
+   "fr": "Le roi démon travaille maintenant dans un fast-food.",
+   "en": "The Demon King now works in a fast-food restaurant."
+  },
+  "image": "https://image.tmdb.org/t/p/original/iBupdnyKVsNzZbtJDLIDqQfm4jr.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/a4qeagrGF405XyU6dexMxwAsYfO.png",
+  "animes": [15809, 130592, 155168]
  }
 ]

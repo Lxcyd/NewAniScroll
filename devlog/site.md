@@ -15,6 +15,13 @@ hors ligne. Aucune exception.
 - **`Isole`** autour des fenetres, bandeaux et apercus de `_app` : s'ils plantent, la page reste. Une page qui plante etait
   deja reprise par `_error`, maintenant traduit.
 
+## 31/12/2026 (4) - Univers : les séries courtes reviennent, 41 très connus de plus
+
+- **Luc revient sur la règle du (3)** : une série courte a sa place, du moment qu'elle est très connue et qu'elle a plusieurs saisons. `check-playlists` accepte donc un univers dès 2 titres (5 pour les autres familles).
+- Remis : les 21 retirés.
+- Ajoutés : 41, de Frieren et Les Carnets de l'apothicaire à The Devil Is a Part-Timer!. 130 univers, 202 playlists. Absents faute de deuxième saison : Chainsaw Man, Death Note, Violet Evergarden.
+- Le logo de 86 n'est pas sur TMDB : il vient de Crunchyroll (`#86.png` en fin d'adresse, `ajoute.py` lit l'extension là).
+
 ## 31/12/2026 (3) - Univers : seulement les connus qui ont beaucoup à regarder
 
 Retour de Luc : images parfaites, mais trop de titres peu connus ou trop courts. 21 retirés (Steins;Gate, Kaguya-sama, Assassination Classroom, Noragami,
