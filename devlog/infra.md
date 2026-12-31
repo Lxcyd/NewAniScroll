@@ -17,6 +17,11 @@ calme, 7 % un jour a 60 commits.
   `tools/sondes/inspect-locale.mts`), plus sur Vercel. `/api/v2/source/inspect`, publique et sans limite, est supprimee.
 - **Faux « absent »** : AniList qui refuse une fiche (429) se lisait « rien trouve ». `indetermine` laisse la ligne telle quelle.
 - `cheerio` (190 ms au chargement) n'est importe que pour lire une page de recherche.
+- **Essai sur GitHub** : `gh workflow run anime-sama-parite.yml --ref dev -f sources=controle` (200 lignes, rien n'est ecrit
+  dans `player_map`). 82 verdicts rendus, 118 lignes sautees, toutes voir-anime (« page trouvee, episodes illisibles »,
+  depuis fin octobre) : elles restent en tete de la liste et prennent chaque nuit ~130 des 500 places.
+- **Garouden** (177106), verifie et en ligne, passait en `absent` : le resolveur ouvrait un autre anime. Une ligne verifiee
+  est gardee quand le resolveur a ouvert un autre slug et n'y trouve rien.
 - **Piege** : deux sessions dans le meme dossier ecrasent leurs `.next`. Compiler dans un `git worktree`.
 
 ## 2026-12-31 — Audit général : moins de code partout, moins de lectures du compte

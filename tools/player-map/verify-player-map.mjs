@@ -652,6 +652,19 @@ async function worker() {
           slug: attendu.slug, seasonDir: null, epOffset: attendu.decalage, episodeCount: null, confidence: 1,
         };
       }
+      /* Le resolveur a ouvert un AUTRE anime et n'y a rien trouve : ca ne dit rien du
+         panneau deja verifie. Garouden (177106), en ligne chez anime-sama, passait en
+         `absent` parce qu'un seul mot de son sous-titre (« way ») accrochait un autre
+         slug (31/12/2026). Un panneau vraiment parti est signale a la lecture
+         (flagPlayerMap, « mapped panel unreachable »). */
+      const deja = avant.get(`${g.aniId}:${g.source}:${lang}`);
+      const ouvert = inspections[lang].insp?.slug;
+      if (!attendu && !va && v.status === "absent" && deja?.status === "verified" && deja.slug
+          && ouvert && sansVf(ouvert) !== sansVf(deja.slug)) {
+        tally["gardee:autre-anime-ouvert"] = (tally["gardee:autre-anime-ouvert"] || 0) + 1;
+        console.log(`GARDEE  ${g.aniId} ${lang} : ${deja.slug}/${deja.dir} (le resolveur a ouvert ${ouvert}, vide)`);
+        continue;
+      }
       if (attendu && !pareil) {
         const dit = v.status === "verified" ? lu({ slug: v.slug, dossier: v.seasonDir, decalage: v.epOffset || 0 }) : `${v.status} (${v.note})`;
         if (!IMPOSER || !attendu.complet) {
