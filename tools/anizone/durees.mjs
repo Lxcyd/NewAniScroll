@@ -13,6 +13,7 @@
  * a besoin, leur CDN y repond 403 en direct (19/12/2026) ; un PC, non.
  */
 import { createClient } from "@libsql/client";
+import { BASE } from "../../lib/anizone/core.mjs";
 import { installe } from "./transport.mjs";
 import { loadEnv } from "../turso/lib.mjs";
 import { dureeListe, ecrisLiens, cleLien } from "../sondes/duree.mjs";
@@ -67,7 +68,7 @@ dehors: for (const slug of titres) {
     let s = null;
     let statut = 0;
     try {
-      const r = await fetch(e.v, { headers: { "User-Agent": UA, Referer: "https://anizone.to/" }, signal: AbortSignal.timeout(15_000) });
+      const r = await fetch(e.v, { headers: { "User-Agent": UA, Referer: `${BASE}/` }, signal: AbortSignal.timeout(15_000) });
       statut = r.status;
       bilan.statuts[r.status] = (bilan.statuts[r.status] || 0) + 1;
       s = r.ok ? dureeListe(await r.text()) : null;

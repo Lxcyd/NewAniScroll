@@ -3,7 +3,7 @@
  *
  * Le relais des sous-titres d'anizone, et de RIEN d'autre.
  *
- * Leur CDN (seiryuu.vid-cdn.xyz) ne repond qu'a l'origine anizone.to (CORS) et
+ * Leur CDN (seiryuu.vid-cdn.xyz) ne repond qu'a l'origine de leur site (CORS) et
  * refuse notre Worker (403 depuis les IP Cloudflare). La video, elle, se lit
  * sans nous (lecteur HLS natif, cf. lib/anizone/resolve.js) ; mais un
  * sous-titre se charge en `fetch`, donc sous CORS : il lui faut un relais.
@@ -18,7 +18,7 @@
  */
 
 import { getTursoClient } from "@/lib/db/turso";
-import { lisSousTitre } from "@/lib/anizone/core.mjs";
+import { BASE, lisSousTitre } from "@/lib/anizone/core.mjs";
 
 const PERMIS =
   /^https:\/\/[a-z0-9-]+\.[a-z0-9]+-cdn\.xyz\/[0-9a-f-]{36}\/subtitles\/[\w.-]+\.(ass|ssa|vtt|srt)$/i;
@@ -51,7 +51,7 @@ export default async function handler(req, res) {
       headers: {
         "User-Agent":
           "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
-        Referer: "https://anizone.to/",
+        Referer: `${BASE}/`,
       },
       signal: AbortSignal.timeout(6000),
     });

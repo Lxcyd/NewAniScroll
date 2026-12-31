@@ -1,5 +1,5 @@
 /**
- * anizone_map — fiche AniList -> identifiant anizone.to (8 caracteres).
+ * anizone_map — fiche AniList -> identifiant anizone.st (8 caracteres).
  *
  * Anizone ne publie AUCUN identifiant AniList/MAL : la correspondance se trouve
  * par sa recherche (titres + annee, cf. lib/anizone/resolve.js) et se retient

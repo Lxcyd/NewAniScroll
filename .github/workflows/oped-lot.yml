@@ -26,7 +26,7 @@
 #
 # Sans archive son (pas de disque H: ici) : rejouer une regle = retelecharger.
 # anizone : adresses lues dans anizone_ep (Turso, rangees par anizone-seed),
-# anizone.to n'est jamais appele d'ici (test anti-robot de Cloudflare).
+# anizone.st n'est jamais appele d'ici (test anti-robot de Cloudflare).
 #
 # Secrets : TURSO_DATABASE_URL, TURSO_AUTH_TOKEN (les memes qu'anizone-seed).
 

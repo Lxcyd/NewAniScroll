@@ -239,13 +239,13 @@ vidmoly (`vidmoly.to/.net`), anime-sama (`anime-sama.tv`), voir-anime
 (`voiranime.cx` depuis le 13/11/2026 ; `voir-anime.to` ne resout plus), sibnet ☠️, uqload ☠️, sendvid ☠️, animepahe/kwik ☠️,
 aniwatchtv, megaup, embed4me, mewstream.
 
-**anizone** (`anizone.to`) — ajoute le 25/11/2026 (lecteur `anizone`, cf.
+**anizone** (`anizone.st` depuis le 31/12/2026, avant `.to` ; le domaine ne s'ecrit que dans [core.mjs](../lib/anizone/core.mjs) ; les autres « anizone.* » sont des imitations) — ajoute le 25/11/2026 (lecteur `anizone`, cf.
 devlog/player.md). Laravel Livewire, pas de defi Cloudflare. Page d'episode
 `/anime/<id 8 car.>/<ep>` : `x-data="vidstackPlayer(JSON.parse('…'))"` porte
 `src` (master), `subtitles` (`{title, format, language, forced, file}`),
 `storyboard` (.vtt de vignettes). CDN `seiryuu.vid-cdn.xyz` : un master avec
 TOUTES les pistes son en `EXT-X-MEDIA`, TS chiffres AES-128, sous-titres .ass ;
-CORS `https://anizone.to` seul sur tout, Worker Cloudflare refuse (403). Lu en
+CORS `https://anizone.st` seul sur tout, Worker Cloudflare refuse (403). Lu en
 HLS NATIF (no-cors). Aucun id AniList/MAL ; recherche par le composant Livewire
 `pages.anime-index` (`?search=` en GET ne marche pas).
 **Index complet** (16/12/2026) : `/anime` rend les 24 premiers titres dans

@@ -159,7 +159,7 @@ export function variantesGardees(m: NativeMaster) {
 }
 
 /* PRECHAUFFAGE D'UN FLUX NATIF (11/12/2026). Le CDN refuse a fetch() la
-   lecture de ses reponses (CORS limite a anizone.to), mais pas leur
+   lecture de ses reponses (CORS limite a anizone.st), mais pas leur
    TELECHARGEMENT : un fetch en `no-cors` rend une reponse opaque que le
    navigateur range quand meme dans son cache HTTP, et le CDN sert tout en
    `max-age=31536000`, a des adresses fixes sans jeton. Mesure (CDP, Chrome

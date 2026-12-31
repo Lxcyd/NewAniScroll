@@ -449,7 +449,7 @@ export async function warmStream(
   const source = streamData?.sources?.[0] ?? streamData?.streams?.[0];
   if (!source?.url) return false;
   /* LECTURE NATIVE (anizone, 25/11/2026). Le CDN n'accepte un fetch() que
-     depuis https://anizone.to : lire le master ici echoue TOUJOURS (CORS), et
+     depuis https://anizone.st : lire le master ici echoue TOUJOURS (CORS), et
      ce `false` faisait basculer de lecteur alors que le <video> natif, lui,
      lit sans CORS. Rien a VERIFIER d'ici : tenu pour sain. Mais on peut
      remplir le cache HTTP : les playlists toujours (`prechargeNatif`), et les

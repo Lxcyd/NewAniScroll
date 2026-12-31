@@ -685,7 +685,7 @@ async function resolveVoiranime(vaSlug, start, end) {
    ja pour vostfr — par un fragment `#audio=xx` que fetch/hls_cache.py lit et
    ote avant toute requete. Le slug anizone (8 caracteres, aucun lien avec
    AniList/MAL) arrive par OPED_ANIZONE, comme OPED_FREMBED.
-   anizone.to repond 200 depuis une IP domestique, 403 depuis Vercel/Worker :
+   anizone.st repond 200 depuis une IP domestique, 403 depuis Vercel/Worker :
    le lot tourne sur le PC, donc en direct. Sans Referer : leur CDN n'en
    demande pas (lib/anizone/resolve.js). */
 const ANIZONE_AUDIO = { vf: "fr", vostfr: "ja" };
@@ -693,7 +693,7 @@ const ANIZONE_AUDIO = { vf: "fr", vostfr: "ja" };
 /* La base d'abord (02/12/2026). Le cron anizone-seed range chaque episode dans
    Turso (anizone_ep : `src` du master + langues `son`), et ces adresses sont
    STABLES (uuid, sans jeton). Les lire la-bas : une ligne lue par episode, et
-   AUCUNE requete vers anizone.to — qui, depuis GitHub, repond par le test
+   AUCUNE requete vers anizone.st — qui, depuis GitHub, repond par le test
    anti-robot de Cloudflare (seul un vrai Chrome le passe, cf.
    tools/anizone/transport.mjs). Leur CDN, lui, se lit sans. Sur le PC, les
    identifiants viennent de .env.local s'ils ne sont pas deja la. */
@@ -709,7 +709,7 @@ async function anizoneBase() {
       anizoneDb = createClient({ url: process.env.TURSO_DATABASE_URL, authToken: process.env.TURSO_AUTH_TOKEN });
     }
   } catch {
-    anizoneDb = null; // pas de base : lecture directe d'anizone.to
+    anizoneDb = null; // pas de base : lecture directe d'anizone.st
   }
   return anizoneDb;
 }
@@ -725,7 +725,7 @@ async function anizoneEpisode(slug, ep) {
       /* base muette : on tente le site */
     }
   }
-  // GitHub : anizone.to n'y repond que par le test anti-robot ; l'episode
+  // GitHub : anizone.st n'y repond que par le test anti-robot ; l'episode
   // attendra que le seed l'ait range (erreur passagere, reprise plus tard).
   if (process.env.OPED_ANIZONE_BASE_SEULE === "1") throw new Error("pas encore dans anizone_ep (seed)");
   const r = await anizoneCapture(slug, ep, { sousTitres: false });

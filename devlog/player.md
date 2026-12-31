@@ -6,6 +6,11 @@ megaplay, vidmoly...).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 31/12/2026 (4) - AniZone revient sur anizone.st
+
+- `anizone.to` suspendu le 30/12. `anizone.st` est le vrai site : meme fichier video qu'en base, et leur CDN n'autorise plus que lui (CORS).
+- Le domaine ne s'ecrit plus qu'une fois, `DOMAINE` (lib/anizone/core.mjs) : site, sous-titres, semis, durees et navigateur le lisent la.
+
 ## 31/12/2026 (3) - Salon : l'etat se lisait vide depuis le passage a Upstash REST
 
 - **Cause** : avec `automaticDeserialization: false`, `hgetall` rend `[champ, valeur, ...]`, lu comme un objet. L'invite

@@ -1,6 +1,6 @@
 # Range les episodes d'anizone dans Turso (anizone_ep / anizone_sub).
 #
-# anizone.to et son CDN refusent les IP de Vercel et de notre Worker (403,
+# anizone et son CDN refusent les IP de Vercel et de notre Worker (403,
 # mesure le 25/11/2026) : le site ne peut rien lire chez eux et sert ce que
 # ce cron a range. Tout ce qu'on en tire est stable (URL a l'uuid, sans jeton).
 # Detail : lib/anizone/core.mjs et l'en-tete de tools/anizone/seed.mjs.
@@ -167,7 +167,7 @@ jobs:
           avant=$(gh run list -w anizone-seed.yml --status completed -L 2 --json conclusion -q '[.[] | select(.conclusion != "success")] | length')
           echo "ce passage : $ICI ; rates parmi les deux d'avant : $avant"
           if [ "$avant" = 2 ] && [ -z "$ticket" ]; then
-            gh issue create -t "$TITRE" -b "@${{ github.repository_owner }} anizone.to refuse nos machines depuis 9 h : aucun nouvel episode n'entre en base (ceux deja ranges marchent).
+            gh issue create -t "$TITRE" -b "@${{ github.repository_owner }} anizone refuse nos machines (ou a change de domaine : DOMAINE dans lib/anizone/core.mjs) depuis 9 h : aucun nouvel episode n'entre en base (ceux deja ranges marchent).
 
           Passage : ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
           fi

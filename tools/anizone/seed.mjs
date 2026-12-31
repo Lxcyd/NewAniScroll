@@ -38,7 +38,7 @@ import { execSync } from "node:child_process";
 import { brotliCompressSync, brotliDecompressSync } from "node:zlib";
 import { createClient } from "@libsql/client";
 import { loadEnv } from "../turso/lib.mjs";
-import { apparie, base, Bloque, capture, ecrisEpisode, indexComplet, lisEpisode, norm, reglages, tables, trouve } from "../../lib/anizone/core.mjs";
+import { apparie, BASE, base, Bloque, capture, ecrisEpisode, indexComplet, lisEpisode, norm, reglages, tables, trouve } from "../../lib/anizone/core.mjs";
 import { cleLien, dureeListe, ecrisLiens } from "../sondes/duree.mjs";
 import { ouvreDoutes } from "../sondes/credible.mjs";
 import { installe } from "./transport.mjs";
@@ -172,7 +172,7 @@ async function relanceNavigateur(e) {
   return true;
 }
 
-/* UNE SORTIE TOR DOIT PASSER PARTOUT (29/12/2026). Acceptee par anizone.to, elle peut etre
+/* UNE SORTIE TOR DOIT PASSER PARTOUT (29/12/2026). Acceptee par anizone, elle peut etre
    refusee par leurs CDN : le passage partait, puis tout echouait. On lit donc un episode deja
    range de chaque CDN avant de s'y fier. Une reponse, meme 404, suffit : un refus n'en est pas une. */
 let temoins = null;
@@ -505,7 +505,7 @@ async function relecture() {
     let statut = 0;
     let liste = null;
     try {
-      const r = x.v && (await fetch(String(x.v), { headers: { Referer: "https://anizone.to/" }, signal: AbortSignal.timeout(20_000) }));
+      const r = x.v && (await fetch(String(x.v), { headers: { Referer: `${BASE}/` }, signal: AbortSignal.timeout(20_000) }));
       statut = r ? r.status : 404;
       if (r?.ok) liste = await r.text();
     } catch {}
