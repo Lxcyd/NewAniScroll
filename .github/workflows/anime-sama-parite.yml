@@ -11,8 +11,8 @@
 # public : les minutes d'Actions ne coutent rien.
 #
 # Worker : ~10 000 requetes par passage (lecture d'anime-sama), pour 100 000
-# permises par jour. Aucun appel a aniscroll.com par la copie ; le verificateur
-# appelle /api/v2/source/inspect sur DEV (compte Vercel separe).
+# permises par jour. Aucun appel a aniscroll.com : depuis le 31/12/2026 le
+# verificateur execute le resolveur ici (--site=local, tools/sondes/inspect-locale.mts).
 #
 # Code de sortie 3 de la copie = CONTRAT ROMPU (leur site a change de forme) ;
 # code 4 = ansembed bloque encore apres 45 min d'attente. Dans les deux cas la
@@ -59,9 +59,9 @@ on:
         required: false
         default: "due"
       pm_site:
-        description: "player_map : site interroge (dev par defaut)"
+        description: "player_map : ou tourne le resolveur (local = ici)"
         required: false
-        default: "https://dev.aniscroll.com"
+        default: "local"
       pm_dry:
         description: "player_map : ne rien ecrire"
         required: false
@@ -162,8 +162,7 @@ jobs:
 
   # ── Ex-warm-player-map.yml (fusionne le 08/12/2026), copie mot pour mot ─────
   # Entretient `player_map` : reprend les lignes `heuristic` et celles dont
-  # l'echeance est passee, les re-derive avec le resolveur ACTUEL (via le site,
-  # dev par defaut), et promeut ou retrograde. AVANT les deux parites depuis le
+  # l'echeance est passee, les re-derive avec le resolveur ACTUEL (execute ici), et promeut ou retrograde. AVANT les deux parites depuis le
   # 28/12/2026 : passe en dernier, ce qu'il validait de travers (le panneau d'un
   # autre anime de meme longueur) restait servi jusqu'a la nuit suivante. Les
   # parites, qui savent quel anime chaque fiche affiche, ont le dernier mot. Lance meme si une etape
@@ -184,19 +183,19 @@ jobs:
 
       - uses: actions/setup-node@v5
         with:
-          node-version: "20"
+          node-version: "22"
           cache: "npm"
 
-      - name: Install only what the script needs
-        run: npm install --no-save @libsql/client@^0.17
+      # Le resolveur du site s'execute ici : il faut ses dependances.
+      - run: npm ci --ignore-scripts
 
       - name: Verify a bounded batch
         env:
           TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
           TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
         run: |
-          node tools/player-map/verify-player-map.mjs \
-            --site=${{ inputs.pm_site || 'https://dev.aniscroll.com' }} \
+          npx --yes tsx tools/player-map/verify-player-map.mjs \
+            --site=${{ inputs.pm_site || 'local' }} \
             --limit=${{ inputs.pm_limit || '500' }} \
             --from=${{ inputs.pm_from || 'due' }} \
             --concurrency=4 \
@@ -215,8 +214,9 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: "22"
-      - name: Install only what the scripts need
-        run: rm -f package.json package-lock.json; for i in 1 2 3; do npm install --no-save @libsql/client@^0.17 && exit 0; sleep 20; done; exit 1
+          cache: "npm"
+      # Le resolveur du site s'execute ici : il faut ses dependances.
+      - run: npm ci --ignore-scripts
       - name: Parite et corrections
         env:
           TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
@@ -225,7 +225,7 @@ jobs:
         # d'episodes exacts, tools/anime-sama/alignement.mjs) l'emporte sur la
         # devinette par titres du resolveur. Alignement partiel : on n'ecrit
         # que si le resolveur conclut pareil.
-        run: node tools/anime-sama/parite.mjs --corriger=400 --imposer --site=https://dev.aniscroll.com --trous=trous.json --md="$GITHUB_STEP_SUMMARY" || true
+        run: npx --yes tsx tools/anime-sama/parite.mjs --corriger=400 --imposer --site=local --trous=trous.json --md="$GITHUB_STEP_SUMMARY" || true
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:

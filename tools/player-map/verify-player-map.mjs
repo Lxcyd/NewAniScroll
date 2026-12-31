@@ -50,6 +50,8 @@ const args = Object.fromEntries(
     return [k, v ?? "1"];
   }),
 );
+/* --site=local (31/12/2026) : le resolveur tourne ICI (tools/sondes/inspect-locale.mts),
+   sans une invocation Vercel. Demande `npx tsx` et les dependances du site. */
 const SITE = (args.site || process.env.SITE_URL || "http://localhost:3000").replace(/\/$/, "");
 const LIMIT = Number(args.limit || 200);
 const CONCURRENCY = Number(args.concurrency || 6);
@@ -433,7 +435,17 @@ async function ficheVolee(aniId, slug) {
 }
 
 /* ── verification ───────────────────────────────────────────────────────── */
+let locale = null;
+if (SITE === "local") {
+  process.env.INSPECT_DB_FIRST = "1";
+  locale = (await import("../sondes/inspect-locale.mts")).inspecte;
+}
 async function inspect(aniId, source, lang) {
+  if (locale) {
+    let t;
+    const delai = new Promise((ok) => { t = setTimeout(() => ok(null), 45000); });
+    return Promise.race([locale(aniId, source, lang).catch(() => null), delai]).finally(() => clearTimeout(t));
+  }
   const u = `${SITE}/api/v2/source/inspect?aniId=${aniId}&source=${source}&lang=${lang}`;
   try {
     const res = await fetch(u, { signal: AbortSignal.timeout(30000) });
@@ -444,6 +456,9 @@ async function inspect(aniId, source, lang) {
 
 function judge(aniId, source, lang, insp, sibling, meta) {
   if (!insp) return null; // transient — leave the row alone
+  /* Metadonnees AniList illisibles ou panne en route : rien n'est prouve. Avant le
+     31/12/2026, un refus passager d'AniList passait la ligne en `absent`. */
+  if (insp.indetermine || (insp.error && !insp.found)) return null;
   /* voir-anime : un slug trouve SANS liste d'episodes, c'est une page qu'on n'a
      pas pu lire (voir-anime repond 503 au Worker depuis fin octobre 2026), pas
      une page vide — une vraie page anime en porte toujours. Avant, chaque nuit
@@ -688,3 +703,4 @@ async function worker() {
 }
 await Promise.all(Array.from({ length: CONCURRENCY }, worker));
 console.log(`\n[verify] done — ${JSON.stringify(tally)}`);
+if (locale) process.exit(0); // les minuteries du site tiendraient le processus ouvert

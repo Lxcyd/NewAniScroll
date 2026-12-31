@@ -371,6 +371,7 @@ if (aCorriger && aRetirer.length && !args.dry) {
 if (aFaire.length) {
   console.log(`\nverification de ${aFaire.length} attente(s)…`);
   const r = spawnSync(process.execPath, [
+    ...process.execArgv, // sous `npx tsx` (--site=local), le chargeur suit
     "tools/player-map/verify-player-map.mjs",
     `--site=${args.site || "https://dev.aniscroll.com"}`,
     // `id:langue@slug/dossier+decalage[!]` : le panneau attendu (cf. le verificateur) ;

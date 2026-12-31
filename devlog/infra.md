@@ -6,6 +6,19 @@ crons de rafraichissement, usage-monitor, analytics, et les releases
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 2026-12-31 (2) — Le CPU de dev partait dans nos propres outils
+
+Mesure (30 jours, compte de dev) : 3,47 h de CPU sur 4 h. Il suit les pushs, pas les visites : 0,6 % du plafond un jour
+calme, 7 % un jour a 60 commits.
+
+- **Prechauffage** : 54 passages le 30/12, une centaine d'appels non caches chacun. Sur dev, `warm-pages.mjs` ne chauffe
+  plus que l'accueil et le planning (`--tout` pour l'ancien comportement). Prod inchangee.
+- **Verification de nuit** (`player_map` et parite) : le resolveur tourne dans la machine GitHub (`--site=local`,
+  `tools/sondes/inspect-locale.mts`), plus sur Vercel. `/api/v2/source/inspect`, publique et sans limite, est supprimee.
+- **Faux « absent »** : AniList qui refuse une fiche (429) se lisait « rien trouve ». `indetermine` laisse la ligne telle quelle.
+- `cheerio` (190 ms au chargement) n'est importe que pour lire une page de recherche.
+- **Piege** : deux sessions dans le meme dossier ecrasent leurs `.next`. Compiler dans un `git worktree`.
+
 ## 2026-12-31 — Audit général : moins de code partout, moins de lectures du compte
 
 Demande de Luc : optimiser tout le site, à comportement identique.

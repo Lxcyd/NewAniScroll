@@ -1,7 +1,6 @@
 import { chrono, withTiming } from "@/lib/http/withTiming";
 import { rateLimiterRedis, redis, redisAvailable } from "@/lib/redis";
 import { waitUntil } from "@/lib/http/waitUntil";
-import * as cheerio from "cheerio";
 import { getClientIp } from "@/lib/net/clientIp";
 import { getExtractor, VIDMOLY_HOST_RE, ouvreEncMegaplay } from "@/lib/extractors";
 import { getMediaMeta } from "@/lib/anilist/getMediaMeta";
@@ -21,6 +20,7 @@ import { isRecapTitle } from "@/lib/anilist/seasonDetection";
 import { getEpisodeParts } from "@/lib/multipartEpisodes";
 import { sleep } from "@/lib/utils/sleep";
 import { boundedSet } from "@/lib/boundedSet";
+import { entierEntre, lecteurConnu } from "@/lib/http/entrees";
 
 /* Per-provider trace logger. Off by default â€” set DEBUG_SOURCE=1 in
    .env.local to see the chatty `[anime-sama]` / `[voiranime]` /
@@ -2240,6 +2240,9 @@ async function findAnimeSamaSlug(title, aniId, mediaOpts = {}) {
       }
     }),
   );
+  /* Charge ici seulement (31/12/2026) : ~190 ms de CPU a chaque demarrage a froid, pour
+     la seule recherche par titres, que la table player_map evite presque toujours. */
+  const cheerio = reponses.some((h) => h != null) ? await import("cheerio") : null;
   for (const html of reponses) {
     if (html == null) continue;
     anySearchOk = true;
@@ -3695,13 +3698,17 @@ async function findVoiranimeSlug(title, aniId, isVF, seasonNum, mediaOpts = {}) 
 // These reuse the SAME resolution path the player uses (detectSeasonNumber +
 // findSlug + the season/episode listing), but stop BEFORE stream extraction
 // and return the matching metadata instead. The audit script
-// (tools/audit-players.mjs) calls these (via /api/v2/source/inspect) to
+// (tools/audit/audit-players.mjs) calls these (via tools/sondes/inspect-locale.mts) to
 // compare what each source resolves to against the AniList episode count, so
 // we can find anime that map to the wrong season / slug (e.g. a Season 2 that
 // falls back to the Season 1 panel) or that are missing entirely.
 //
 // They are READ-ONLY and never throw: on any failure they return
 // { found: false, ... } so a batch audit can't be derailed by one bad anime.
+
+/* Hors de Vercel (tools/sondes/inspect-locale.mts), la copie Turso d'abord : 400 titres
+   d'affilee depassent la limite AniList d'une seule machine. */
+const INSPECT_OPTS = { skipCache: true, dbFirst: process.env.INSPECT_DB_FIRST === "1" };
 
 /** Inspect what anime-sama resolves to for an AniList id + language. */
 export async function inspectAnimeSama(aniId, lang = "vostfr") {
@@ -3724,11 +3731,11 @@ export async function inspectAnimeSama(aniId, lang = "vostfr") {
   };
   // Audit is read-only and must not spend Redis (Upstash quota): skip the
   // response cache + Redis limiter on every AniList lookup this triggers.
-  const RO = { skipCache: true };
+  const RO = INSPECT_OPTS;
   try {
     const meta = await getMediaMeta(aniId, RO);
     const title = meta?.title?.english || meta?.title?.romaji || null;
-    if (!title) return out;
+    if (!title) return { ...out, indetermine: true }; // AniList muet : rien n'est prouve
 
     out.seasonNum = await detectSeasonNumber(aniId, RO);
     const slug = await findAnimeSamaSlug(title, aniId, RO);
@@ -3860,11 +3867,11 @@ export async function inspectVoiranime(aniId, lang = "vostfr") {
   };
   // Audit is read-only and must not spend Redis (Upstash quota): skip the
   // response cache + Redis limiter on every AniList lookup this triggers.
-  const RO = { skipCache: true };
+  const RO = INSPECT_OPTS;
   try {
     const meta = await getMediaMeta(aniId, RO);
     const title = meta?.title?.english || meta?.title?.romaji || null;
-    if (!title) return out;
+    if (!title) return { ...out, indetermine: true }; // AniList muet : rien n'est prouve
 
     out.seasonNum = await detectSeasonNumber(aniId, RO);
     let slug = await findVoiranimeSlug(title, aniId, isVF, out.seasonNum, RO);
@@ -4255,11 +4262,6 @@ async function handler(req, res) {
     return res.status(405).json({ message: "Method not allowed" });
   }
 
-  // Internal callers (cache warmer, crons, audit) send X-Warmer: 1. They're
-  // trusted and shouldn't spend a Redis EVALSHA on the per-IP limiter — that
-  // consume() is a write and was needless quota burn during bulk runs.
-  const isInternal = req.headers["x-warmer"] === "1";
-
   const input = (isGet ? req.query : req.body) || {};
   const server = input.server;
   // Query values arrive as strings; the resolvers below expect the numbers the
@@ -4279,6 +4281,11 @@ async function handler(req, res) {
 
   if (isGet && (!server || !Number.isFinite(aniId) || !Number.isFinite(episode))) {
     return res.status(400).json({ error: "server, aniId and episode required" });
+  }
+  /* AVANT toute commande Redis (31/12/2026) : un lecteur invente ou un numero absurde
+     creait une cle par valeur et laissait son verrou pose. */
+  if (!lecteurConnu(server) || !entierEntre(aniId, 1, 1e8) || !entierEntre(episode, 0, 1e5)) {
+    return res.status(400).json({ error: "Invalid server, aniId or episode" });
   }
 
   // "Source absent" is an EXPECTED outcome for the watch page (half the probes
@@ -4368,7 +4375,9 @@ async function handler(req, res) {
   // per-IP rate limiter (consume() is a write: ~2-3 Redis commands). Cache hits
   // above never reach this, so the limiter cost is only paid on the path that
   // actually warrants protection.
-  if (redis && !isInternal) {
+  /* `X-Warmer: 1` n'en dispense plus (31/12/2026) : n'importe qui peut l'envoyer. Le
+     limiteur est en memoire et laisse 50 appels/s, bien plus que nos outils. */
+  if (redis) {
     try {
       const ipAddress = getClientIp(req) || "unknown";
       await chrono("limiteur", rateLimiterRedis.consume(ipAddress));

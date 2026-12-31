@@ -32,7 +32,7 @@
  *
  * Usage :
  *   node tools/cache/warm-pages.mjs [--site=https://aniscroll.com]
- *                                     [--limit=40] [--concurrency=3] [--dry]
+ *                                     [--limit=40] [--concurrency=3] [--dry] [--tout]
  */
 
 import { config } from "dotenv";
@@ -66,7 +66,12 @@ const db = createClient({
 /* Les pages fixes, celles que tout le monde traverse. */
 const FIXES = ["/en", "/en/schedule"];
 
-const r = await db.execute({
+/* DEV : les deux pages fixes seulement (31/12/2026). Le site de dev est redeploye
+   jusqu'a 50 fois par jour pour un seul visiteur : ~115 rendus par passe, soit le
+   premier poste des 4 h de CPU Vercel du mois. La prod, rarement deployee, garde tout. */
+const COURT = /^https:\/\/dev\./.test(SITE) && !args.tout;
+
+const r = COURT ? { rows: [] } : await db.execute({
   sql: `SELECT id FROM anime
          WHERE popularity IS NOT NULL
          ORDER BY COALESCE(last_accessed_at, 0) DESC, popularity DESC
@@ -77,7 +82,7 @@ const r = await db.execute({
    (lib/prefs/clickTarget → animeHref), donc la cle de cache que les visiteurs
    demanderont. Chauffer une variante avec slug remplirait une autre entree et
    ne servirait a personne. */
-const urls = [...FIXES, ...r.rows.map((x) => `/en/anime/${Number(x.id)}`)];
+const urls = COURT ? FIXES : [...FIXES, ...r.rows.map((x) => `/en/anime/${Number(x.id)}`)];
 
 console.log(`[warm-pages] ${urls.length} URL a chauffer sur ${SITE}`);
 if (DRY) {
@@ -139,6 +144,7 @@ console.log(`[warm-pages] la plus lente : ${plusLent.url} (${plusLent.ms} ms)`);
    langues. Un titre « manquant » (copie absente : 404) fait sa copie côté
    serveur au premier appel (`healLater`) : on le redemande une fois, après.
    Aucun appel AniList d'ici ; côté Vercel, au plus 2 appels par titre. */
+if (COURT) process.exit(0);
 import { readFileSync } from "node:fs";
 const treeV = readFileSync(new URL("../../lib/anilist/franchiseTreeVersion.ts", import.meta.url), "utf8").match(
   /FRANCHISE_TREE_V = (\d+)/,

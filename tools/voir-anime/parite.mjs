@@ -254,6 +254,7 @@ if (aFaire.length && args.direct && args.imposer) {
 } else if (aFaire.length) {
   console.log(`\nverification de ${aFaire.length} attente(s)…`);
   const r = spawnSync(process.execPath, [
+    ...process.execArgv, // sous `npx tsx` (--site=local), le chargeur suit
     "tools/player-map/verify-player-map.mjs",
     `--site=${args.site || "https://dev.aniscroll.com"}`,
     // `id:langue@slug+decalage!` : la page attendue ; `!` = alignement complet.

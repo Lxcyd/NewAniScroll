@@ -2,8 +2,8 @@
 /**
  * Player audit for AniScroll — anime-sama + voir-anime.
  *
- * Walks every anime in the `anime` Turso cache and, for each, asks the live
- * /api/v2/source/inspect endpoint what anime-sama and voir-anime resolve to
+ * Walks every anime in the `anime` Turso cache and, for each, runs the
+ * site's own resolver HERE (tools/sondes/inspect-locale.mts, no Vercel call) to see what anime-sama and voir-anime resolve to
  * (slug, chosen season, episode count) for VOSTFR and VF. It then does a STRONG
  * check: the episode count the source exposes for the chosen season must line
  * up with the AniList episode count for that exact entry. A mismatch reveals a
@@ -18,18 +18,16 @@
  * NO database writes. Read-only audit.
  *
  * Usage:
- *   node tools/audit/audit-players.mjs                       # full, dev site
- *   node tools/audit/audit-players.mjs --limit=50
- *   node tools/audit/audit-players.mjs --id=178025           # one anime
- *   node tools/audit/audit-players.mjs --only=animesama      # one source
- *   node tools/audit/audit-players.mjs --lang=vostfr         # one language
- *   node tools/audit/audit-players.mjs --concurrency=4
- *   node tools/audit/audit-players.mjs --min-popularity=5000 # only popular titles
- *   node tools/audit/audit-players.mjs --site=https://aniscroll.com
- *   node tools/audit/audit-players.mjs --out=tools/out/player-audit.json
+ *   npx tsx tools/audit/audit-players.mjs                       # full, dev site
+ *   npx tsx tools/audit/audit-players.mjs --limit=50
+ *   npx tsx tools/audit/audit-players.mjs --id=178025           # one anime
+ *   npx tsx tools/audit/audit-players.mjs --only=animesama      # one source
+ *   npx tsx tools/audit/audit-players.mjs --lang=vostfr         # one language
+ *   npx tsx tools/audit/audit-players.mjs --concurrency=4
+ *   npx tsx tools/audit/audit-players.mjs --min-popularity=5000 # only popular titles
+ *   npx tsx tools/audit/audit-players.mjs --out=tools/out/player-audit.json
  *
  * Env:
- *   SITE_URL  (default: https://dev.aniscroll.com) — overridden by --site
  *   TURSO_DATABASE_URL + TURSO_AUTH_TOKEN  (required — the anime catalogue)
  */
 import { createClient } from "@libsql/client";
@@ -43,16 +41,11 @@ const args = Object.fromEntries(
     return [k, v ?? "1"];
   }),
 );
-const SITE = (args.site || process.env.SITE_URL || "https://dev.aniscroll.com").replace(/\/$/, "");
+process.env.INSPECT_DB_FIRST = "1";
+const { inspecte } = await import("../sondes/inspect-locale.mts");
 const LIMIT = args.limit ? Number(args.limit) : Infinity;
-// Concurrency = how many inspect requests are in flight at once. The work is
-// 100% network-bound (Vercel → CF Worker → upstream), so raising this — not
-// threads — is what speeds the audit up. The /api/v2/source rate-limiter allows
-// 50 req/s per IP; we default high and let the token bucket below stay under it.
-const CONCURRENCY = Number(args.concurrency || 32);
-// Global request-rate cap (req/s), kept just under the server's 50 r/s limiter
-// so a high concurrency can't trip 429s. Tune with --rate.
-const RATE_PER_S = Number(args.rate || 40);
+// Lookups in flight at once (network-bound).
+const CONCURRENCY = Number(args.concurrency || 8);
 const ONE_ID = args.id ? Number(args.id) : null;
 const ONLY = args.only ? String(args.only).toLowerCase() : null; // animesama|voiranime
 const LANG = args.lang ? String(args.lang).toLowerCase() : null; // vostfr|vf
@@ -152,71 +145,23 @@ const animes = rows
 const total = Math.min(animes.length, LIMIT);
 console.log(
   `[audit] ${animes.length} anime in catalogue → auditing ${total} ` +
-    `(sources: ${SOURCES.join(",")}; langs: ${LANGS.join(",")}; site: ${SITE})`,
+    `(sources: ${SOURCES.join(",")}; langs: ${LANGS.join(",")}; resolveur local)`,
 );
 
-// ── rate limiter (token bucket) ──────────────────────────────────────────────
-// Caps the GLOBAL request rate regardless of concurrency so a fat pool can't
-// blow past the server's 50 r/s limiter. Refills RATE_PER_S tokens per second,
-// burst capped at one second's worth.
-const bucket = { tokens: RATE_PER_S, last: Date.now() };
-function refill() {
-  const now = Date.now();
-  bucket.tokens = Math.min(RATE_PER_S, bucket.tokens + ((now - bucket.last) / 1000) * RATE_PER_S);
-  bucket.last = now;
-}
-async function takeToken() {
-  for (;;) {
-    refill();
-    if (bucket.tokens >= 1) {
-      bucket.tokens -= 1;
-      return;
-    }
-    // Sleep just long enough for the next token to accrue.
-    await new Promise((r) => setTimeout(r, Math.ceil(1000 / RATE_PER_S)));
-  }
-}
-
-// ── inspect call ────────────────────────────────────────────────────────────
-// The endpoint can be slow for big franchises (it walks seasons + episodes.js
-// through the CF Worker), so we cap each request with our own AbortController —
-// Node's default headers timeout would otherwise throw an uncaught rejection
-// that derails the whole batch. A timeout is just recorded as found:false.
+// ── inspect ─────────────────────────────────────────────────────────────────
+// Slow for big franchises (it walks seasons + panels through the CF Worker), so
+// each lookup is capped; a timeout is just recorded as found:false.
 const REQUEST_TIMEOUT_MS = Number(args["request-timeout"] || 45000);
 
 async function inspect(aniId, source, lang) {
-  const u = `${SITE}/api/v2/source/inspect?aniId=${aniId}&source=${source}&lang=${lang}`;
-  // Up to 3 attempts, backing off on a 429 (rate-limited) so a brief overshoot
-  // doesn't drop the anime from the audit.
-  for (let attempt = 0; attempt < 3; attempt++) {
-    await takeToken();
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), REQUEST_TIMEOUT_MS);
-    try {
-      const res = await fetch(u, {
-        headers: { "User-Agent": "aniscroll-audit/1.0", "X-Warmer": "1" },
-        signal: ctrl.signal,
-      });
-      if (res.status === 429) {
-        clearTimeout(timer);
-        await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)));
-        continue;
-      }
-      if (!res.ok) return { found: false, httpError: res.status };
-      return await res.json();
-    } catch (e) {
-      clearTimeout(timer);
-      // A timeout is worth one retry (slow upstream); other errors aren't.
-      if (e?.name === "AbortError" && attempt < 2) continue;
-      return {
-        found: false,
-        fetchError: e?.name === "AbortError" ? "timeout" : e?.message || String(e),
-      };
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-  return { found: false, fetchError: "rate-limited" };
+  let t;
+  const late = new Promise((ok) => {
+    t = setTimeout(() => ok({ found: false, fetchError: "timeout" }), REQUEST_TIMEOUT_MS);
+  });
+  return Promise.race([
+    inspecte(aniId, source, lang).catch((e) => ({ found: false, fetchError: e?.message || String(e) })),
+    late,
+  ]).finally(() => clearTimeout(t));
 }
 
 /**
