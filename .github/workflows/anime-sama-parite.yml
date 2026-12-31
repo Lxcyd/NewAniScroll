@@ -45,7 +45,8 @@ on:
       sources:
         description: "Quelles copies lancer"
         type: choice
-        options: [toutes, frais, anime-sama, voir-anime, adresses]
+        # controle : player_map SEUL, 10 titres, sans rien y ecrire (essai du resolveur local).
+        options: [toutes, frais, anime-sama, voir-anime, adresses, controle]
         default: toutes
       budget_va:
         description: "voir-anime : liens hors temoins controles par tranche"
@@ -103,7 +104,7 @@ jobs:
           --paralleles=3 --budget-vie=40 --attente-max=5 --md="$GITHUB_STEP_SUMMARY"
 
   copie:
-    if: ${{ github.event_name == 'schedule' || (inputs.sources != 'voir-anime' && inputs.sources != 'frais' && inputs.sources != 'adresses') }}
+    if: ${{ github.event_name == 'schedule' || (inputs.sources != 'voir-anime' && inputs.sources != 'frais' && inputs.sources != 'adresses' && inputs.sources != 'controle') }}
     runs-on: ubuntu-latest
     timeout-minutes: 150
     strategy:
@@ -196,15 +197,15 @@ jobs:
         run: |
           npx --yes tsx tools/player-map/verify-player-map.mjs \
             --site=${{ inputs.pm_site || 'local' }} \
-            --limit=${{ inputs.pm_limit || '500' }} \
+            --limit=${{ inputs.sources == 'controle' && '10' || inputs.pm_limit || '500' }} \
             --from=${{ inputs.pm_from || 'due' }} \
             --concurrency=4 \
-            ${{ inputs.pm_dry == true && '--dry' || '' }}
+            ${{ (inputs.pm_dry == true || inputs.sources == 'controle') && '--dry' || '' }}
 
   parite:
     needs: player-map
     # Meme si une tranche a echoue : la table garde l'etat d'avant.
-    if: ${{ !cancelled() && (github.event_name == 'schedule' || (inputs.sources != 'voir-anime' && inputs.sources != 'frais' && inputs.sources != 'adresses')) }}
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || (inputs.sources != 'voir-anime' && inputs.sources != 'frais' && inputs.sources != 'adresses' && inputs.sources != 'controle')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -241,7 +242,7 @@ jobs:
   # reseau qu'ansembed (limite par IP), d'ou les vingt tranches.
   copie-va:
     needs: parite
-    if: ${{ !cancelled() && (github.event_name == 'schedule' || (inputs.sources != 'anime-sama' && inputs.sources != 'frais' && inputs.sources != 'adresses')) }}
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || (inputs.sources != 'anime-sama' && inputs.sources != 'frais' && inputs.sources != 'adresses' && inputs.sources != 'controle')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 180
     strategy:
@@ -269,7 +270,7 @@ jobs:
 
   parite-va:
     needs: copie-va
-    if: ${{ !cancelled() && (github.event_name == 'schedule' || (inputs.sources != 'anime-sama' && inputs.sources != 'frais' && inputs.sources != 'adresses')) }}
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || (inputs.sources != 'anime-sama' && inputs.sources != 'frais' && inputs.sources != 'adresses' && inputs.sources != 'controle')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
