@@ -316,6 +316,7 @@ construit depuis `git log --since=<derniere release>`.
 
 ### Pages, saisons, relations & sources de donnees — [`devlog/site.md`](site.md)
 
+- 2026-12-31 (3) — **Univers : 21 peu connus ou trop courts retirés, 5 grands ajoutés**, 68 univers → [site](site.md)
 - 2026-12-31 (2) — **Cinquante univers de plus**, de Steins;Gate à Captain Tsubasa : 84 univers, 156 playlists → [site](site.md)
 - 2026-12-31 — **Vingt univers de plus dans les playlists**, de Black Clover à Sailor Moon (`tools/playlists/ajoute.py`) → [site](site.md)
 - 2026-12-30 (12) — **« Apparaît dans » et « A aussi doublé » en base**, recalculés chaque nuit sans demander à AniList (`tools/cache/distribution.mjs`) → [site](site.md)

@@ -15,6 +15,12 @@ hors ligne. Aucune exception.
 - **`Isole`** autour des fenetres, bandeaux et apercus de `_app` : s'ils plantent, la page reste. Une page qui plante etait
   deja reprise par `_error`, maintenant traduit.
 
+## 31/12/2026 (3) - Univers : seulement les connus qui ont beaucoup à regarder
+
+Retour de Luc : images parfaites, mais trop de titres peu connus ou trop courts. 21 retirés (Steins;Gate, Kaguya-sama, Assassination Classroom, Noragami,
+Made in Abyss, SNAFU, Bunny Girl Senpai, Psycho-Pass, K-ON!, Clannad, Madoka, Date A Live, Durarara!!, Gurren Lagann, Index, Mahouka, Danganronpa,
+Higurashi, Free!, Laid-Back Camp, Natsume), 5 ajoutés (Beyblade, Doraemon, Shin-chan, Yo-kai Watch, Kingdom) : 68 univers, 140 playlists.
+
 ## 31/12/2026 (2) - Cinquante univers de plus : 84 en tout, 156 playlists
 
 À la suite de Sailor Moon, de Steins;Gate à Captain Tsubasa. Même règle de contenu, au moins 5 titres : c'est ce qui écarte Frieren, Chainsaw Man,

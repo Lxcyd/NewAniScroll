@@ -339,40 +339,6 @@
   "animes": [530, 740, 531, 2937, 532, 997, 1239, 3076, 1240, 1278, 996, 14751, 21462, 103713, 103712, 148149, 160850]
  },
  {
-  "cle": "steinsgate",
-  "slug": "steins-gate",
-  "famille": "univers",
-  "nom": {
-   "fr": "Steins;Gate",
-   "en": "Steins;Gate"
-  },
-  "phrase": {
-   "fr": "Un micro-ondes, des SMS vers le passé et le prix à payer.",
-   "en": "A microwave, texts to the past and the price to pay."
-  },
-  "image": "https://image.tmdb.org/t/p/original/djwcBJXyrB9uW2CUEOJulOO80WP.jpg",
-  "logo": "https://image.tmdb.org/t/p/original/7GEZnpbAgtPr7MeZ04i7HtiLvl3.png",
-  "clair": true,
-  "animes": [9253, 10863, 11577, 20907, 21624, 21127, 104174]
- },
- {
-  "cle": "kaguya",
-  "slug": "kaguya-sama-love-is-war",
-  "famille": "univers",
-  "nom": {
-   "fr": "Kaguya-sama: Love Is War",
-   "en": "Kaguya-sama: Love Is War"
-  },
-  "phrase": {
-   "fr": "Deux génies amoureux, et aucun ne veut l’avouer.",
-   "en": "Two geniuses in love, and neither will admit it."
-  },
-  "image": "https://image.tmdb.org/t/p/original/liR8ghAr9Ob1kExlvMGY7F10fSS.jpg",
-  "zone": [0.05, 0.2, 0.8],
-  "logo": "https://image.tmdb.org/t/p/original/56munppXDVJXSBt1GcttOrKMKnH.png",
-  "animes": [101921, 112641, 125368, 125367, 151384, 194884]
- },
- {
   "cle": "tokyorev",
   "slug": "tokyo-revengers",
   "famille": "univers",
@@ -411,22 +377,6 @@
   "animes": [108465, 127720, 141534, 146065, 166873, 178789]
  },
  {
-  "cle": "assclass",
-  "slug": "assassination-classroom",
-  "famille": "univers",
-  "nom": {
-   "fr": "Assassination Classroom",
-   "en": "Assassination Classroom"
-  },
-  "phrase": {
-   "fr": "La classe E doit tuer son professeur, le meilleur qu’elle ait eu.",
-   "en": "Class E must kill its teacher, the best it ever had."
-  },
-  "image": "https://w.wallhaven.cc/full/lq/wallhaven-lqwo8p.png",
-  "logo": "https://image.tmdb.org/t/p/original/9ioGkXrT1mNRY3QfSXHrmp6f9pQ.png",
-  "animes": [21303, 20755, 21170, 21678, 101102, 198373]
- },
- {
   "cle": "foodwars",
   "slug": "food-wars",
   "famille": "univers",
@@ -441,22 +391,6 @@
   "image": "https://image.tmdb.org/t/p/original/8vuwZBH143HODfQgVMBrOvvQmNM.jpg",
   "logo": "https://image.tmdb.org/t/p/original/9Lh4zpeDHJD3ZW6SdARrqJuMqGo.png",
   "animes": [20923, 21691, 21518, 98702, 99255, 100773, 101924, 109963, 114043]
- },
- {
-  "cle": "noragami",
-  "slug": "noragami",
-  "famille": "univers",
-  "nom": {
-   "fr": "Noragami",
-   "en": "Noragami"
-  },
-  "phrase": {
-   "fr": "Yato, dieu sans temple, prêt à tout pour cinq yens.",
-   "en": "Yato, a god without a shrine, ready to do anything for five yen."
-  },
-  "image": "https://image.tmdb.org/t/p/original/vjPd9DpFnN3TbinvtwrqNIlVLhd.jpg",
-  "logo": "https://image.tmdb.org/t/p/original/vxhNbXPyiGCtrN58zE6g9HO0W6e.png",
-  "animes": [20447, 20494, 100716, 21128, 119941]
  },
  {
   "cle": "fireforce",
@@ -512,54 +446,6 @@
   "animes": [20920, 21660, 21676, 101166, 101167, 112125, 112124, 127368, 129196, 155211, 170732]
  },
  {
-  "cle": "abyss",
-  "slug": "made-in-abyss",
-  "famille": "univers",
-  "nom": {
-   "fr": "Made in Abyss",
-   "en": "Made in Abyss"
-  },
-  "phrase": {
-   "fr": "Riko et Reg descendent, et personne ne remonte indemne.",
-   "en": "Riko and Reg go down, and no one comes back unharmed."
-  },
-  "image": "https://image.tmdb.org/t/p/original/en83hjWRJzzolLiXh92VTj8juIY.jpg",
-  "logo": "https://image.tmdb.org/t/p/original/jwjud4Xz2CXCARBEc5m59sPtBwB.png",
-  "animes": [97986, 101343, 101344, 100643, 114745, 160275]
- },
- {
-  "cle": "oregairu",
-  "slug": "my-teen-romantic-comedy-snafu",
-  "famille": "univers",
-  "nom": {
-   "fr": "My Teen Romantic Comedy SNAFU",
-   "en": "My Teen Romantic Comedy SNAFU"
-  },
-  "phrase": {
-   "fr": "Hachiman, Yukino et Yui au club des volontaires.",
-   "en": "Hachiman, Yukino and Yui in the Service Club."
-  },
-  "image": "https://image.tmdb.org/t/p/original/5ia24vgulII71sBivGTjtnWCOcz.jpg",
-  "logo": "https://image.tmdb.org/t/p/original/4s8CLAjEuaT86ygyBET5DCpQz3S.png",
-  "animes": [14813, 18753, 20698, 21769, 108489, 128643]
- },
- {
-  "cle": "aobuta",
-  "slug": "rascal-does-not-dream",
-  "famille": "univers",
-  "nom": {
-   "fr": "Rascal Does Not Dream",
-   "en": "Rascal Does Not Dream"
-  },
-  "phrase": {
-   "fr": "Sakuta, Mai et le syndrome de l’adolescence : la série et les films.",
-   "en": "Sakuta, Mai and Adolescence Syndrome: the series and the films."
-  },
-  "image": "https://image.tmdb.org/t/p/original/5J4f4XDeRg7c7bHcXK26e1gkb0t.jpg",
-  "logo": "https://image.tmdb.org/t/p/original/p4z7VC61dltNqw58BiiaDq2IbI0.png",
-  "animes": [101291, 104157, 154967, 161474, 171046, 199340]
- },
- {
   "cle": "kuroko",
   "slug": "kurokos-basket",
   "famille": "univers",
@@ -574,57 +460,6 @@
   "image": "https://image.tmdb.org/t/p/original/1J4ZeOmfHkA221qo4Tuj66HCSF6.jpg",
   "logo": "https://image.tmdb.org/t/p/original/vAZgBhr0QeR4JruKPh6aW6gQoSz.png",
   "animes": [11771, 16916, 16894, 19669, 20603, 20725, 102093, 102836, 102839, 21377]
- },
- {
-  "cle": "psychopass",
-  "slug": "psycho-pass",
-  "famille": "univers",
-  "nom": {
-   "fr": "Psycho-Pass",
-   "en": "Psycho-Pass"
-  },
-  "phrase": {
-   "fr": "Le système Sibyl juge les crimes avant qu’ils n’arrivent.",
-   "en": "The Sibyl System judges crimes before they happen."
-  },
-  "image": "https://image.tmdb.org/t/p/original/yN2QpasWUb0QdUcV3UrkpGkCvYV.jpg",
-  "logo": "https://image.tmdb.org/t/p/original/qif5KoVIdfbRbjTWBBf5aJlj0F3.png",
-  "animes": [13601, 20513, 20514, 102649, 104382, 104990, 108307, 113917, 153687]
- },
- {
-  "cle": "kon",
-  "slug": "k-on",
-  "famille": "univers",
-  "nom": {
-   "fr": "K-ON!",
-   "en": "K-ON!"
-  },
-  "phrase": {
-   "fr": "Du thé, des gâteaux et un peu de musique.",
-   "en": "Tea, cakes and a little music."
-  },
-  "image": "https://image.tmdb.org/t/p/original/cTOgkQSIdf5onKaiwYkW5tUkoe3.jpg",
-  "logo": "https://image.tmdb.org/t/p/original/utEX4ko4ZyeNAEDNPRCIyQyASPm.png",
-  "animes": [5680, 7017, 6862, 7791, 9203, 9734, 9617]
- },
- {
-  "cle": "clannad",
-  "slug": "clannad",
-  "famille": "univers",
-  "nom": {
-   "fr": "Clannad",
-   "en": "Clannad"
-  },
-  "phrase": {
-   "fr": "Tomoya et Nagisa, jusqu’à After Story.",
-   "en": "Tomoya and Nagisa, all the way to After Story."
-  },
-  "image": "https://image.tmdb.org/t/p/original/iYxp1mzewkaC90IpD8IjQ69KEHh.jpg",
-  "logo": "https://image.tmdb.org/t/p/original/4y8COPgQNfhkGBWlzLKdhwtFmMA.png",
-  "garde": [
-   [0, 0, 1, 0.62]
-  ],
-  "animes": [1723, 2167, 4059, 4181, 6351]
  },
  {
   "cle": "kanokari",
@@ -643,89 +478,6 @@
   "animes": [113813, 124410, 154745, 179344, 199029]
  },
  {
-  "cle": "madoka",
-  "slug": "puella-magi-madoka-magica",
-  "famille": "univers",
-  "nom": {
-   "fr": "Puella Magi Madoka Magica",
-   "en": "Puella Magi Madoka Magica"
-  },
-  "phrase": {
-   "fr": "La série, les films et Magia Record.",
-   "en": "The series, the films and Magia Record."
-  },
-  "image": "https://w.wallhaven.cc/full/72/wallhaven-72k58v.png",
-  "logo": "https://image.tmdb.org/t/p/original/lV2TF6fpofNcGxoyxsXnP77rouZ.png",
-  "animes": [9756, 11977, 11979, 11981, 101090, 104051, 117002, 136080, 133007]
- },
- {
-  "cle": "datealive",
-  "slug": "date-a-live",
-  "famille": "univers",
-  "nom": {
-   "fr": "Date A Live",
-   "en": "Date A Live"
-  },
-  "phrase": {
-   "fr": "Pour sauver le monde, il faut séduire les Esprits.",
-   "en": "To save the world, you have to date the Spirits."
-  },
-  "image": "https://image.tmdb.org/t/p/original/lyam6zw2aNwSM6h6sn0wTLgygj6.jpg",
-  "logo": "https://image.tmdb.org/t/p/original/n2SCkC1bU4cPsGoZGEbKURGroT8.png",
-  "garde": [
-   [0, 0.66, 1, 1]
-  ],
-  "animes": [15583, 17641, 19163, 20767, 20741, 100722, 116605, 151380]
- },
- {
-  "cle": "durarara",
-  "slug": "durarara",
-  "famille": "univers",
-  "nom": {
-   "fr": "Durarara!!",
-   "en": "Durarara!!"
-  },
-  "phrase": {
-   "fr": "Ikebukuro, ses gangs et sa motarde sans tête.",
-   "en": "Ikebukuro, its gangs and its headless rider."
-  },
-  "image": "https://image.tmdb.org/t/p/original/kH9iK6krt0VBwAv5xbsYyhn8AW5.jpg",
-  "logo": "https://image.tmdb.org/t/p/original/7NzhRtYvU0XBVZInW993xWkub0l.png",
-  "animes": [6746, 8408, 20652, 21068, 20879, 21331, 20880, 21695]
- },
- {
-  "cle": "gurren",
-  "slug": "gurren-lagann",
-  "famille": "univers",
-  "nom": {
-   "fr": "Gurren Lagann",
-   "en": "Gurren Lagann"
-  },
-  "phrase": {
-   "fr": "Simon, Kamina et une foreuse qui perce le ciel.",
-   "en": "Simon, Kamina and a drill that will pierce the heavens."
-  },
-  "image": "https://image.tmdb.org/t/p/original/la3G4VRIVcryxNmxU1YYTZcy9fL.jpg",
-  "logo": "https://image.tmdb.org/t/p/original/4ccwv6H8cjeOPCnvliIkh0dMHJj.png",
-  "animes": [2001, 4705, 4107, 5947, 4565, 8348]
- },
- {
-  "cle": "index",
-  "slug": "a-certain-magical-index",
-  "famille": "univers",
-  "nom": {
-   "fr": "A Certain Magical Index",
-   "en": "A Certain Magical Index"
-  },
-  "phrase": {
-   "fr": "La Cité académique au complet : Index, Railgun et Accelerator.",
-   "en": "All of Academy City: Index, Railgun and Accelerator."
-  },
-  "image": "https://image.tmdb.org/t/p/original/rAC69YkmJ46vl7b1HmrH0NFHUkA.jpg",
-  "logo": "https://image.tmdb.org/t/p/original/2fiVqkiPfPHP6EWxYxx7NP91Q1d.png",
-  "animes": [4654, 5955, 6213, 9047, 8937, 10249, 11743, 16049, 100185, 107692, 104463, 112031, 104462, 186742]
- },
- {
   "cle": "blackbutler",
   "slug": "black-butler",
   "famille": "univers",
@@ -742,38 +494,6 @@
   "animes": [4898, 6793, 6707, 9136, 20606, 20670, 21425, 166715, 179054]
  },
  {
-  "cle": "mahouka",
-  "slug": "the-irregular-at-magic-high-school",
-  "famille": "univers",
-  "nom": {
-   "fr": "The Irregular at Magic High School",
-   "en": "The Irregular at Magic High School"
-  },
-  "phrase": {
-   "fr": "Tatsuya et Miyuki, au lycée où la magie est une science.",
-   "en": "Tatsuya and Miyuki, at the school where magic is a science."
-  },
-  "image": "https://image.tmdb.org/t/p/original/3MRAWjnZG0G3peY5zlEbVt77Ox6.jpg",
-  "logo": "https://image.tmdb.org/t/p/original/tK4F1w52DDEZs4imUXOTSYQJId4.png",
-  "animes": [20458, 21684, 112300, 130389, 143271, 178707]
- },
- {
-  "cle": "danganronpa",
-  "slug": "danganronpa",
-  "famille": "univers",
-  "nom": {
-   "fr": "Danganronpa",
-   "en": "Danganronpa"
-  },
-  "phrase": {
-   "fr": "L’académie du Pic de l’Espoir et les procès de Monokuma.",
-   "en": "Hope’s Peak Academy and Monokuma’s class trials."
-  },
-  "image": "https://image.tmdb.org/t/p/original/eAj5C3Sb4LCQReg3LMCnJ2wh45T.jpg",
-  "logo": "https://image.tmdb.org/t/p/original/qd8NY1xgQoSs5hYwoFPzWGyZXAu.png",
-  "animes": [16592, 21509, 21825, 97672, 98153]
- },
- {
   "cle": "berserk",
   "slug": "berserk",
   "famille": "univers",
@@ -788,39 +508,6 @@
   "image": "https://image.tmdb.org/t/p/original/bXi8lEPppxvtNFDkgIw7nj19psC.jpg",
   "logo": "https://image.tmdb.org/t/p/original/s7Cmemu0wt1aXbr3hjuE5Pld0KX.png",
   "animes": [33, 10218, 12113, 12115, 21560, 97643, 155011]
- },
- {
-  "cle": "higurashi",
-  "slug": "higurashi",
-  "famille": "univers",
-  "nom": {
-   "fr": "Higurashi",
-   "en": "Higurashi"
-  },
-  "phrase": {
-   "fr": "Hinamizawa, juin 1983, encore et encore.",
-   "en": "Hinamizawa, June 1983, over and over."
-  },
-  "image": "https://image.tmdb.org/t/p/original/uohEQr4Hk7I3bBk3eYq3o2Wga4D.jpg",
-  "zone": [0.02, 0, 0.88],
-  "logo": "https://image.tmdb.org/t/p/original/9sPLFlFK0CM8v1kdmKYhP5UprMD.svg",
-  "animes": [934, 1889, 2899, 3652, 10491, 16700, 114446, 131149]
- },
- {
-  "cle": "free",
-  "slug": "free",
-  "famille": "univers",
-  "nom": {
-   "fr": "Free!",
-   "en": "Free!"
-  },
-  "phrase": {
-   "fr": "Haruka, Makoto, Rin et l’appel de l’eau.",
-   "en": "Haruka, Makoto, Rin and the call of the water."
-  },
-  "image": "https://image.tmdb.org/t/p/original/t7X88wWbp5MeCpUHVWwCuwGWF3q.jpg",
-  "logo": "https://image.tmdb.org/t/p/original/iYpmxXw4Ijcbsd3eFJwOsbfGdrS.png",
-  "animes": [18507, 20614, 21091, 21158, 98495, 98496, 98497, 101117, 103588, 107202, 107203, 133124]
  },
  {
   "cle": "gits",
@@ -857,22 +544,6 @@
   "zone": [0.08, 0.16, 0.84],
   "logo": "https://image.tmdb.org/t/p/original/qlJ4cCqnHNs8cPEZDlM67RwZIFQ.png",
   "animes": [263, 264, 265, 5258, 19647]
- },
- {
-  "cle": "yurucamp",
-  "slug": "laid-back-camp",
-  "famille": "univers",
-  "nom": {
-   "fr": "Laid-Back Camp",
-   "en": "Laid-Back Camp"
-  },
-  "phrase": {
-   "fr": "Une tente, un feu, le mont Fuji.",
-   "en": "A tent, a campfire, Mount Fuji."
-  },
-  "image": "https://image.tmdb.org/t/p/original/bMWVzjnhahmJhWJbQGDHDOfD0rp.jpg",
-  "logo": "https://image.tmdb.org/t/p/original/a8ig4UyJo54Vb6VQs7leLbemmn7.png",
-  "animes": [98444, 101206, 104459, 134413, 104460, 155908, 177007]
  },
  {
   "cle": "goldenkamuy",
@@ -938,22 +609,6 @@
   "image": "https://image.tmdb.org/t/p/original/tjIs0HY8OFIhlLnIeazL9eOPEpc.jpg",
   "logo": "https://image.tmdb.org/t/p/original/3ilyf6bfJLkRcsjPV5OqyK0D9nS.png",
   "animes": [185, 186, 822, 187, 821, 18, 3931, 5228, 15059, 19613, 20842, 20990, 21289, 132634]
- },
- {
-  "cle": "natsume",
-  "slug": "natsumes-book-of-friends",
-  "famille": "univers",
-  "nom": {
-   "fr": "Le Pacte des Yokai",
-   "en": "Natsume’s Book of Friends"
-  },
-  "phrase": {
-   "fr": "Natsume rend leur nom aux yokai, un par un.",
-   "en": "Natsume gives the yokai their names back, one by one."
-  },
-  "image": "https://image.tmdb.org/t/p/original/6XAxefzWd85870YsKDxQbKY10Jd.jpg",
-  "logo": "https://image.tmdb.org/t/p/original/47kLsyoZzaRjsrVAk2NdHqIKuVX.png",
-  "animes": [4081, 5300, 10379, 11665, 20478, 21710, 99363, 97983, 100283, 100268, 124132, 166611, 184762]
  },
  {
   "cle": "kenshin",
@@ -1176,5 +831,90 @@
   "image": "https://image.tmdb.org/t/p/original/8Jk9sKUx3wnkvsr5pfxfMkdz1zB.jpg",
   "logo": "https://image.tmdb.org/t/p/original/sU8lc1kuTlBlyW4g4HWhX0Hkvp7.png",
   "animes": [2116, 2117, 1674, 1614, 100745, 163024]
+ },
+ {
+  "cle": "beyblade",
+  "slug": "beyblade",
+  "famille": "univers",
+  "nom": {
+   "fr": "Beyblade",
+   "en": "Beyblade"
+  },
+  "phrase": {
+   "fr": "Hyper vitesse : toutes les toupies, de Tyson à Beyblade X.",
+   "en": "Let it rip: every generation, from Tyson to Beyblade X."
+  },
+  "image": "https://image.tmdb.org/t/p/original/9feA6Kd1G456nq2XrDqpDQpFlcG.jpg",
+  "zone": [0, 0.17, 0.83],
+  "logo": "https://image.tmdb.org/t/p/original/inJtoLi3wK29TXTylXUe4yEhEaw.png",
+  "animes": [288, 1669, 1670, 1668, 5962, 8410, 10370, 21236, 98289, 101115, 108853, 116786, 130253, 165159]
+ },
+ {
+  "cle": "doraemon",
+  "slug": "doraemon",
+  "famille": "univers",
+  "nom": {
+   "fr": "Doraemon",
+   "en": "Doraemon"
+  },
+  "phrase": {
+   "fr": "Le chat-robot venu du futur, ses gadgets et ses films.",
+   "en": "The robot cat from the future, his gadgets and his films."
+  },
+  "image": "https://image.tmdb.org/t/p/original/st5UQXiVj4pJWZz29m3GW1KV6uI.jpg",
+  "zone": [0.04, 0.08, 0.9],
+  "logo": "https://image.tmdb.org/t/p/original/4PyFYwHjmD85jynyTwMKbKiZjZG.png",
+  "animes": [501, 3727, 2671, 2665, 2677, 2670, 2661, 2675, 2664, 2654, 2655, 2393, 8687, 2392, 2673, 5096, 6930, 6988, 15925, 20515, 100291, 99084, 113669, 122575]
+ },
+ {
+  "cle": "shinchan",
+  "slug": "shin-chan",
+  "famille": "univers",
+  "nom": {
+   "fr": "Shin-chan",
+   "en": "Shin-chan"
+  },
+  "phrase": {
+   "fr": "Le garnement le plus insolent du Japon, en série et au cinéma.",
+   "en": "Japan’s cheekiest kid, on TV and on the big screen."
+  },
+  "image": "https://image.tmdb.org/t/p/original/nZduEFaAj7ll0FJGFkmRcJwYZPK.jpg",
+  "zone": [0.2, 0.2, 0.8],
+  "logo": "https://image.tmdb.org/t/p/original/fIYWvHIeqc1A9D4PyayFkgjRxCh.png",
+  "animes": [966, 8358, 3745, 6217, 8359, 6460, 8362, 2450, 3744, 8367, 8369, 10116, 12499, 17113, 20535, 98744]
+ },
+ {
+  "cle": "yokaiwatch",
+  "slug": "yo-kai-watch",
+  "famille": "univers",
+  "nom": {
+   "fr": "Yo-kai Watch",
+   "en": "Yo-kai Watch"
+  },
+  "phrase": {
+   "fr": "Nathan, Jibanyan et les Yo-kai que personne d’autre ne voit.",
+   "en": "Nate, Jibanyan and the Yo-kai no one else can see."
+  },
+  "image": "https://image.tmdb.org/t/p/original/9AgFgicr8tFS6gcFo1UDhiqU5GH.jpg",
+  "zone": [0.1, 0.08, 0.88],
+  "logo": "https://image.tmdb.org/t/p/original/xAyKQAb4O1iDsAp9NvbG93T7cdA.png",
+  "animes": [19157, 20936, 20937, 114814, 101555, 103050, 108767, 113472, 113273, 130445]
+ },
+ {
+  "cle": "kingdom",
+  "slug": "kingdom",
+  "famille": "univers",
+  "nom": {
+   "fr": "Kingdom",
+   "en": "Kingdom"
+  },
+  "phrase": {
+   "fr": "Shin veut devenir le plus grand général sous les cieux.",
+   "en": "Xin wants to become the greatest general under the heavens."
+  },
+  "image": "https://image.tmdb.org/t/p/original/1TxknwjTcPKvfuc0fTDe4R3dx5L.jpg",
+  "zone": [0, 0.05, 0.9],
+  "logo": "https://image.tmdb.org/t/p/original/njxcMoizy5vstTcBK9Sm4BnYaZB.png",
+  "animes": [12031, 17389, 113108, 140350, 155227, 190840]
  }
 ]
