@@ -307,7 +307,7 @@ variante, on l'ajoute au composant.
   la suite d'un anime fini, un conseil, un anime laissé en route ou un « À voir », et dit toujours pourquoi. Le réglage (Tout, La suite,
   Recommandés, À reprendre, À voir) reste sur l'appareil. **On passe d'une proposition à l'autre** en glissant (doigt, souris) ou par les
   flèches, une carte à la fois ; jamais d'un réglage à l'autre. Pas de bouton « Une autre ». **L'affiche est à gauche du texte** (Luc, 31/12/2026 : la bannière seule ne
-  suffit pas à reconnaître l'anime) ; au téléphone, à gauche de la raison et du titre, le résumé et les boutons dessous.
+  suffit pas à reconnaître l'anime), le tout centré en hauteur sur PC ; au téléphone, à gauche de la raison et du titre, le résumé et les boutons dessous.
 - **« À reprendre »** : « En pause », et « En cours » sans épisode vu depuis 30 jours (`LACHE_JOURS`). Jamais les abandonnés.
 - **Des onglets seulement pour choisir** (Pour toi, Playlists, En ce moment, un ami), tous de la même hauteur. Ce qui est à toi et les sélections ont
   leur propre rangée. Onglet ou rangée vide : rien ne s'affiche. L'onglet choisi est retenu au retour.

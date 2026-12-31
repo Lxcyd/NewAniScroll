@@ -412,9 +412,9 @@
   .as-resume { -webkit-line-clamp: 3; }
   .as-reco .as-resume { min-height: 4.05em; }
   .as-rg-defile { gap: 18px; }
-  .as-reco { grid-template-columns: 220px minmax(0, 620px); align-items: end; gap: 28px; min-height: 440px; padding: 32px; }
+  .as-reco { grid-template-columns: 220px minmax(0, 620px); align-content: center; align-items: center; gap: 28px; min-height: 440px; padding: 32px; }
   .as-reco::before { background: linear-gradient(90deg, #0c0d10eb, #0c0d1070 45%, #0c0d1000 70%), linear-gradient(0deg, #0c0d10d9, #0c0d1000 55%); }
-  .as-reco-affiche { grid-row: 1; }
+  .as-reco-affiche { grid-row: 1; align-self: center; }
   .as-reco-texte { display: grid; justify-items: start; gap: 12px; }
   .as-reco-texte > * { grid-column: 1 !important; }
   .as-reco-texte h3 { font-size: clamp(32px, 3vw, 46px); }
