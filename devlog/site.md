@@ -15,6 +15,12 @@ hors ligne. Aucune exception.
 - **`Isole`** autour des fenetres, bandeaux et apercus de `_app` : s'ils plantent, la page reste. Une page qui plante etait
   deja reprise par `_error`, maintenant traduit.
 
+## 31/12/2026 (2) - Cinquante univers de plus : 84 en tout, 156 playlists
+
+À la suite de Sailor Moon, de Steins;Gate à Captain Tsubasa. Même règle de contenu, au moins 5 titres : c'est ce qui écarte Frieren, Chainsaw Man,
+Solo Leveling, Blue Lock et Vinland Saga, trop courts pour une liste. `ajoute.py` gagne `clair` (logo noir passé en négatif, pour Steins;Gate) et
+8 tâches de front. Logos Clannad, Date A Live, Ghost in the Shell et Mushoku Tensei réduits à leur nom par `garde`.
+
 ## 31/12/2026 - Vingt univers de plus dans les playlists
 
 À la suite de Monogatari : Black Clover, Hunter x Hunter, Fairy Tail, One-Punch Man, Tokyo Ghoul, Fullmetal Alchemist, Sword Art Online,

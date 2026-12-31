@@ -7,6 +7,7 @@ Relancable : une playlist deja la est refaite a sa place. Apres fabrique.py, qui
 
   image   adresse d'origine ; « zone » [x, y, taille], en part de l'image, sort le visage de sous le logo
   logo    adresse d'un PNG ou SVG, ou {fr, en} ; « garde » : rectangles du logo a conserver, en part de sa taille
+          « clair » : logo noir passe en negatif, illisible sinon sous le voile
   animes  dans l'ordre de sortie
 """
 import hashlib, io, json, math, os, subprocess, sys, time, urllib.request
@@ -34,10 +35,12 @@ def serre(im):
     a = np.asarray(im)[..., 3] > 12; y, x = np.where(a.any(1))[0], np.where(a.any(0))[0]
     return im.crop((x[0], y[0], x[-1] + 1, y[-1] + 1))
 
-def logo(f, u, garde):
+def logo(f, u, garde, clair):
     p = lit(u)
     im = Image.open(io.BytesIO(subprocess.run(["rsvg-convert", "-w", "1400", p], capture_output=True, check=True).stdout) if p.endswith("svg") else p)
     im = serre(im.convert("RGBA"))
+    if clair:
+        a = np.asarray(im).copy(); a[..., :3] = 255 - a[..., :3]; im = Image.fromarray(a)
     if garde:
         a = np.asarray(im).copy(); h, w = a.shape[:2]; m = np.zeros((h, w), bool)
         for x0, y0, x1, y1 in garde: m[int(y0 * h):int(y1 * h), int(x0 * w):int(x1 * w)] = True
@@ -55,7 +58,7 @@ def une(p):
     boite = (x + zx * L, y + zy * H, x + (zx + zt) * L, y + (zy + zt) * H)
     for d, w, q in (("t", 640, 76), ("g", 1920, 78)): im.resize((w, w * 9 // 16), Image.LANCZOS, boite, 3).save(f"{OUT}/{d}/{k}.webp", quality=q, method=6)
     l = p["logo"] if isinstance(p["logo"], dict) else {"fr": p["logo"], "en": p["logo"]}
-    fr = logo(f"n/{k}.webp", l["fr"], p.get("garde")); en = fr if l["en"] == l["fr"] else logo(f"n/{k}.en.webp", l["en"], p.get("garde"))
+    fr = logo(f"n/{k}.webp", l["fr"], p.get("garde"), p.get("clair")); en = fr if l["en"] == l["fr"] else logo(f"n/{k}.en.webp", l["en"], p.get("garde"), p.get("clair"))
     return {"cle": k, "slug": p["slug"], "famille": p["famille"], "cadre": [50, 30], "nom": p["nom"], "phrase": p["phrase"], "titre": {"fr": fr, "en": en}, "v": hashlib.sha1(open(f"{OUT}/g/{k}.webp", "rb").read()).hexdigest()[:6]}
 
 def anilist(ids):
@@ -75,7 +78,7 @@ def anilist(ids):
     return R
 
 P = [p for p in json.load(open(f"{ICI}/univers.json")) if not SEULES or p["cle"] in SEULES]
-with ThreadPoolExecutor(4) as e: N = list(e.map(une, P))
+with ThreadPoolExecutor(8) as e: N = list(e.map(une, P))
 A = anilist(sorted({i for p in P for i in p["animes"]}))
 cat = json.load(open(f"{LIB}/catalogue.json")); cont = json.load(open(f"{LIB}/contenu.json"))
 for n, p in zip(N, P):
