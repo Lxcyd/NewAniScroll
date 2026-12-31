@@ -6,6 +6,14 @@ ani.zip, Fribb).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 31/12/2026 - Vingt univers de plus dans les playlists
+
+À la suite de Monogatari : Black Clover, Hunter x Hunter, Fairy Tail, One-Punch Man, Tokyo Ghoul, Fullmetal Alchemist, Sword Art Online,
+Re:Zero, Haikyu!!, Seven Deadly Sins, Code Geass, SPY x FAMILY, Dr. Stone, Slime, KonoSuba, Gintama, Overlord, Blue Exorcist, Détective Conan,
+Sailor Moon. `tools/playlists/univers.json` décrit chacun (image, recadrage, logo, animes), `ajoute.py` les pose sans toucher aux 86 autres.
+Règle de contenu : celle des univers existants (24 plus suivis, sans clips ni croisements, dans l'ordre de sortie) ; Conan garde tous ses films.
+Logo Code Geass réduit à son nom : l'original portait le titre japonais.
+
 ## 30/12/2026 (12) - « Apparaît dans » et « A aussi doublé » en base
 
 Demande de Luc : la fenêtre d'un personnage ne doit plus dépendre d'AniList. Deux tables, `perso_animes` et `comedien_roles`, sont l'index inverse

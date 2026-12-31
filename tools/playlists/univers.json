@@ -1,0 +1,340 @@
+[
+ {
+  "cle": "blackclover",
+  "slug": "black-clover",
+  "famille": "univers",
+  "nom": {
+   "fr": "Black Clover",
+   "en": "Black Clover"
+  },
+  "phrase": {
+   "fr": "Asta, Yuno et la course au titre d’Empereur-Mage.",
+   "en": "Asta, Yuno and the race to become Wizard King."
+  },
+  "image": "https://image.tmdb.org/t/p/original/ccufnTJSJ7qOvD9wnPYASvDiUi8.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/kujoFVeajvCrhlpqhW48s9EYIgm.png",
+  "animes": [97940, 155017, 106223, 110318, 131680, 195604]
+ },
+ {
+  "cle": "hxh",
+  "slug": "hunter-x-hunter",
+  "famille": "univers",
+  "nom": {
+   "fr": "Hunter x Hunter",
+   "en": "Hunter x Hunter"
+  },
+  "phrase": {
+   "fr": "Les deux séries, les OVA et les films.",
+   "en": "Both series, the OVAs and the films."
+  },
+  "image": "https://image.tmdb.org/t/p/original/cdPhhmyCUT2dWuUMSex15FXulxa.jpg",
+  "zone": [0.1, 0.18, 0.82],
+  "logo": "https://image.tmdb.org/t/p/original/jTzF5T8Ob6oZRinUCnhbLqrxFsM.png",
+  "animes": [136, 137, 138, 139, 11061, 13271, 19951]
+ },
+ {
+  "cle": "fairytail",
+  "slug": "fairy-tail",
+  "famille": "univers",
+  "nom": {
+   "fr": "Fairy Tail",
+   "en": "Fairy Tail"
+  },
+  "phrase": {
+   "fr": "La guilde la plus bruyante de Fiore, jusqu’à la quête de cent ans.",
+   "en": "The loudest guild in Fiore, up to the 100 Years Quest."
+  },
+  "image": "https://image.tmdb.org/t/p/original/lT8CUfNOkBQW9oPda2T5UPzVquM.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/90pMH74Gm4o7IAXSpQtWp5J7jjq.png",
+  "animes": [6702, 9982, 12049, 17535, 20626, 150078, 21191, 99749, 139095]
+ },
+ {
+  "cle": "opm",
+  "slug": "one-punch-man",
+  "famille": "univers",
+  "nom": {
+   "fr": "One-Punch Man",
+   "en": "One-Punch Man"
+  },
+  "phrase": {
+   "fr": "Un héros, un coup de poing, trois saisons.",
+   "en": "One hero, one punch, three seasons."
+  },
+  "image": "https://image.tmdb.org/t/p/original/jp65rFQNd9JEIApJn6uvuE9x3HB.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/s4c20xXgSDjbYAcpKchuWRU3zuR.png",
+  "animes": [21087, 21386, 21416, 97668, 108945, 139586, 153800]
+ },
+ {
+  "cle": "tokyoghoul",
+  "slug": "tokyo-ghoul",
+  "famille": "univers",
+  "nom": {
+   "fr": "Tokyo Ghoul",
+   "en": "Tokyo Ghoul"
+  },
+  "phrase": {
+   "fr": "De Kaneki à :re, avec les deux OVA.",
+   "en": "From Kaneki to :re, plus both OVAs."
+  },
+  "image": "https://image.tmdb.org/t/p/original/jnwRlthXIgJB75Mt9GEl93Dczki.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/pcIQ5S2CZFkq00cuJ87PARKPnkK.png",
+  "animes": [20605, 20850, 21132, 21326, 100240, 102351]
+ },
+ {
+  "cle": "fma",
+  "slug": "fullmetal-alchemist",
+  "famille": "univers",
+  "nom": {
+   "fr": "Fullmetal Alchemist",
+   "en": "Fullmetal Alchemist"
+  },
+  "phrase": {
+   "fr": "Les deux séries des frères Elric et leurs films.",
+   "en": "Both Elric brothers series and their films."
+  },
+  "image": "https://image.tmdb.org/t/p/original/ysWwu8SUbRR6pvRlfuPmrTExt5G.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/gMIqyAOrFP1E6lQ9S093KcNgoHK.png",
+  "animes": [121, 430, 5114, 6421, 7902, 9135]
+ },
+ {
+  "cle": "sao",
+  "slug": "sword-art-online",
+  "famille": "univers",
+  "nom": {
+   "fr": "Sword Art Online",
+   "en": "Sword Art Online"
+  },
+  "phrase": {
+   "fr": "D’Aincrad à l’Underworld, avec Gun Gale Online.",
+   "en": "From Aincrad to the Underworld, with Gun Gale Online."
+  },
+  "image": "https://image.tmdb.org/t/p/original/t61TOLBPE2hgtVF7FtRu4M1Tuq.jpg",
+  "zone": [0, 0.04, 0.96],
+  "logo": "https://image.tmdb.org/t/p/original/twrWwjBFKExNAsEs2BRgbMjU0qv.png",
+  "animes": [11757, 20021, 20594, 21403, 101965, 104437, 100183, 100182, 108759, 114308, 124140, 140999, 167141, 208754]
+ },
+ {
+  "cle": "rezero",
+  "slug": "re-zero",
+  "famille": "univers",
+  "nom": {
+   "fr": "Re:Zero",
+   "en": "Re:Zero"
+  },
+  "phrase": {
+   "fr": "Subaru meurt, revient et recommence.",
+   "en": "Subaru dies, comes back and starts over."
+  },
+  "image": "https://image.tmdb.org/t/p/original/e0770pcg8ZLR7sWnpiaOz4wlOco.jpg",
+  "zone": [0, 0.1, 0.9],
+  "logo": "https://image.tmdb.org/t/p/original/pNrSDtReRbuYwjxAGds8ndTdzgU.png",
+  "animes": [21355, 100049, 108632, 119661, 163134, 189046]
+ },
+ {
+  "cle": "haikyu",
+  "slug": "haikyu",
+  "famille": "univers",
+  "nom": {
+   "fr": "Haikyu!!",
+   "en": "Haikyu!!"
+  },
+  "phrase": {
+   "fr": "Toutes les saisons de Karasuno et les films.",
+   "en": "Every Karasuno season and the films."
+  },
+  "image": "https://image.tmdb.org/t/p/original/4cTTQWICQG9haO3Fq6oTvzZPNcP.jpg",
+  "zone": [0.04, 0, 0.96],
+  "logo": "https://image.tmdb.org/t/p/original/p5FxSYg0sOqnOQqfT8LLFxDyfI6.png",
+  "animes": [20464, 107263, 20884, 21120, 21244, 20992, 21348, 21698, 107351, 98884, 98885, 111790, 106625, 115217, 113538, 153658]
+ },
+ {
+  "cle": "nanatsu",
+  "slug": "the-seven-deadly-sins",
+  "famille": "univers",
+  "nom": {
+   "fr": "Seven Deadly Sins",
+   "en": "The Seven Deadly Sins"
+  },
+  "phrase": {
+   "fr": "Meliodas et sa bande, puis les quatre cavaliers.",
+   "en": "Meliodas and his crew, then the Four Knights."
+  },
+  "image": "https://image.tmdb.org/t/p/original/9qmPIFRwo1N9mbawiZElvH7xW9v.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/1GBuTmYHrwpXmzofwjcKRFfP640.png",
+  "animes": [20789, 21104, 21385, 99539, 99540, 104175, 108928, 116752, 128740, 141352, 162291, 148862, 176292]
+ },
+ {
+  "cle": "geass",
+  "slug": "code-geass",
+  "famille": "univers",
+  "nom": {
+   "fr": "Code Geass",
+   "en": "Code Geass"
+  },
+  "phrase": {
+   "fr": "Lelouch, puis Akito et Rozé.",
+   "en": "Lelouch, then Akito and Rozé."
+  },
+  "image": "https://image.tmdb.org/t/p/original/uOtjQmgt0a5mwJ8aUZ42PFsET6d.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/3UdWbQiC1J4L7cZOXBy0bV1pol1.png",
+  "garde": [
+   [0, 0, 1, 0.6],
+   [0.575, 0.6, 0.618, 0.727]
+  ],
+  "animes": [1575, 2904, 12685, 8888, 15197, 15199, 15201, 21178, 101811, 101812, 101813, 97880, 126830]
+ },
+ {
+  "cle": "spy",
+  "slug": "spy-x-family",
+  "famille": "univers",
+  "nom": {
+   "fr": "SPY x FAMILY",
+   "en": "SPY x FAMILY"
+  },
+  "phrase": {
+   "fr": "Un espion, une tueuse, une télépathe : une famille.",
+   "en": "A spy, an assassin, a telepath: a family."
+  },
+  "image": "https://image.tmdb.org/t/p/original/zNugnnR5KEmq9EzLcl0Me1UmHYk.jpg",
+  "zone": [0.05, 0.1, 0.9],
+  "logo": "https://image.tmdb.org/t/p/original/hbZ7fVgxEg50plxtQHpVyXAppCq.png",
+  "animes": [140960, 142838, 158927, 158928, 177937]
+ },
+ {
+  "cle": "drstone",
+  "slug": "dr-stone",
+  "famille": "univers",
+  "nom": {
+   "fr": "Dr. Stone",
+   "en": "Dr. Stone"
+  },
+  "phrase": {
+   "fr": "Rebâtir le monde par la science, saison après saison.",
+   "en": "Rebuilding the world with science, season after season."
+  },
+  "image": "https://image.tmdb.org/t/p/original/klSvlIZ5JnchuxypcdTE7T9AFnG.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/hnCHjH1xvqDDGLrt7vL7Ur0oy5c.png",
+  "animes": [105333, 113936, 142876, 131518, 162670, 172019, 189117, 199221]
+ },
+ {
+  "cle": "slime",
+  "slug": "that-time-i-got-reincarnated-as-a-slime",
+  "famille": "univers",
+  "nom": {
+   "fr": "Moi, quand je me réincarne en Slime",
+   "en": "That Time I Got Reincarnated as a Slime"
+  },
+  "phrase": {
+   "fr": "Limule bâtit sa nation : les saisons, les OVA et les films.",
+   "en": "Rimuru builds a nation: the seasons, OVAs and films."
+  },
+  "image": "https://image.tmdb.org/t/p/original/tm5NtcORJ5PkW54lqQPfbBexHev.jpg",
+  "zone": [0.1, 0.08, 0.87],
+  "logo": {
+   "fr": "https://image.tmdb.org/t/p/original/yLVkAMqqaUi7snbm8Sbd7Hpet1U.png",
+   "en": "https://image.tmdb.org/t/p/original/3mfGINgNMfMdnzaNeweK4JUWtrh.png"
+  },
+  "animes": [101280, 106509, 108511, 116741, 116742, 146503, 139498, 161802, 156822, 182206, 182205]
+ },
+ {
+  "cle": "konosuba",
+  "slug": "konosuba",
+  "famille": "univers",
+  "nom": {
+   "fr": "KonoSuba",
+   "en": "KonoSuba"
+  },
+  "phrase": {
+   "fr": "La pire équipe d’aventuriers, et Megumin en solo.",
+   "en": "The worst party of adventurers, and Megumin on her own."
+  },
+  "image": "https://image.tmdb.org/t/p/original/rS7x1T2ZO57T61nKKgLoRUT0bw2.jpg",
+  "zone": [0, 0.05, 0.95],
+  "logo": "https://image.tmdb.org/t/p/original/emcZNlRAS2Ixt5mZtGATwpt2NbD.png",
+  "animes": [21202, 21574, 21699, 97996, 102976, 150075, 136804, 181244]
+ },
+ {
+  "cle": "gintama",
+  "slug": "gintama",
+  "famille": "univers",
+  "nom": {
+   "fr": "Gintama",
+   "en": "Gintama"
+  },
+  "phrase": {
+   "fr": "Des extraterrestres, des samouraïs et n’importe quoi.",
+   "en": "Aliens, samurai and utter nonsense."
+  },
+  "image": "https://image.tmdb.org/t/p/original/1j3Z3D5jbX6nkZGLcmVqV5Yvm7N.jpg",
+  "zone": [0, 0.02, 0.93],
+  "logo": "https://image.tmdb.org/t/p/original/2GFz7E2Z1UWiWqOv2YGIbIaAWrH.png",
+  "animes": [918, 7472, 9969, 15417, 15335, 20996, 21588, 97889, 99714, 100784, 101925, 111952, 114129, 126819, 169000, 175573, 162890, 197474]
+ },
+ {
+  "cle": "overlord",
+  "slug": "overlord",
+  "famille": "univers",
+  "nom": {
+   "fr": "Overlord",
+   "en": "Overlord"
+  },
+  "phrase": {
+   "fr": "Ainz et la Grande Tombe de Nazarick.",
+   "en": "Ainz and the Great Tomb of Nazarick."
+  },
+  "image": "https://image.tmdb.org/t/p/original/eJgJ2qPq5m0VkOUw3cPlaTt0sGP.jpg",
+  "zone": [0.03, 0.04, 0.8],
+  "logo": "https://image.tmdb.org/t/p/original/s3VMby8AqHJAV8vQKYi7ccUShhD.png",
+  "animes": [20832, 21305, 87489, 98873, 98874, 101098, 98437, 101083, 101474, 103209, 107264, 133844, 151898, 133845]
+ },
+ {
+  "cle": "blueexorcist",
+  "slug": "blue-exorcist",
+  "famille": "univers",
+  "nom": {
+   "fr": "Blue Exorcist",
+   "en": "Blue Exorcist"
+  },
+  "phrase": {
+   "fr": "Le fils de Satan contre les démons.",
+   "en": "The son of Satan against the demons."
+  },
+  "image": "https://w.wallhaven.cc/full/lq/wallhaven-lqzxwp.jpg",
+  "zone": [0, 0.05, 0.78],
+  "logo": "https://image.tmdb.org/t/p/original/xwuurUmMt8RVmwlpdYW4g3IWRgN.png",
+  "animes": [9919, 10647, 11266, 11737, 21861, 97891, 158931, 176311, 185880]
+ },
+ {
+  "cle": "conan",
+  "slug": "detective-conan",
+  "famille": "univers",
+  "nom": {
+   "fr": "Détective Conan",
+   "en": "Detective Conan"
+  },
+  "phrase": {
+   "fr": "La série et ses films, une seule vérité.",
+   "en": "The series and its films, one single truth."
+  },
+  "image": "https://image.tmdb.org/t/p/original/5BHD5mNry8tWSOAiFf8CiwuNbHx.jpg",
+  "zone": [0, 0.1, 0.86],
+  "logo": "https://image.tmdb.org/t/p/original/vX0VEwZViadujTUGcL0EU5orV8p.png",
+  "animes": [235, 779, 780, 781, 1363, 1364, 1365, 1366, 1367, 1505, 1506, 2171, 4447, 6115, 5460, 6467, 9963, 12117, 14735, 18429, 20546, 21646, 21470, 98604, 98222, 100653, 106206, 131770, 113653, 140002, 142219, 156841, 169754, 185212, 198369]
+ },
+ {
+  "cle": "sailormoon",
+  "slug": "sailor-moon",
+  "famille": "univers",
+  "nom": {
+   "fr": "Sailor Moon",
+   "en": "Sailor Moon"
+  },
+  "phrase": {
+   "fr": "La série des années 90, Crystal et les films.",
+   "en": "The 90s series, Crystal and the films."
+  },
+  "image": "https://image.tmdb.org/t/p/original/cyRth84QoWjnYmTQd2JMwveEWok.jpg",
+  "logo": "https://image.tmdb.org/t/p/original/6PIY5PGYlXWSOTT7UFiM3Pfln82.png",
+  "animes": [530, 740, 531, 2937, 532, 997, 1239, 3076, 1240, 1278, 996, 14751, 21462, 103713, 103712, 148149, 160850]
+ }
+]

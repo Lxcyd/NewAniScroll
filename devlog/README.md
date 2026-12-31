@@ -310,6 +310,7 @@ construit depuis `git log --since=<derniere release>`.
 
 ### Pages, saisons, relations & sources de donnees — [`devlog/site.md`](site.md)
 
+- 2026-12-31 — **Vingt univers de plus dans les playlists**, de Black Clover à Sailor Moon (`tools/playlists/ajoute.py`) → [site](site.md)
 - 2026-12-30 (12) — **« Apparaît dans » et « A aussi doublé » en base**, recalculés chaque nuit sans demander à AniList (`tools/cache/distribution.mjs`) → [site](site.md)
 - 2026-12-30 (11) — **Fiche : « Personnages | Voix »**, qui double chaque personnage, en japonais et en français (`anime_characters.voix`) ; un clic ouvre une fenêtre : personnage et comédien en bannière, puis ses animés ou ses autres rôles (`FenetrePerso.tsx`) → [site](site.md)
 - 2026-12-30 (10) — **Rien ne défile derrière une fenêtre** : un seul verrou, `lib/ui/scrollLock.ts` → [site](site.md)

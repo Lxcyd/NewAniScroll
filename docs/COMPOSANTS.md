@@ -268,6 +268,9 @@ variante, on l'ajoute au composant.
 
 - **Les 86 images, logos et polices sont validés** : ne pas y toucher sans demande. Ils viennent de
   [fabrique.py](../tools/playlists/fabrique.py) ; notes et statuts : [rafraichis.mjs](../tools/playlists/rafraichis.mjs).
+- **Ajouter une playlist** (20 univers le 31/12/2026, à la suite de Monogatari) : une entrée dans [univers.json](../tools/playlists/univers.json),
+  puis [ajoute.py](../tools/playlists/ajoute.py). Visuel **officiel**, coloré, reconnaissable tout de suite, jamais une image déjà prise par une autre
+  tuile ; le visage du héros **hors du logo** (`zone` recadre) ; vrai logo, français ou anglais ; animes dans l'ordre de sortie.
 - Le titre est centré à l'œil, en français et en anglais ; un vrai logo quand il existe.
 - **Playlist ouverte : une grille d'affiches à la suite, jamais un carrousel**, grande image derrière, titre en bas à gauche.
 - **À l'ouverture**, l'image part de la tuile et s'étend, le titre glisse à sa place, puis les affiches arrivent une à une. Le

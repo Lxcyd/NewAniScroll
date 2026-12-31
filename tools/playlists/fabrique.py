@@ -2,6 +2,8 @@
 
     <venv>/bin/python tools/playlists/fabrique.py <dossier des sources>
 
+Puis ajoute.py : ce script repart de zero et ne connait pas les playlists de univers.json.
+
 Il faut uharfbuzz, fonttools, numpy, Pillow, magick et rsvg-convert. Sorties :
   public/playlists/{t,g}/<cle>.webp   l'image, 640 px (tuile) et 1920 px (ouverte)
   public/playlists/n/<cle>[.en].svg   le titre dessine, ou <cle>.webp pour un vrai logo

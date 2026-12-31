@@ -990,6 +990,666 @@
 }
 },
 {
+"cle": "blackclover",
+"slug": "black-clover",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Black Clover",
+"en": "Black Clover"
+},
+"phrase": {
+"fr": "Asta, Yuno et la course au titre d’Empereur-Mage.",
+"en": "Asta, Yuno and the race to become Wizard King."
+},
+"titre": {
+"fr": [
+"n/blackclover.webp",
+5.755,
+78,
+4.12,
+-3.03
+],
+"en": [
+"n/blackclover.webp",
+5.755,
+78,
+4.12,
+-3.03
+]
+}
+},
+{
+"cle": "hxh",
+"slug": "hunter-x-hunter",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Hunter x Hunter",
+"en": "Hunter x Hunter"
+},
+"phrase": {
+"fr": "Les deux séries, les OVA et les films.",
+"en": "Both series, the OVAs and the films."
+},
+"titre": {
+"fr": [
+"n/hxh.webp",
+2.319,
+54.48,
+0.99,
+-3.26
+],
+"en": [
+"n/hxh.webp",
+2.319,
+54.48,
+0.99,
+-3.26
+]
+}
+},
+{
+"cle": "fairytail",
+"slug": "fairy-tail",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Fairy Tail",
+"en": "Fairy Tail"
+},
+"phrase": {
+"fr": "La guilde la plus bruyante de Fiore, jusqu’à la quête de cent ans.",
+"en": "The loudest guild in Fiore, up to the 100 Years Quest."
+},
+"titre": {
+"fr": [
+"n/fairytail.webp",
+2.847,
+60.37,
+1.85,
+-3.0
+],
+"en": [
+"n/fairytail.webp",
+2.847,
+60.37,
+1.85,
+-3.0
+]
+}
+},
+{
+"cle": "opm",
+"slug": "one-punch-man",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "One-Punch Man",
+"en": "One-Punch Man"
+},
+"phrase": {
+"fr": "Un héros, un coup de poing, trois saisons.",
+"en": "One hero, one punch, three seasons."
+},
+"titre": {
+"fr": [
+"n/opm.webp",
+7.843,
+78,
+-0.16,
+0.21
+],
+"en": [
+"n/opm.webp",
+7.843,
+78,
+-0.16,
+0.21
+]
+}
+},
+{
+"cle": "tokyoghoul",
+"slug": "tokyo-ghoul",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Tokyo Ghoul",
+"en": "Tokyo Ghoul"
+},
+"phrase": {
+"fr": "De Kaneki à :re, avec les deux OVA.",
+"en": "From Kaneki to :re, plus both OVAs."
+},
+"titre": {
+"fr": [
+"n/tokyoghoul.webp",
+4.42,
+75.22,
+-0.58,
+5.17
+],
+"en": [
+"n/tokyoghoul.webp",
+4.42,
+75.22,
+-0.58,
+5.17
+]
+}
+},
+{
+"cle": "fma",
+"slug": "fullmetal-alchemist",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Fullmetal Alchemist",
+"en": "Fullmetal Alchemist"
+},
+"phrase": {
+"fr": "Les deux séries des frères Elric et leurs films.",
+"en": "Both Elric brothers series and their films."
+},
+"titre": {
+"fr": [
+"n/fma.webp",
+1.855,
+48.72,
+0.32,
+3.96
+],
+"en": [
+"n/fma.webp",
+1.855,
+48.72,
+0.32,
+3.96
+]
+}
+},
+{
+"cle": "sao",
+"slug": "sword-art-online",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Sword Art Online",
+"en": "Sword Art Online"
+},
+"phrase": {
+"fr": "D’Aincrad à l’Underworld, avec Gun Gale Online.",
+"en": "From Aincrad to the Underworld, with Gun Gale Online."
+},
+"titre": {
+"fr": [
+"n/sao.webp",
+0.936,
+29.01,
+1.37,
+0.58
+],
+"en": [
+"n/sao.webp",
+0.936,
+29.01,
+1.37,
+0.58
+]
+}
+},
+{
+"cle": "rezero",
+"slug": "re-zero",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Re:Zero",
+"en": "Re:Zero"
+},
+"phrase": {
+"fr": "Subaru meurt, revient et recommence.",
+"en": "Subaru dies, comes back and starts over."
+},
+"titre": {
+"fr": [
+"n/rezero.webp",
+3.215,
+64.15,
+-0.15,
+1.41
+],
+"en": [
+"n/rezero.webp",
+3.215,
+64.15,
+-0.15,
+1.41
+]
+}
+},
+{
+"cle": "haikyu",
+"slug": "haikyu",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Haikyu!!",
+"en": "Haikyu!!"
+},
+"phrase": {
+"fr": "Toutes les saisons de Karasuno et les films.",
+"en": "Every Karasuno season and the films."
+},
+"titre": {
+"fr": [
+"n/haikyu.webp",
+3.101,
+63.0,
+0.7,
+-3.53
+],
+"en": [
+"n/haikyu.webp",
+3.101,
+63.0,
+0.7,
+-3.53
+]
+}
+},
+{
+"cle": "nanatsu",
+"slug": "the-seven-deadly-sins",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Seven Deadly Sins",
+"en": "The Seven Deadly Sins"
+},
+"phrase": {
+"fr": "Meliodas et sa bande, puis les quatre cavaliers.",
+"en": "Meliodas and his crew, then the Four Knights."
+},
+"titre": {
+"fr": [
+"n/nanatsu.webp",
+2.64,
+58.13,
+-4.67,
+-1.35
+],
+"en": [
+"n/nanatsu.webp",
+2.64,
+58.13,
+-4.67,
+-1.35
+]
+}
+},
+{
+"cle": "geass",
+"slug": "code-geass",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Code Geass",
+"en": "Code Geass"
+},
+"phrase": {
+"fr": "Lelouch, puis Akito et Rozé.",
+"en": "Lelouch, then Akito and Rozé."
+},
+"titre": {
+"fr": [
+"n/geass.webp",
+3.571,
+67.61,
+1.04,
+0.15
+],
+"en": [
+"n/geass.webp",
+3.571,
+67.61,
+1.04,
+0.15
+]
+}
+},
+{
+"cle": "spy",
+"slug": "spy-x-family",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "SPY x FAMILY",
+"en": "SPY x FAMILY"
+},
+"phrase": {
+"fr": "Un espion, une tueuse, une télépathe : une famille.",
+"en": "A spy, an assassin, a telepath: a family."
+},
+"titre": {
+"fr": [
+"n/spy.webp",
+3.654,
+68.39,
+-0.77,
+1.55
+],
+"en": [
+"n/spy.webp",
+3.654,
+68.39,
+-0.77,
+1.55
+]
+}
+},
+{
+"cle": "drstone",
+"slug": "dr-stone",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Dr. Stone",
+"en": "Dr. Stone"
+},
+"phrase": {
+"fr": "Rebâtir le monde par la science, saison après saison.",
+"en": "Rebuilding the world with science, season after season."
+},
+"titre": {
+"fr": [
+"n/drstone.webp",
+3.81,
+69.83,
+-1.58,
+-1.06
+],
+"en": [
+"n/drstone.webp",
+3.81,
+69.83,
+-1.58,
+-1.06
+]
+}
+},
+{
+"cle": "slime",
+"slug": "that-time-i-got-reincarnated-as-a-slime",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Moi, quand je me réincarne en Slime",
+"en": "That Time I Got Reincarnated as a Slime"
+},
+"phrase": {
+"fr": "Limule bâtit sa nation : les saisons, les OVA et les films.",
+"en": "Rimuru builds a nation: the seasons, OVAs and films."
+},
+"titre": {
+"fr": [
+"n/slime.webp",
+1.003,
+31.1,
+0.34,
+0.24
+],
+"en": [
+"n/slime.en.webp",
+1.0,
+31.0,
+0.06,
+-0.05
+]
+}
+},
+{
+"cle": "konosuba",
+"slug": "konosuba",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "KonoSuba",
+"en": "KonoSuba"
+},
+"phrase": {
+"fr": "La pire équipe d’aventuriers, et Megumin en solo.",
+"en": "The worst party of adventurers, and Megumin on her own."
+},
+"titre": {
+"fr": [
+"n/konosuba.webp",
+4.706,
+77.61,
+-1.08,
+0.09
+],
+"en": [
+"n/konosuba.webp",
+4.706,
+77.61,
+-1.08,
+0.09
+]
+}
+},
+{
+"cle": "gintama",
+"slug": "gintama",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Gintama",
+"en": "Gintama"
+},
+"phrase": {
+"fr": "Des extraterrestres, des samouraïs et n’importe quoi.",
+"en": "Aliens, samurai and utter nonsense."
+},
+"titre": {
+"fr": [
+"n/gintama.webp",
+1.393,
+42.22,
+0.98,
+-1.1
+],
+"en": [
+"n/gintama.webp",
+1.393,
+42.22,
+0.98,
+-1.1
+]
+}
+},
+{
+"cle": "overlord",
+"slug": "overlord",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Overlord",
+"en": "Overlord"
+},
+"phrase": {
+"fr": "Ainz et la Grande Tombe de Nazarick.",
+"en": "Ainz and the Great Tomb of Nazarick."
+},
+"titre": {
+"fr": [
+"n/overlord.webp",
+5.405,
+78,
+-0.94,
+-0.01
+],
+"en": [
+"n/overlord.webp",
+5.405,
+78,
+-0.94,
+-0.01
+]
+}
+},
+{
+"cle": "blueexorcist",
+"slug": "blue-exorcist",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Blue Exorcist",
+"en": "Blue Exorcist"
+},
+"phrase": {
+"fr": "Le fils de Satan contre les démons.",
+"en": "The son of Satan against the demons."
+},
+"titre": {
+"fr": [
+"n/blueexorcist.webp",
+2.556,
+57.2,
+5.2,
+-4.27
+],
+"en": [
+"n/blueexorcist.webp",
+2.556,
+57.2,
+5.2,
+-4.27
+]
+}
+},
+{
+"cle": "conan",
+"slug": "detective-conan",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Détective Conan",
+"en": "Detective Conan"
+},
+"phrase": {
+"fr": "La série et ses films, une seule vérité.",
+"en": "The series and its films, one single truth."
+},
+"titre": {
+"fr": [
+"n/conan.webp",
+3.226,
+64.26,
+0.82,
+-4.08
+],
+"en": [
+"n/conan.webp",
+3.226,
+64.26,
+0.82,
+-4.08
+]
+}
+},
+{
+"cle": "sailormoon",
+"slug": "sailor-moon",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Sailor Moon",
+"en": "Sailor Moon"
+},
+"phrase": {
+"fr": "La série des années 90, Crystal et les films.",
+"en": "The 90s series, Crystal and the films."
+},
+"titre": {
+"fr": [
+"n/sailormoon.webp",
+3.162,
+63.62,
+2.87,
+-6.42
+],
+"en": [
+"n/sailormoon.webp",
+3.162,
+63.62,
+2.87,
+-6.42
+]
+}
+},
+{
 "cle": "crunchyroll",
 "slug": "crunchyroll",
 "famille": "plateformes",
