@@ -274,6 +274,16 @@ function memSet(key: string, value: unknown, opts: Record<string, any>): void {
   }
 }
 
+/** Avec `automaticDeserialization: false`, Upstash rend un hachage A PLAT ([champ, valeur, ...]) :
+ *  l'etat d'un salon se lisait vide, verrouillage compris (trouve le 31/12/2026, check-salon.ts). */
+function enObjet(r: unknown): Record<string, string> | null {
+  if (!Array.isArray(r)) return (r as Record<string, string>) ?? null;
+  if (!r.length) return null;
+  const o: Record<string, string> = {};
+  for (let i = 0; i < r.length; i += 2) o[r[i]] = r[i + 1];
+  return o;
+}
+
 /** Translate an ioredis `set(k, v, "EX", n, "NX")` varargs tail into the
  *  Upstash options object. Supports EX/PX (ttl) and NX/XX (conditional). */
 function setOpts(args: any[]): Record<string, any> {
@@ -331,7 +341,11 @@ export function createRestRedis(): IoRedisish | null {
       return t.hset(k, obj);
     },
     hget: (k: string, f: string) => t.hget(k, f) as Promise<string | null>,
-    hgetall: (k: string) => t.hgetall(k) as Promise<Record<string, string> | null>,
+    // En lot, la reponse n'existe qu'a exec() : c'est lui qui la remet en objet.
+    hgetall: (k: string) => {
+      const r = t.hgetall(k);
+      return (t === c ? r.then(enObjet) : r) as Promise<Record<string, string> | null>;
+    },
     hdel: (k: string, ...f: string[]) => t.hdel(k, ...f),
     zadd: (k: string, ...args: any[]) => {
       // ioredis: zadd(k, [NX|XX|GT|LT], [CH], score, member). Upstash takes the
@@ -395,13 +409,21 @@ export function createRestRedis(): IoRedisish | null {
       /* Le lot entier sous le même filet : un pipeline refusé rend une liste
          vide, et l'appelant lit des résultats absents au lieu de recevoir une
          exception au milieu d'une route. */
-      exec: soft("pipeline.exec", () => p.exec(), () => [] as any[]),
+      exec: soft(
+        "pipeline.exec",
+        async () => ((await p.exec()) as any[]).map((r, i) => (hachages.has(i) ? enObjet(r) : r)),
+        () => [] as any[],
+      ),
     };
+    let rang = 0;
+    const hachages = new Set<number>();
     for (const [name, fn] of Object.entries(ops)) {
       wrapper[name] = (...args: any[]) => {
         /* Compté à la mise en file, sous son propre nom : un pipeline reste une
            commande par ligne pour savoir d'où vient la charge. */
         count(`pipe.${name}`, args[0]);
+        if (name === "hgetall") hachages.add(rang);
+        rang++;
         fn(...args);
         return wrapper;
       };

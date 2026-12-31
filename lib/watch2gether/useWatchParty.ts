@@ -22,6 +22,7 @@ import type {
   RoomSnapshot,
 } from "./types";
 import { PRESENCE_INTERVAL_MS } from "./types";
+import { apres, positionA, type Etat } from "./etatSalon";
 
 /** Live connection quality, surfaced as a coloured dot in the panel.
  *  - "connected"    → green   (Ably channel attached)
@@ -39,6 +40,8 @@ export interface PartyContext {
   members: Member[];
   chat: ChatMessage[];
   snapshot: RoomSnapshot | null;
+  /** Le meme, tenu a jour par chaque evenement de lecture, les notres compris. */
+  etat: () => RoomSnapshot | null;
   /** Set by the player while it applies a remote action, to suppress re-broadcast. */
   applyingRemoteRef: React.MutableRefObject<boolean>;
   /** Register a handler for inbound remote playback/episode events. */
@@ -147,6 +150,10 @@ export function useWatchParty(
   // never gets paused ("créer une party lance l'anime"). Replaying this to each
   // late subscriber closes that race.
   const lastSnapshotEvent = useRef<PartyEvent | null>(null);
+  /* L'etat du salon tenu a jour a chaque evenement, les notres compris. Une ref : la page compare
+     son episode au salon dans le rendu meme ou elle vient d'annoncer le changement. */
+  const etatRef = useRef<Etat | null>(null);
+  const etat = useCallback(() => etatRef.current?.snap ?? null, []);
   // Live Ably client + channel for this room. Replaces the old EventSource.
   const ablyRef = useRef<Realtime | null>(null);
   const channelRef = useRef<RealtimeChannel | null>(null);
@@ -192,7 +199,13 @@ export function useWatchParty(
     // Replay the latest snapshot to a handler that subscribed after it fired,
     // so the player's sync effect (mounted a render later) still receives the
     // create/join snapshot and can align the host to the room's paused state.
-    if (lastSnapshotEvent.current) handler(lastSnapshotEvent.current);
+    const ev = lastSnapshotEvent.current, e = etatRef.current;
+    if (ev && e) {
+      const snapshot = { ...e.snap, position: positionA(e.snap, e.depuis) };
+      const moi = myIdRef.current;
+      const selfIsHost = moi ? String(snapshot.hostId) === String(moi) : ev.payload.selfIsHost;
+      handler({ ...ev, ts: Date.now(), payload: { snapshot, selfIsHost, apresCoup: e.suivi } });
+    }
     return () => {
       remoteHandlers.current.delete(handler);
     };
@@ -218,6 +231,7 @@ export function useWatchParty(
   const broadcast = useCallback(
     (type: PartyEventType, payload?: any) => {
       if (!roomId) return;
+      if (etatRef.current) etatRef.current = apres(etatRef.current, type, payload);
       post("event", { roomId, type, payload });
     },
     [roomId, post],
@@ -268,6 +282,8 @@ export function useWatchParty(
     setConnectionState("reconnecting");
     // Forget the joined room so a later re-join (e.g. same code) re-gates with
     // the spinner instead of flashing this session's stale members/snapshot.
+    lastSnapshotEvent.current = null;
+    etatRef.current = null;
     setJoinedRoomId(null);
     setMembers([]);
     setSnapshot(null);
@@ -436,6 +452,7 @@ export function useWatchParty(
         payload: { snapshot: data.snapshot, selfIsHost },
       };
       lastSnapshotEvent.current = ev;
+      etatRef.current = { snap: data.snapshot, depuis: Date.now(), suivi: false };
       remoteHandlers.current.forEach((h) => h(ev));
     }
     return true;
@@ -500,7 +517,10 @@ export function useWatchParty(
       return;
     }
     if (ev.type === "host") {
-      if (ev.payload?.hostId) setHostId(ev.payload.hostId);
+      if (ev.payload?.hostId) {
+        setHostId(ev.payload.hostId);
+        if (etatRef.current) etatRef.current = { ...etatRef.current, snap: { ...etatRef.current.snap, hostId: ev.payload.hostId } };
+      }
       return;
     }
     if (ev.type === "settings") {
@@ -527,6 +547,7 @@ export function useWatchParty(
 
     // Playback / episode / server events: drop our own echoes.
     if (myId && ev.senderId === myId) return;
+    if (etatRef.current) etatRef.current = apres(etatRef.current, ev.type, ev.payload, Date.now() - Math.min(5000, Math.max(0, Date.now() - ev.ts)));
     remoteHandlers.current.forEach((h) => h(ev));
   }, [teardown]);
 
@@ -537,6 +558,9 @@ export function useWatchParty(
     // A new room/identity means a fresh session — clear any prior removal flags.
     removedRef.current = false;
     rejectedRef.current = false;
+    // L'etat d'un AUTRE salon ne doit pas etre rejoue ici.
+    lastSnapshotEvent.current = null;
+    etatRef.current = null;
 
     let cancelled = false;
     let client: Realtime | null = null;
@@ -764,6 +788,7 @@ export function useWatchParty(
       members,
       chat,
       snapshot,
+      etat,
       applyingRemoteRef,
       onRemote,
       broadcast,
@@ -791,6 +816,7 @@ export function useWatchParty(
     members,
     chat,
     snapshot,
+    etat,
     applyingRemoteRef,
     onRemote,
     broadcast,

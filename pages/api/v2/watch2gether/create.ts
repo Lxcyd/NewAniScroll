@@ -1,6 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { getPartyUser } from "@/lib/watch2gether/auth";
 import { allowByIp } from "@/lib/watch2gether/rateLimit";
+import { lectureBornee } from "@/lib/watch2gether/lectureBornee";
 import { addMember, allocateRoomId, createRoom } from "@/lib/watch2gether/redisRoom";
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
@@ -15,7 +16,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(429).json({ error: "Too many requests" });
   }
 
-  const { aniId, epiNumber, dub, server, position, paused, positionKnown } = req.body || {};
+  const { paused, positionKnown } = req.body || {};
+  const { aniId, epiNumber, dub, server, position } = lectureBornee(req.body);
   // Reject falsy AND the literal "undefined"/"null" strings a client String()
   // can produce from un-hydrated metadata — a room seeded with those sends every
   // joiner to /anime/watch/undefined/…, which crashes the page.

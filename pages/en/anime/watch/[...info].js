@@ -1509,7 +1509,7 @@ export default function Watch({
     if (!party || epiNumber == null) return;
     // The room creator is authoritative immediately; joiners wait until synced.
     if (party.isHost) syncedToRoomRef.current = true;
-    const key = `${epiNumber}-${dub ? "dub" : "sub"}`;
+    const key = `${aniId}-${epiNumber}-${dub ? "dub" : "sub"}`;
     if (lastBroadcastEpRef.current === key) return;
     lastBroadcastEpRef.current = key;
     if (applyingRemoteEpRef.current) {
@@ -1583,7 +1583,8 @@ export default function Watch({
   // or episode (e.g. joined by code from a different page), navigate there.
   // State-driven (not event-driven) so it can't miss the transient snapshot.
   useEffect(() => {
-    const s = party?.snapshot;
+    // `etat` suit nos propres annonces : `snapshot`, lui, date de l'entree dans le salon.
+    const s = party?.snapshot ? party.etat() : null;
     // Guard against a malformed snapshot (aniId/epiNumber missing or the literal
     // string "undefined" from a room seeded before the page had its metadata) —
     // navigating on it produced /anime/watch/undefined/…?num=undefined, which

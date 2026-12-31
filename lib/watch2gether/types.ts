@@ -45,6 +45,8 @@ export interface RoomSnapshot {
   rate: number;
   hostId: string;
   updatedAt: number;
+  /** Date de `position` (Redis seulement : ce qui sort est deja ramene a maintenant). */
+  positionAt?: number;
   /** Host-only: no new members may join (existing ones stay). */
   locked?: boolean;
   /** Whether `position` is a REAL playhead read from a native <video> at create

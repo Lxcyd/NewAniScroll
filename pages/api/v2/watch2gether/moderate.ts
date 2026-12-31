@@ -5,6 +5,7 @@ import {
   banMember,
   getHostId,
   getSnapshot,
+  isMember,
   isValidRoomId,
   listMembers,
   publishEvent,
@@ -61,7 +62,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
   // Member-targeted actions require a target.
   const needsTarget = action !== "set-flags";
-  if (needsTarget && !targetUserId) {
+  if (needsTarget && (typeof targetUserId !== "string" || !targetUserId || targetUserId.length > 128)) {
     return res.status(400).json({ error: "targetUserId is required" });
   }
 
@@ -105,6 +106,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         break;
       }
       case "transfer-host": {
+        // Un absent recevait la couronne : plus personne ne pouvait gerer le salon.
+        if (!(await isMember(roomId, targetUserId))) {
+          return res.status(404).json({ error: "Not a member of this room" });
+        }
         await setHost(roomId, targetUserId);
         await publishEvent(roomId, {
           type: "host",

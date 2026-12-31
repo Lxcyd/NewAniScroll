@@ -2,6 +2,7 @@ import type { NextApiRequest, NextApiResponse } from "next";
 import { getPartyUser } from "@/lib/watch2gether/auth";
 import { rateLimiterRedis } from "@/lib/redis";
 import { allowByIp } from "@/lib/watch2gether/rateLimit";
+import { lectureBornee } from "@/lib/watch2gether/lectureBornee";
 import {
   canEmit,
   isBanned,
@@ -15,14 +16,6 @@ import {
   type ChatMessage,
   type PartyEventType,
 } from "@/lib/watch2gether/redisRoom";
-
-// Clamp a numeric payload field to a sane finite range (defends against NaN /
-// Infinity / absurd values from a malicious or buggy client).
-function clampNum(v: unknown, min: number, max: number): number | undefined {
-  const n = Number(v);
-  if (!Number.isFinite(n)) return undefined;
-  return Math.min(max, Math.max(min, n));
-}
 
 const PLAYBACK_TYPES: PartyEventType[] = ["play", "pause", "seek", "rate", "position", "episode", "server"];
 const CHAT_MAX_LEN = 500;
@@ -45,7 +38,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(429).json({ error: "Too many requests" });
   }
 
-  const { roomId, type, payload } = req.body || {};
+  const { roomId, type, payload: brut } = req.body || {};
+  /* Ce qui est relaye au salon : ces champs, bornes, et rien d'autre (31/12/2026). Le contenu
+     du client partait tel quel chez tous les membres. */
+  const payload = lectureBornee(brut);
   if (!isValidRoomId(roomId) || !type) {
     return res.status(400).json({ error: "valid roomId and type are required" });
   }
@@ -78,22 +74,20 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       const fields: Record<string, any> = {};
       if (type === "play") fields.paused = false;
       if (type === "pause") fields.paused = true;
-      const pos = clampNum(payload?.position, 0, 24 * 60 * 60); // ≤ 24h
-      if (pos !== undefined) fields.position = pos;
+      if (payload.position !== undefined) fields.position = payload.position;
       if (type === "rate") {
-        const rate = clampNum(payload?.rate, 0.25, 4);
-        if (rate !== undefined) fields.rate = rate;
+        if (payload.rate !== undefined) fields.rate = payload.rate;
       }
       if (type === "episode") {
-        if (payload?.epiNumber != null) fields.epiNumber = String(payload.epiNumber).slice(0, 16);
-        if (payload?.dub != null) fields.dub = !!payload.dub;
-        if (payload?.server != null) fields.server = String(payload.server).slice(0, 64);
-        if (payload?.aniId != null) fields.aniId = String(payload.aniId).slice(0, 16);
-        fields.position = clampNum(payload?.position, 0, 24 * 60 * 60) ?? 0;
+        if (payload.epiNumber != null) fields.epiNumber = String(payload.epiNumber);
+        if (payload.dub != null) fields.dub = payload.dub;
+        if (payload.server != null) fields.server = payload.server;
+        if (payload.aniId != null) fields.aniId = String(payload.aniId);
+        fields.position = payload.position ?? 0;
         fields.paused = true;
       }
-      if (type === "server" && payload?.server != null) {
-        fields.server = String(payload.server).slice(0, 64);
+      if (type === "server" && payload.server != null) {
+        fields.server = payload.server;
       }
       if (Object.keys(fields).length) await setSnapshotPartial(roomId, fields);
 
@@ -106,7 +100,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       if (await isMuted(roomId, user.userId)) {
         return res.status(403).json({ error: "You are muted" });
       }
-      const text = String(payload?.text || "").trim().slice(0, CHAT_MAX_LEN);
+      const text = String(brut?.text || "").trim().slice(0, CHAT_MAX_LEN);
       if (!text) return res.status(400).json({ error: "Empty message" });
       const msg: ChatMessage = {
         id: `${ts}-${Math.random().toString(36).slice(2, 8)}`,

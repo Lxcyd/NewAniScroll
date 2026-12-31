@@ -6,6 +6,16 @@ megaplay, vidmoly...).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 31/12/2026 (3) - Salon : l'etat se lisait vide depuis le passage a Upstash REST
+
+- **Cause** : avec `automaticDeserialization: false`, `hgetall` rend `[champ, valeur, ...]`, lu comme un objet. L'invite
+  n'etait amene ni au bon episode ni a la bonne minute, et **le verrou du salon ne fermait rien**. `enObjet` (lib/redisRest.ts).
+- **Reparer le serveur seul aurait casse la page** : elle rejoue l'etat recu en entrant a chaque nouveau lecteur. Vide,
+  c'etait sans effet ; vrai, il aurait ramene l'hote a l'episode precedent. `lib/watch2gether/etatSalon.ts` le tient a jour.
+- La position etait celle du dernier geste : `positionAt` la ramene a maintenant.
+- Contenu relaye borne (`lectureBornee.ts`) ; la couronne ne va plus a un absent.
+- `check-salon.ts` : creation, entree, lecture, verrou, transfert, sur les vraies routes et un Redis en memoire.
+
 ## 30/12/2026 (13) - Megaplay « ne repond pas » : le relais refuse par l'hebergeur
 
 Overgeared 1 : l'episode existe et se lit en direct, mais `nekotube.cc` rend 429 a notre relais sur 9 morceaux sur 14. Deux refus

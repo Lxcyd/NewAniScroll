@@ -5652,12 +5652,19 @@ export default function UniversalPlayer({
             if (
               !didInitialHostPause &&
               s.paused &&
+              !e.payload?.apresCoup && // nouvel episode : l'hote enchaine normalement
               Number(s.position) === 0 &&
               s.positionKnown !== false
             ) {
               didInitialHostPause = true;
               withGuard(() => player?.pause?.());
             }
+            return;
+          }
+          // Un hote parti sans prevenir laisse un salon « en lecture » : pas de saut au generique.
+          if (!s.paused && video.duration > 0 && p >= video.duration - 1) {
+            setRemoteTarget(video.currentTime, true, rate);
+            withGuard(() => player?.pause?.());
             return;
           }
           withGuard(() => {

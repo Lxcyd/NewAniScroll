@@ -14,6 +14,7 @@ import { redis } from "@/lib/redis";
 import { getAblyRest, ablyChannelName } from "./ably";
 import type { ChatMessage, Member, PartyEvent, RoomSnapshot } from "./types";
 import { PRESENCE_TTL } from "./types";
+import { positionA } from "./etatSalon";
 
 // Re-export the shared types so existing `from "@/lib/watch2gether/redisRoom"`
 // type imports (API routes) keep working. The canonical home is ./types, which
@@ -98,6 +99,7 @@ export async function createRoom(
     rate: Number(init.rate || 1),
     hostId: String(init.hostId),
     updatedAt: Date.now(),
+    positionAt: Date.now(),
     locked: false,
     // Default true (native servers / older callers); only an iframe-embed create
     // with no readable <video> sets this false to mark position 0 as "unknown".
@@ -143,19 +145,23 @@ export async function canEmit(roomId: string, userId: string): Promise<boolean> 
 /** The room hash → a snapshot. Extracted so the batched gate below decodes it
  *  exactly the same way as `getSnapshot`, rather than growing a second copy. */
 function snapshotFromHash(h: Record<string, string>): RoomSnapshot {
+  const lecture = {
+    position: Number(h.position) || 0,
+    paused: h.paused === "true",
+    rate: Number(h.rate) || 1,
+    positionKnown: h.positionKnown !== "false",
+  };
   return {
     aniId: h.aniId,
     epiNumber: h.epiNumber,
     dub: h.dub === "true",
     server: h.server,
-    position: Number(h.position) || 0,
-    paused: h.paused === "true",
-    rate: Number(h.rate) || 1,
+    ...lecture,
+    // La position de MAINTENANT, pas celle du dernier geste.
+    position: positionA(lecture, Number(h.positionAt) || 0),
     hostId: h.hostId,
     updatedAt: Number(h.updatedAt) || 0,
     locked: h.locked === "true",
-    // Absent on older rooms → treat as known (native default).
-    positionKnown: h.positionKnown === undefined ? true : h.positionKnown === "true",
   } as RoomSnapshot;
 }
 
@@ -172,7 +178,7 @@ export async function setSnapshotPartial(
   fields: Partial<RoomSnapshot>,
 ): Promise<void> {
   assertRedis();
-  const merged = { ...fields, updatedAt: Date.now() };
+  const merged = { ...fields, updatedAt: Date.now(), ...(fields.position !== undefined ? { positionAt: Date.now() } : {}) };
   await redis.hset(roomKey(roomId), serialize(merged));
   await redis.expire(roomKey(roomId), ROOM_TTL);
 }
