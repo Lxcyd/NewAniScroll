@@ -776,8 +776,6 @@
     "nbEpisodes_one": "{{count}} épisode",
     "nbEpisodes_other": "{{count}} épisodes",
     "dureeTotale": "{{duree}} en tout",
-    "film": "Un film ce soir",
-    "finiA": "Fini à {{heure}}",
     "precedent": "Précédent",
     "suivant": "Suivant",
     "amisRegardent": "Tes amis regardent",
@@ -797,7 +795,6 @@
     "recoAime": "Parce que tu as aimé {{titre}}",
     "recoSaison": "Parmi les mieux notés de la saison",
     "plusInfos": "Plus d'infos",
-    "filmSous": "Si tu lances maintenant",
     "pourToi": "Pour toi",
     "pourToiOnglets": {
       "tout": "Tout",

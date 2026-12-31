@@ -776,8 +776,6 @@
     "nbEpisodes_one": "{{count}} episode",
     "nbEpisodes_other": "{{count}} episodes",
     "dureeTotale": "{{duree}} in total",
-    "film": "Movie tonight",
-    "finiA": "Ends at {{heure}}",
     "precedent": "Previous",
     "suivant": "Next",
     "amisRegardent": "Your friends are watching",
@@ -797,7 +795,6 @@
     "recoAime": "Because you liked {{titre}}",
     "recoSaison": "Among the best rated this season",
     "plusInfos": "More info",
-    "filmSous": "If you start now",
     "pourToi": "For you",
     "pourToiOnglets": {
       "tout": "All",

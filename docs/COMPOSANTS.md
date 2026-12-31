@@ -39,6 +39,7 @@ variante, on l'ajoute au composant.
 | Avatar de quelqu'un dans une liste (amis, demandes, recherche, affinité) | [FriendAvatar](../components/profile/FriendAvatar.tsx) : photo, cadrage **et cadre** choisis au studio, comme sur son profil (Luc, 29/12/2026) ; en grand : [FramedAvatar](../components/profile/FramedAvatar.tsx) | |
 | Tuile de playlist (image, titre ou logo) | [Tuile](../components/playlists/Tuile.tsx), ouverture : [envol.ts](../lib/playlists/envol.ts), page : [Ouverte](../components/playlists/Ouverte.tsx) | `check-playlists` |
 | Rangée de l'accueil | [Rangee](../components/home/Rangee.tsx) | |
+| Rangée d'affiches de l'accueil (populaires, films, genres) | `Affiches` dans [Playlists](../components/home/Playlists.tsx) | |
 | Bloc à onglets de l'accueil | [Bloc](../components/home/Bloc.tsx) | |
 | Ce qui défile sur l'accueil (doigt, souris, flèches) | `Defile` dans [Rangee](../components/home/Rangee.tsx) ; `cran` : une grande carte à la fois | |
 | Image fixe en haut de page, qui s'éteint au défilement | `as-hero-fixe` (globals.css), [useVoileBanniere](../lib/mobile/useVoileBanniere.ts) au doigt | Toujours `position: sticky`, **jamais un `transform` qui suit le défilement** : elle tremblait (Luc, 30/12/2026). Aucun ancêtre en `overflow: hidden`, seulement `clip`. Test : `tools/browser-check/image-fixe.mjs` |
@@ -292,9 +293,12 @@ variante, on l'ajoute au composant.
 
 - **Jamais de contour blanc, ni au survol ni pour un choix** (Luc, 30/12/2026 : « sur le site, on ne fait jamais ça »). Au survol, l'image
   d'une carte grossit de 4 % dans son cadre et son titre passe au rose ; une tuile de playlist grossit de 3 %. Ce qui est choisi est rose.
-- **Chaque rangée commence pareil** : titre, une phrase, « Tout voir » (`Tete`), même celles qui ont une tuile à gauche.
+- **Chaque rangée commence pareil** : titre, une phrase, « Tout voir » (`Tete`). **Sauf les rangées d'affiches du bas** : le titre seul et « Tout voir ».
 - **L'ordre** ([index.tsx](../pages/en/index.tsx)) : Vu récemment, En cours, Pour toi, Playlists, En ce moment, Les meilleurs de la saison, Tes amis regardent,
-  Incontournables, Un film ce soir, le genre de la semaine.
+  Animes populaires, Films populaires, puis trois genres : Action, Romance, Fantastique.
+- **« Animes populaires », « Films populaires » et les genres** (Luc, 31/12/2026) : des affiches, la note en haut à droite, « Tout voir ». **Jamais
+  de tuile de playlist à gauche, ni d'image large pour les films.** Les deux premières suivent la popularité d'AniList, comme leur « Tout voir » ;
+  un anime déjà montré plus haut ne revient pas dans les genres. Ni « Incontournables », ni « Un film ce soir », ni genre de la semaine.
 - **« Vu récemment » sert à reprendre** : pas de grande carte « Reprendre » à côté, c'était deux fois la même chose. Épisode entamé :
   il reprend là ; fini : la carte mène au suivant.
 - **Épisodes = cartes larges, séries = affiches.** « Tes amis regardent » montre des épisodes, « En cours » des affiches ; un épisode

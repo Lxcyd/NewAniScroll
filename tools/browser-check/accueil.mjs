@@ -83,7 +83,7 @@ if (mode !== "invite") {
   console.log(/num=5/.test(un) && /15 min/.test(un) ? "ok  " : "RATE", "entame : reprend", un); console.log(/num=6/.test(deux) ? "ok  " : "RATE", "fini : le suivant", deux);
   console.log(mode === "local" || /num=/.test(neuf) ? "ok  " : "RATE", "nouvel episode", neuf);
 }
-if (caps) for (const b of ["vus", "encours", "reco", "amis", "honneur-incont", "films"]) { if (!(await ev(`!!${q(`[data-rangee=${b}]`)}`))) continue; await ev(`${q(`[data-rangee=${b}]`)}.scrollIntoView({ block: "center" })`); await dors(900); const c = await cdp("Page.captureScreenshot", { format: "jpeg", quality: 80 }); if (c.data) writeFileSync(join(caps, `${mode}-${W}-${b}.jpg`), Buffer.from(c.data, "base64")); }
+if (caps) for (const b of ["vus", "encours", "reco", "amis", "populaires", "films", "genre-action"]) { if (!(await ev(`!!${q(`[data-rangee=${b}]`)}`))) continue; await ev(`${q(`[data-rangee=${b}]`)}.scrollIntoView({ block: "center" })`); await dors(900); const c = await cdp("Page.captureScreenshot", { format: "jpeg", quality: 80 }); if (c.data) writeFileSync(join(caps, `${mode}-${W}-${b}.jpg`), Buffer.from(c.data, "base64")); }
 if (!tel) await appuie(q("[data-rangee=films] [data-sens=d]"), `Math.round(${q("[data-rangee=films] .as-rg-defile")}.scrollLeft)`, "fleche");
 // POUR TOI : chaque reglage donne ses animes ; fleche, souris et doigt passent d'une carte, une seule, sans ouvrir de fiche.
 const R = "[data-rangee=reco]", ou = `(() => { const d = ${q(R + " .as-rg-une")}; return [Math.round(d.scrollLeft / (d.children[1].offsetLeft - d.children[0].offsetLeft) * 100) / 100, location.pathname] })()`;

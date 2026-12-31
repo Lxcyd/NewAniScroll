@@ -27,10 +27,10 @@ import EnCeMoment from "@/components/home/EnCeMoment";
 import MeilleursSaison, { type Saison } from "@/components/home/MeilleursSaison";
 import Amis from "@/components/home/Amis";
 import { EnCours, Vus } from "@/components/home/TesSeries";
-import { ALHonneur, BlocPlaylists, Films } from "@/components/home/Playlists";
+import { Affiches, BlocPlaylists } from "@/components/home/Playlists";
 import { useMaListe } from "@/lib/home/maListe";
-import { adresse, playlist, type AnimePlaylist } from "@/lib/playlists";
-import { contenu } from "@/lib/playlists/contenu";
+import { adresse, langue, playlist, type AnimePlaylist } from "@/lib/playlists";
+import { contenu, populaires } from "@/lib/playlists/contenu";
 
 import GetMedia from "@/lib/anilist/getMedia";
 import { getGreetingKey } from "@/lib/utils/getGreetings";
@@ -108,24 +108,35 @@ const HOME_TTL = 60 * 60 * 2;
 const HOME_KEY_DEGRADED = "index_server_v7:degraded";
 const HOME_TTL_DEGRADED = 120;
 
-/** Un genre en vedette par semaine, la science-fiction d'abord (lundi 28/12/2026). */
-const VEDETTES = ["scifi", "romance", "horreur", "fantastique", "sport", "psy", "aventure", "comedie", "mystere", "mecha", "drame", "surnat", "musique", "action", "thriller", "tranche", "magical"];
-const enVedette = () => VEDETTES[Math.max(0, Math.floor((Date.now() - Date.UTC(2026, 11, 28)) / (7 * 86_400_000))) % VEDETTES.length];
+/** Les genres populaires, une rangee chacun, tout en bas (Luc, 31/12/2026). */
+const GENRES = ["action", "romance", "fantastique"];
+
+/** Animes et films populaires, puis les genres : un anime deja montre plus haut n'y revient pas. */
+function parPopularite() {
+  const pop = populaires(15), films = populaires(15, "MOVIE");
+  const vus = new Set([...pop, ...films].map((a) => a.id));
+  const genres = GENRES.map((cle) => {
+    const l = contenu(cle).filter((a) => !vus.has(a.id)).slice(0, 14);
+    l.forEach((a) => vus.add(a.id));
+    return { cle, l };
+  });
+  return { populaires: pop, films, genres };
+}
 
 /** Les meilleurs de la saison montres par l'accueil. */
 const CLASSES = 9;
 
-/** Les grandes images TMDB des meilleurs de la saison et des films, et les logos des premiers : lus une fois,
+/** Les grandes images TMDB et les logos des meilleurs de la saison : lus une fois,
     gardes avec le lot. Un titre lent n'emporte pas les autres. */
-async function grandesImages(classes: number[], films: number[]): Promise<{ larges: Record<number, string>; logos: Record<number, string> }> {
+async function grandesImages(classes: number[]): Promise<{ larges: Record<number, string>; logos: Record<number, string> }> {
   const larges: Record<number, string> = {}, logos: Record<number, string> = {};
-  const lit = async (id: number, logo: boolean) => {
+  const lit = async (id: number) => {
     const i = await getTmdbAnimeImages(id).catch(() => null);
     if (i?.backdrop) larges[id] = i.backdrop.replace("/w1280/", "/w780/");
-    const l = logo && (i?.logo ?? pickHeroLogo(await loadFanarts(id).catch(() => null))?.url);
+    const l = i?.logo ?? pickHeroLogo(await loadFanarts(id).catch(() => null))?.url;
     if (l) logos[id] = l;
   };
-  await Promise.race([Promise.all([...classes.map((id) => lit(id, true)), ...films.map((id) => lit(id, false))]), new Promise((ok) => setTimeout(ok, 4000))]);
+  await Promise.race([Promise.all(classes.map(lit)), new Promise((ok) => setTimeout(ok, 4000))]);
   return { larges: { ...larges }, logos: { ...logos } };
 }
 
@@ -135,8 +146,6 @@ const classe = (best: any[] | undefined) => (best ?? []).filter((a) => a?.averag
 /** Ce que la page recoit du lot (Redis ou AniList) et des playlists. */
 function rangees(lot: { best?: any[]; upcoming?: any[]; finished?: any[]; airing?: any; larges?: Record<number, string>; logos?: Record<number, string> }) {
   const { season, seasonYear } = saisonNotee();
-  const large = (a: any) => ({ ...a, large: lot.larges?.[a.id] ?? null });
-  const cle = enVedette();
   return {
     saison: { saison: season, annee: seasonYear, l: classe(lot.best).map(({ bannerImage, ...a }) => ({ ...a, large: lot.larges?.[a.id] ?? bannerImage ?? null, logo: lot.logos?.[a.id] ?? null })) },
     /* Seulement un premier episode dont on connait l'heure : sans elle, pas de rappel. */
@@ -146,9 +155,7 @@ function rangees(lot: { best?: any[]; upcoming?: any[]; finished?: any[]; airing
       .slice(0, 15),
     finies: (lot.finished ?? []).filter((a) => a?.episodes > 1),
     airing: lot.airing ?? null,
-    films: contenu("film", 10).map(large),
-    honneur: contenu("incont", 14),
-    vedette: { cle, l: contenu(cle, 14) },
+    ...parPopularite(),
   };
 }
 
@@ -308,7 +315,7 @@ export async function getServerSideProps(ctx: any) {
       upcoming: batch.upcoming,
       finished: batch.finished,
       airing: batch.airing.props,
-      ...(await grandesImages(classe(batch.best).map((a) => a.id), contenu("film", 10).map((a) => a.id))),
+      ...(await grandesImages(classe(batch.best).map((a) => a.id))),
     };
 
     /* Un lot DEGRADE s'ecrit AUSSI, mais brievement et a part.
@@ -383,9 +390,9 @@ type HomeProps = {
   aVenir: any[];
   finies: any[];
   airing: any;
+  populaires: AnimePlaylist[];
   films: AnimePlaylist[];
-  honneur: AnimePlaylist[];
-  vedette: { cle: string; l: AnimePlaylist[] };
+  genres: { cle: string; l: AnimePlaylist[] }[];
 };
 
 /* ── Cinematic hero ──────────────────────────────────────────────────
@@ -1166,16 +1173,16 @@ function readLocalHistory(): any[] {
 }
 
 export default function Home(pageProps: HomeProps) {
-  const { detail, firstTrend, heroEntries, saison, aVenir, finies, airing, films, honneur, vedette } = pageProps;
+  const { detail, firstTrend, heroEntries, saison, aVenir, finies, airing, populaires: plusVus, films, genres } = pageProps;
   /* Tout ce que la page affiche est dans son PREMIER rendu quand on y revient :
      sinon sa hauteur change apres coup et Retour tombe au mauvais endroit. */
   useEffect(() => {
-    gardeProps({ detail, firstTrend, heroEntries, saison, aVenir, finies, airing, films, honneur, vedette });
+    gardeProps({ detail, firstTrend, heroEntries, saison, aVenir, finies, airing, populaires: plusVus, films, genres });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [detail]);
   const { data: sessions, status: statut }: any = useSession();
   const userSession: SessionTypes = sessions?.user;
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   /* UNE requete AniList au lieu de trois. Il y avait un appel filtre sur
      CURRENT, un sur PLANNING et un sans filtre — or le troisieme contient deja
@@ -1359,9 +1366,11 @@ export default function Home(pageProps: HomeProps) {
             <EnCeMoment tendances={detail?.data ?? []} aVenir={aVenir} finies={finies} />
             <MeilleursSaison saison={saison} />
             {userSession?.uid && <Amis qui={userSession.uid} />}
-            <ALHonneur cle="incont" l={honneur} />
-            <Films l={films} lien={adresse(playlist("film"))} />
-            <ALHonneur cle={vedette.cle} l={vedette.l} />
+            <Affiches id="populaires" titre={t("home.popularAnime")} lien="/en/anime/popular" l={plusVus} />
+            <Affiches id="films" titre={t("home.popularMovies")} lien="/en/search/anime?format=movie&sort=popularity_desc" l={films} />
+            {genres.map((g) => (
+              <Affiches key={g.cle} id={`genre-${g.cle}`} titre={playlist(g.cle).nom[langue(i18n.language)]} lien={adresse(playlist(g.cle))} l={g.l} />
+            ))}
           </div>
         </ImagesApres>
       </div>

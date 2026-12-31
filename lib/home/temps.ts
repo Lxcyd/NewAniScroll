@@ -18,5 +18,4 @@ export function ilYA(t: number, maintenant: number, l: string): string {
   const jours = Math.round((minuit(maintenant) - minuit(t)) / JOUR);
   return jours < 1 ? f.format(-Math.floor(min / 60), "hour") : f.format(-jours, "day");
 }
-export const heure = (t: number, l: string) => new Date(t).toLocaleTimeString(l, { hour: "numeric", minute: "2-digit" });
 export const jourMois = (t: number, l: string) => new Date(t).toLocaleDateString(l, { day: "numeric", month: "long" });

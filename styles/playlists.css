@@ -372,11 +372,6 @@
 /* Elle attend qu'on arrive pour jouer son entree. */
 .as-ms[data-attend] :is(.as-ms-fonds > div, .as-ms-une > *, .as-ms-liste > li) { opacity: 0; }
 
-/* ── Sous le titre, une tuile a gauche, la suite a droite ── */
-.as-cote { margin-top: 12px; }
-.as-cote > .as-rg { margin-top: 14px; }
-.as-honneur { padding-inline: var(--as-bord); }
-
 /* ── Le resume, la duree et la note ── */
 .as-resume { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; max-width: 72ch; font: 16px/1.45 Karla, sans-serif; color: #e2e2e8; }
 .as-infos { display: flex; flex-wrap: wrap; gap: 4px 14px; min-height: 22px; font: 15px/1.4 Karla, sans-serif; color: #e2e2e8; }
@@ -432,9 +427,4 @@
   .as-ms-liste strong { font-size: 40px; }
   .as-ms-affiche { width: 42px; height: 58px; }
   .as-ms-liste b { font-size: 18px; }
-  .as-cote { display: grid; grid-template-columns: calc(var(--as-bord) + 380px) minmax(0, 1fr); align-items: center; }
-  .as-cote > .as-rg { margin-top: 0; }
-  .as-cote > .as-rg > .as-rg-defile { padding-left: 28px; }
-  .as-cote > .as-rg > [data-sens="g"] { width: 40px; left: -8px; }
-  .as-honneur { padding-right: 0; }
 }
