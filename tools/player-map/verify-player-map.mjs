@@ -595,6 +595,14 @@ function judge(aniId, source, lang, insp, sibling, meta) {
 }
 
 const tally = {};
+/* Pourquoi une ligne est laissee telle quelle : sans ca, un resolveur en panne et des
+   pages illisibles donnaient le meme bilan (« 10 passagers sur 10 », 31/12/2026). */
+const sauts = {};
+const raisonDuSaut = (insp) =>
+  !insp ? "resolveur en echec ou trop lent"
+  : insp.indetermine ? "AniList muet"
+  : insp.error ? `erreur ${String(insp.error).slice(0, 80)}`
+  : "page trouvee, episodes illisibles";
 const queue = [...groups.values()];
 let active = 0, done = 0;
 
@@ -612,7 +620,12 @@ async function worker() {
     }
     for (const lang of langs) {
       const v = inspections[lang].judged;
-      if (!v) { tally["skipped:transient"] = (tally["skipped:transient"] || 0) + 1; continue; }
+      if (!v) {
+        tally["skipped:transient"] = (tally["skipped:transient"] || 0) + 1;
+        const r = `${g.source} : ${raisonDuSaut(inspections[lang].insp)}`;
+        sauts[r] = (sauts[r] || 0) + 1;
+        continue;
+      }
       const attendu = lireAttendu(PANNEAU_ATTENDU.get(`${g.aniId}:${lang}`));
       if (!attendu && g.source === "animesama" && v.status === "verified") {
         const bonne = await ficheVolee(g.aniId, v.slug);
@@ -703,4 +716,5 @@ async function worker() {
 }
 await Promise.all(Array.from({ length: CONCURRENCY }, worker));
 console.log(`\n[verify] done — ${JSON.stringify(tally)}`);
+if (Object.keys(sauts).length) console.log(`[verify] sautes — ${JSON.stringify(sauts)}`);
 if (locale) process.exit(0); // les minuteries du site tiendraient le processus ouvert

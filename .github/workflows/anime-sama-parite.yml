@@ -45,7 +45,7 @@ on:
       sources:
         description: "Quelles copies lancer"
         type: choice
-        # controle : player_map SEUL, 10 titres, sans rien y ecrire (essai du resolveur local).
+        # controle : player_map SEUL, 200 lignes, sans rien y ecrire (essai du resolveur local).
         options: [toutes, frais, anime-sama, voir-anime, adresses, controle]
         default: toutes
       budget_va:
@@ -197,7 +197,7 @@ jobs:
         run: |
           npx --yes tsx tools/player-map/verify-player-map.mjs \
             --site=${{ inputs.pm_site || 'local' }} \
-            --limit=${{ inputs.sources == 'controle' && '10' || inputs.pm_limit || '500' }} \
+            --limit=${{ inputs.sources == 'controle' && '200' || inputs.pm_limit || '500' }} \
             --from=${{ inputs.pm_from || 'due' }} \
             --concurrency=4 \
             ${{ (inputs.pm_dry == true || inputs.sources == 'controle') && '--dry' || '' }}
