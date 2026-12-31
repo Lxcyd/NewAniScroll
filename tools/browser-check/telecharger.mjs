@@ -21,7 +21,8 @@ const PORT = Number(process.env.CDP_PORT || 9391);
 const profil = mkdtempSync(join(resolve(sortie), "profil-"));
 const chrome = spawn(process.env.CHROME_PATH || "/usr/bin/google-chrome-stable", ["--headless=new", `--remote-debugging-port=${PORT}`,
   `--user-data-dir=${profil}`, "--no-first-run", "--no-default-browser-check", "--mute-audio", "--window-size=1600,900",
-  "--autoplay-policy=no-user-gesture-required"], { stdio: "ignore" });
+  "--autoplay-policy=no-user-gesture-required",
+  "--user-agent=Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36"], { stdio: "ignore" });
 const dors = (ms) => new Promise((r) => setTimeout(r, ms));
 const fin = async (code) => { chrome.kill(); await dors(800); rmSync(profil, { recursive: true, force: true }); process.exit(code); };
 for (const s of ["SIGTERM", "SIGINT"]) process.on(s, () => fin(1));
@@ -60,8 +61,34 @@ await send("Page.navigate", { url: adresse.href });
 const LIBELLE = "/^(Télécharger en MP4|Download as MP4|Téléchargement|Downloading)/";
 const bouton = `[...document.querySelectorAll("button,[role=menuitem]")].find((b) => ${LIBELLE}.test(b.getAttribute("aria-label") || b.textContent.trim()))`;
 const joue = `(() => { const v = [...document.querySelectorAll("video")].find((v) => v.currentTime > 0 && !v.paused); return v ? v.currentTime : 0; })()`;
+/** Au doigt, la ligne est dans Parametres > Plus. */
+async function ouvrePlus() {
+  const touche = async (el) => {
+    const c = await lit(`(() => { const r = (${el})?.getBoundingClientRect(); return r && [r.x + r.width / 2, r.y + r.height / 2]; })()`);
+    if (!c) return;
+    await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: c[0], y: c[1] }] });
+    await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await dors(900);
+  };
+  const reglages = `document.querySelector(".vds-settings-menu .vds-menu-button")`;
+  const menu = `document.querySelector(".vds-menu-items:not([data-submenu])[aria-hidden=false]")`;
+  for (let i = 0; i < 4 && !(await lit(`!!${menu}`)); i++) {
+    // Un premier doigt sur la video, au-dessus du centre, montre les commandes ; s'il y en a deja, il les cacherait.
+    if (!(await lit(`document.querySelector("[data-media-player]").hasAttribute("data-controls")`))) await touche(`({ getBoundingClientRect: () => { const r = document.querySelector("[data-media-player]").getBoundingClientRect(); return { x: r.x + r.width / 4, y: r.y + r.height / 5, width: 0, height: 0 }; } })`);
+    await touche(reglages);
+  }
+  await touche(`[...document.querySelectorAll("[role=menuitem],.vds-menu-button")].find((b) => /^(Plus|More)/.test(b.textContent.trim()))`);
+  if (process.env.CAPTURE) (await import("node:fs")).writeFileSync(process.env.CAPTURE, Buffer.from((await send("Page.captureScreenshot", { format: "png" })).result.data, "base64"));
+  return lit(`!!(${bouton})`);
+}
 let pret = false;
-for (let i = 0; i < 60 && !pret; i++) { await dors(700); pret = await lit(`!!(${bouton}) && ${joue} > 2`); }
+for (let i = 0; i < 60 && !pret; i++) {
+  await dors(700);
+  // Premiere visite : la fenetre des langues est devant ; et la lecture ne part pas toujours seule.
+  await lit(`(() => { [...document.querySelectorAll("button")].find((b) => /Save my preferences|Enregistrer mes pr/i.test(b.textContent))?.click(); const v = document.querySelector("[data-media-player] video"); if (v?.paused) v.play().catch(() => {}); })()`);
+  pret = await lit(`${process.env.MOBILE ? "" : `!!(${bouton}) && `}${joue} > 2`);
+}
+if (pret && process.env.MOBILE) pret = await ouvrePlus();
 if (!pret) { console.log("ECHEC : pas de lecture ou pas de bouton", await lit(`JSON.stringify({b:!!(${bouton}),j:${joue},u:location.href})`)); await fin(1); }
 console.log("page sur", await lit("location.href"));
 /* Images perdues et arrets, avant puis pendant. */
@@ -91,7 +118,7 @@ for (;;) {
     code = reste === "[]" ? 0 : 1;
     break;
   }
-  if (process.env.CHOIX && /téléchargé|downloaded/i.test(x)) {
+  if (process.env.CHOIX && /Épisode téléchargé|Episode downloaded/.test(x)) {
     console.log("choisi :", await lit(`(async () => { const h = await (await navigator.storage.getDirectory()).getFileHandle("choisi.mp4"); const f = await h.getFile(); const v = document.createElement("video"); v.src = URL.createObjectURL(f); await new Promise((r) => (v.onloadedmetadata = v.onerror = r)); return JSON.stringify({ nom: __choix, octets: f.size, duree: v.duration, hauteur: v.videoHeight }); })()`));
     code = 0; break;
   }
