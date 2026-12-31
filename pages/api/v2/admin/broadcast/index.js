@@ -32,8 +32,9 @@ let broadcastMemCache = null; // { value, expiresAt }
  * authorization happens via NextAuth for mutations.
  */
 export default async function handler(req, res) {
-  const session = await getServerSession(req, res, authOptions);
   const isMutation = req.method === "POST" || req.method === "DELETE";
+  // La lecture est publique : dechiffrer la session n'y servait a rien.
+  const session = isMutation ? await getServerSession(req, res, authOptions) : null;
 
   if (isMutation && !(await isAdminVerified(session))) {
     return res.status(401).json({ message: "Unauthorized" });
@@ -201,6 +202,6 @@ export default async function handler(req, res) {
     return res.status(405).json({ message: "Method not allowed" });
   } catch (err) {
     console.error(err);
-    return res.status(500).json({ error: err.message });
+    return res.status(500).json({ error: "Broadcast unavailable" });
   }
 }

@@ -20,8 +20,8 @@ import {
 import { pickAvatar } from "@/lib/auth/avatar";
 import { normalizeDressing } from "@/lib/profile/dressing";
 import { isVideoUpload } from "@/lib/upload/media";
-import { verifyPassword } from "@/lib/auth/password";
-import { checkThrottle, resetThrottle } from "@/lib/auth/throttle";
+import { HASH_FACTICE, verifyPassword } from "@/lib/auth/password";
+import { checkThrottle, clientIp, memoryThrottle, resetThrottle } from "@/lib/auth/throttle";
 import { consumeToken, pruneTokens } from "@/lib/auth/tokens";
 import { readSvProof, staleSession } from "@/lib/auth/sessionVersion";
 import { hasVerifyCookie } from "@/lib/auth/verifyCookie";
@@ -180,11 +180,19 @@ export const authOptions: NextAuthOptions = {
         identifier: { label: "E-mail or username", type: "text" },
         password: { label: "Password", type: "password" },
       },
-      async authorize(credentials) {
+      async authorize(credentials, req) {
         const identifier = String(credentials?.identifier || "").trim();
         const password = String(credentials?.password || "");
         if (!identifier || !password) return null;
+        // Plus long qu'aucune adresse ni aucun mot de passe accepte (31/12/2026).
+        if (identifier.length > 254 || password.length > 1024) return null;
         if (!getUsersClient()) return null;
+
+        /* En plus du compteur par compte : une adresse qui essaie UN mot de passe sur mille
+           comptes n'etait jamais freinee, et chaque essai coute un scrypt. En memoire, large
+           (un foyer ou une ecole partage son adresse). */
+        const ip = clientIp({ headers: req?.headers ?? {} } as NextApiRequest);
+        if (!memoryThrottle(`login:ip:${ip}`, 60, 15 * 60 * 1000).ok) throw new Error("throttled");
 
         // Throttle on the identifier: an IP key here would be defeated by a
         // botnet, and the account is what we actually need to protect.
@@ -193,8 +201,9 @@ export const authOptions: NextAuthOptions = {
         if (!gate.ok) throw new Error("throttled");
 
         const user = await findByIdentifier(identifier);
-        if (!user || user.status === "disabled") return null;
-        if (!(await verifyPassword(password, user.passwordHash))) return null;
+        /* Meme travail sans compte : la duree de la reponse disait si l'adresse existe. */
+        const bon = await verifyPassword(password, user?.passwordHash || HASH_FACTICE);
+        if (!user || !user.passwordHash || user.status === "disabled" || !bon) return null;
 
         await resetThrottle(key);
         waitUntil(touchLastSeen(user.id));

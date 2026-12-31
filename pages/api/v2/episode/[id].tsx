@@ -2,8 +2,9 @@
 
 import { EPISODE_KEY } from "@/lib/anime/cacheKeys";
 import { withTiming } from "@/lib/http/withTiming";
+import { entierEntre } from "@/lib/http/entrees";
 import { waitUntil } from "@/lib/http/waitUntil";
-import { rateLimiterRedis, rateSuperStrict, redis } from "@/lib/redis";
+import { rateLimiterRedis, redis } from "@/lib/redis";
 import { NextApiRequest, NextApiResponse } from "next";
 import { anilistFetch } from "@/lib/anilist/anilistFetch";
 import { getCachedAnime } from "@/lib/db/anime";
@@ -266,7 +267,8 @@ async function handler(
   req: NextApiRequest,
   res: NextApiResponse
 ) {
-  const { id, releasing = "false", dub = false, refresh = null } = req.query;
+  const { id, releasing = "false", dub = false } = req.query;
+  if (!entierEntre(id, 1, 1e8)) return res.status(400).json({ error: "id" });
 
   let cacheTime = releasing === "true" ? 60 * 60 * 3 : 60 * 60 * 24 * 30;
   /* Raised to true when the list below was built from the Turso fallback rather
@@ -283,54 +285,48 @@ async function handler(
   const edgeSmaxage = releasing === "true" ? 1800 : 86400;
 
   let cached;
-  let headers: any = {};
 
   if (redis) {
-    try {
-      const ipAddress = getClientIp(req) || "unknown";
-      refresh
-        ? await rateSuperStrict.consume(ipAddress)
-        : await rateLimiterRedis.consume(ipAddress);
-
-      headers = refresh
-        ? await rateSuperStrict.get(ipAddress)
-        : await rateLimiterRedis.get(ipAddress);
-    } catch (error: any) {
-      return res.status(429).json({
-        error: `Too Many Requests, retry after ${getTimeFromMs(
-          error.msBeforeNext
-        )}`,
-        remaining: error.remainingPoints,
-      });
+    /* LE CACHE D'ABORD (31/12/2026). Le limiteur passait devant : un foyer derriere une meme
+       adresse prenait des 429 pour une liste deja prete. Il ne garde plus que la fabrication.
+       Le parametre `refresh` est parti avec : plus personne ne l'envoyait, et n'importe qui
+       pouvait effacer la copie de tout le monde. */
+    cached = await redis.get(EPISODE_CACHE_KEY(id)).catch(() => null);
+    if (cached) {
+      let parsed: any = null;
+      try {
+        parsed = JSON.parse(cached);
+      } catch {
+        /* copie illisible : refaite plus bas */
+      }
+      /* L'enveloppe n'est jamais vide (un fournisseur, zero episode) : c'est
+         son contenu qu'il faut regarder. Evince aussi les listes vides deja
+         ecrites avant le correctif (Firefly Wedding, 24/10/2026). */
+      if (!parsed || !hasEpisodes(parsed)) {
+        await redis.del(EPISODE_CACHE_KEY(id)).catch(() => null);
+        cached = null;
+      }
     }
-
-    if (refresh !== null) {
-      await redis.del(EPISODE_CACHE_KEY(id));
-    } else {
-      cached = await redis.get(EPISODE_CACHE_KEY(id));
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        /* L'enveloppe n'est jamais vide (un fournisseur, zero episode) : c'est
-           son contenu qu'il faut regarder. Evince aussi les listes vides deja
-           ecrites avant le correctif (Firefly Wedding, 24/10/2026). */
-        if (!parsed || !hasEpisodes(parsed)) {
-          await redis.del(EPISODE_CACHE_KEY(id));
-          cached = null;
+    if (!cached) {
+      try {
+        await rateLimiterRedis.consume(getClientIp(req) || "unknown");
+      } catch (error: any) {
+        // Un refus du limiteur, pas une panne de celui-ci.
+        if (typeof error?.msBeforeNext === "number") {
+          return res.status(429).json({
+            error: `Too Many Requests, retry after ${getTimeFromMs(error.msBeforeNext)}`,
+            remaining: error.remainingPoints,
+          });
         }
       }
     }
   }
 
   // Serve from cache
-  if (cached && !refresh) {
+  if (cached) {
     const rawData = JSON.parse(cached);
     const subDub = dub ? "dub" : "sub";
     const filteredData = filterData(rawData, subDub);
-
-    if (redis) {
-      res.setHeader("X-RateLimit-Remaining", headers.remainingPoints);
-      res.setHeader("X-RateLimit-BeforeReset", headers.msBeforeNext);
-    }
 
     // Edge cache: episode lists change only when a new episode airs.
     // 30 min on the edge with a day of stale-while-revalidate keeps the
@@ -465,12 +461,6 @@ async function handler(
 
   const subDub = dub ? "dub" : "sub";
   const data = filterData(rawData, subDub);
-
-  if (redis) {
-    res.setHeader("X-RateLimit-Limit", refresh ? 1 : 50);
-    res.setHeader("X-RateLimit-Remaining", headers.remainingPoints);
-    res.setHeader("X-RateLimit-BeforeReset", headers.msBeforeNext);
-  }
 
   // Same 5 min browser window as the cached branch above — kept in sync so the
   // two exit paths don't disagree about how long a client may hold the list.

@@ -5,18 +5,16 @@ import { authOptions } from "pages/api/auth/[...nextauth]";
 import { isAdminVerified } from "@/lib/auth/requireAdmin";
 
 export default async function handler(req, res) {
+  if (req.method !== "POST") {
+    return res.status(405).json({ message: "Method not allowed" });
+  }
   const session = await getServerSession(req, res, authOptions);
   const admin = (await isAdminVerified(session));
 
   if (!admin) {
     return res.status(401).json({ message: "Unauthorized" });
   }
-  const { id, data } = req.body;
-
-  // if method is not POST return message "Method not allowed"
-  if (req.method !== "POST") {
-    return res.status(405).json({ message: "Method not allowed" });
-  }
+  const { id, data } = req.body || {};
 
   try {
     if (redis) {

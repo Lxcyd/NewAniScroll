@@ -4,6 +4,8 @@ import { waitUntil } from "@/lib/http/waitUntil";
 import { putEpHosts } from "@/lib/db/epHosts";
 import { lisInstantane } from "@/lib/db/carteLecteurs";
 import { withTiming } from "@/lib/http/withTiming";
+import { clientIp, memoryThrottle } from "@/lib/auth/throttle";
+import { entierEntre, lecteurConnu } from "@/lib/http/entrees";
 import { DISPO_VERSION, dispoKey, parseDispo } from "@/lib/watch/dispo";
 
 /**
@@ -99,12 +101,11 @@ const key = dispoKey;
 // on the next POST, so this compat path is self-retiring.
 const parseSnapshot = parseDispo;
 
-const SERVER_ID_RE = /^[a-z0-9-]{1,40}$/i;
 const cleanIds = (arr) =>
   Array.isArray(arr)
     ? [
         ...new Set(
-          arr.filter((s) => typeof s === "string" && SERVER_ID_RE.test(s)),
+          arr.filter((s) => lecteurConnu(s)),
         ),
       ].slice(0, 40)
     : [];
@@ -121,7 +122,7 @@ async function handler(req, res) {
     const aniId = Number(req.query.aniId);
     const episode = Number(req.query.episode);
     const sub = String(req.query.sub || "sub");
-    if (!aniId || !Number.isFinite(episode)) {
+    if (!entierEntre(aniId, 1, 1e8) || !entierEntre(episode, 0, 1e5)) {
       return res.status(400).json({ error: "aniId and episode required" });
     }
     try {
@@ -165,7 +166,12 @@ async function handler(req, res) {
     if (!aniId || episode == null || (!Array.isArray(servers) && !Array.isArray(absent))) {
       return res.status(400).json({ error: "aniId, episode, and servers[] or absent[] required" });
     }
-    // Sanitise: short, known-shaped server ids only (defensive — body is public).
+    /* Corps public, verdict servi a TOUS (31/12/2026) : un episode plausible, des lecteurs
+       du site seulement, et un rythme de visiteur (une publication par episode ouvert). */
+    if (!entierEntre(aniId, 1, 1e8) || !entierEntre(episode, 0, 1e5) || (sub !== "sub" && sub !== "dub")) {
+      return res.status(400).json({ error: "Invalid aniId, episode or sub" });
+    }
+    if (!memoryThrottle(`dispo:${clientIp(req)}`, 60, 10 * 60_000).ok) return res.status(429).end();
     const cleanOk = cleanIds(servers);
     const cleanAbsent = cleanIds(absent);
     if (cleanOk.length === 0 && cleanAbsent.length === 0) return res.status(204).end();

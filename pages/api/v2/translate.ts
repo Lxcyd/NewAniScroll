@@ -1,5 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { redis } from "@/lib/redis";
+import { SUPPORTED_LANGS, type Lang } from "@/lib/i18n/languagePref";
 import { clientIp, memoryThrottle } from "@/lib/auth/throttle";
 import { CACHE_TTL_SECONDS, MAX_CHARS, translationKey, translateText } from "@/lib/i18n/translateServer";
 
@@ -87,7 +88,9 @@ export default async function handler(
     }
   };
 
-  const lang = (target || "fr").toLowerCase();
+  const lang = String(target || "fr").toLowerCase();
+  // Les langues du site seulement : ce n'est pas un traducteur ouvert, et chaque langue creait ses cles.
+  if (!SUPPORTED_LANGS.includes(lang as Lang)) return res.status(400).json({ error: "target" });
 
   if (!text || typeof text !== "string") {
     return res.status(400).json({ error: "Missing text" });

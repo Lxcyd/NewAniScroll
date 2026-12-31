@@ -20,6 +20,7 @@ const dors = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const { hashPassword } = await import("../../lib/auth/password.ts");
 await fetch(`${BASE}/api/v2/account/forgot-password`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: "personne@banc.test" }) }); // cree les tables
+await (await import("../../lib/db/turso-notifs.ts")).notifsDb(); // idem, notifications
 const u = createClient({ url: TURSO_USERS_URL });
 const db = createClient({ url: TURSO_NOTIFS_URL });
 await Promise.all([u, db].map((c) => c.execute("PRAGMA busy_timeout = 5000")));
@@ -51,6 +52,13 @@ const parties = {
     for (const n of [pc, tel, win]) await n.entre("a@banc.test");
     await autre.entre("b@banc.test");
     v("connecte par mot de passe", (await pc.qui())?.uid === "cpt-a");
+    const refuses = [navigateur(), navigateur(), navigateur(), navigateur()];
+    const [faux, absent, sansMdp, long] = await Promise.all([refuses[0].entre("b@banc.test", "mauvais-mot"), refuses[1].entre("inconnu@banc.test"), refuses[2].entre("SansMdp"), refuses[3].entre("b@banc.test", "x".repeat(5000))]);
+    v("mauvais mot de passe, compte absent, compte AniList, mot de passe geant : meme refus", [faux, absent, sansMdp, long].every((r) => r.s === 401) && (await Promise.all(refuses.map((n) => n.qui()))).every((x) => !x), [faux.s, absent.s, sansMdp.s, long.s]);
+    const duree = async (qui) => { const t = []; for (let i = 0; i < 4; i++) { const n = navigateur(); const d = performance.now(); await n.entre(qui, "mauvais-mot"); t.push(performance.now() - d); } return t.sort((x, y) => x - y)[1]; };
+    const dPresent = await duree("e@banc.test"), dAbsent = await duree("absent@banc.test");
+    v("la duree ne dit plus si le compte existe", dAbsent > dPresent * 0.6 && dAbsent < dPresent * 1.7, [Math.round(dPresent), Math.round(dAbsent)]);
+    await remets("banc.test");
     let l = (await pc.api("sessions")).d.sessions;
     v("trois appareils, nommes, le mien d'abord", l.length === 3 && l[0].ici && l[0].nom === "Linux, Chrome" && l.map((x) => x.nom).sort().join("|") === "Linux, Chrome|Windows, Firefox|iPhone", l);
     v("un compte ne voit pas ceux d'un autre", (await autre.api("sessions")).d.sessions.length === 1);
@@ -60,15 +68,15 @@ const parties = {
     v("sans session : refuse", (await navigateur().api("sessions")).s === 401);
 
     /* Une heure */
-    v("juste connecte : rien a redonner", (await pc.api("confirm")).d.confirme === true && (await pc.api("me?export=1")).s === 200);
+    v("juste connecte : rien a redonner", (await pc.api("confirm")).d.confirme === true);
     await vieillit("cpt-a");
-    const refus = await Promise.all([pc.api("username", "PUT", { username: "Pirate" }), pc.api("me?export=1"), pc.api("link-anilist", "DELETE"), pc.api("sessions", "POST", { action: "autres" }), pc.api("me", "PATCH", { password: "pirate-pirate" }), pc.api("me", "DELETE", {}), pc.api("email", "POST", { email: "pirate@banc.test" })]);
-    v("une heure apres : les sept actions sensibles refusees", refus.every((r) => r.s === 403 && r.d.error === "confirmationRequise"), refus);
+    const refus = await Promise.all([pc.api("username", "PUT", { username: "Pirate" }), pc.api("link-anilist", "DELETE"), pc.api("sessions", "POST", { action: "autres" }), pc.api("me", "PATCH", { password: "pirate-pirate" }), pc.api("me", "DELETE", {}), pc.api("email", "POST", { email: "pirate@banc.test" })]);
+    v("une heure apres : les six actions sensibles refusees", refus.every((r) => r.s === 403 && r.d.error === "confirmationRequise"), refus);
     v("rien n'a bouge", (await u.execute("SELECT username,password_hash,email FROM users WHERE id='cpt-a'")).rows[0].username === "CompteA" && (await tel.api("me")).s === 200);
     v("la vie normale continue", (await pc.api("me")).s === 200 && (await pc.api("sync")).s === 200);
     v("mauvais mot de passe : refuse", (await pc.api("confirm", "POST", { password: "nonnonnon" })).d.error === "wrongPassword");
-    v("le bon : ouvre", (await pc.api("confirm", "POST", { password: MDP })).s === 200 && (await pc.api("me?export=1")).s === 200);
-    v("sur cet appareil seulement", (await tel.api("confirm")).d.confirme === false && (await tel.api("me?export=1")).s === 403);
+    v("le bon : ouvre", (await pc.api("confirm", "POST", { password: MDP })).s === 200 && (await pc.api("confirm")).d.confirme === true);
+    v("sur cet appareil seulement", (await tel.api("confirm")).d.confirme === false);
     const essais = [];
     for (let i = 0; i < 6; i++) essais.push((await tel.api("confirm", "POST", { password: "faux" + i })).s);
     v("cinq essais puis plus rien, meme avec le bon", essais.join() === "403,403,403,403,403,429" && (await tel.api("confirm", "POST", { password: MDP })).s === 429, essais);
@@ -114,7 +122,7 @@ const parties = {
     const copie = new Map(vieux.pot);
     await Promise.all([vieux.va("/api/auth/session"), vieux.api("me"), vieux.api("sync"), vieux.va("/api/auth/session")]);
     v("jeton d'avant : garde, une seule ligne", (await vieux.api("me")).s === 200 && (await pc.api("sessions")).d.sessions.length === avant, (await pc.api("sessions")).d.sessions);
-    v("et il doit donner son mot de passe", (await vieux.api("me?export=1")).s === 403);
+    v("et il doit donner son mot de passe", (await vieux.api("confirm")).d.confirme === false);
     await pc.api("sessions", "POST", { action: "autres" });
     const cv = navigateur(UA.win);
     for (const [k, x] of copie) cv.pot.set(k, x);
@@ -152,12 +160,12 @@ const parties = {
     const s = navigateur();
     s.pot.set("next-auth.session-token", await jeton({ uid: "cpt-s", tag: "777003", username: "SansMdp", sv: 0, role: "user", anilistId: 990001 }));
     await s.qui();
-    v("compte sans mot de passe : on lui dit AniList", (await s.api("confirm")).d.par === "anilist" && (await s.api("me?export=1")).d.par === "anilist");
+    v("compte sans mot de passe : on lui dit AniList", (await s.api("confirm")).d.par === "anilist");
     v("poser un mot de passe dessus : refuse sans confirmation", (await s.api("signup", "POST", { email: "vol@banc.test", username: "Voleur1", password: MDP })).s === 403 && (await u.execute("SELECT password_hash p FROM users WHERE id='cpt-s'")).rows[0].p === null);
     const t1 = await connecte(s.pot.get("next-auth.session-token"), 990001);
     v("le meme AniList : meme compte, meme appareil", t1.uid === "cpt-s" && t1.sid === (await jwt.decode({ token: s.pot.get("next-auth.session-token"), secret: NEXTAUTH_SECRET })).sid, t1);
     s.pot.set("next-auth.session-token", await jeton(t1));
-    v("et il confirme pour une heure", (await s.api("me?export=1")).s === 200);
+    v("et il confirme pour une heure", (await s.api("confirm")).d.confirme === true);
     await vieillit("cpt-s");
     const t2 = await connecte(s.pot.get("next-auth.session-token"), 990002);
     v("un autre AniList ouvre SON compte, sans prendre celui-ci", t2.uid && t2.uid !== "cpt-s" && Number((await u.execute("SELECT anilist_id a FROM users WHERE id='cpt-s'")).rows[0].a) === 990001, t2);
@@ -173,7 +181,7 @@ const parties = {
     e.pot.set("next-auth.session-token", await jeton(t3));
     await vieillit("cpt-e");
     const t4 = await connecte(ck(), 990003);
-    v("repasser par AniList ne remplace pas le mot de passe", t4.uid === "cpt-e" && (await e.api("me?export=1")).s === 403);
+    v("repasser par AniList ne remplace pas le mot de passe", t4.uid === "cpt-e" && (await e.api("confirm")).d.confirme === false);
     const coupe = ck();
     await u.execute("UPDATE sessions SET revoked_at = 1 WHERE user_id = 'cpt-e'");
     await u.execute("UPDATE users SET anilist_id = NULL WHERE id = 'cpt-e'");

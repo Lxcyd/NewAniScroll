@@ -1,4 +1,5 @@
 import type { NextApiRequest, NextApiResponse } from "next";
+import { clientIp, memoryThrottle } from "@/lib/auth/throttle";
 import { aniAdvanceSearch } from "@/lib/anilist/aniAdvanceSearch";
 
 /**
@@ -31,16 +32,23 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         return res.status(400).json({ error: "bad p" });
       }
     }
+    /* Chaque appel d'ici va chez AniList avec NOTRE quota (31/12/2026) : 120 / 10 min par IP,
+       hors reponses du bord, et des tailles bornees. */
+    if (!memoryThrottle(`recherche:${clientIp(req)}`, 120, 10 * 60_000).ok) {
+      res.setHeader("Cache-Control", "no-store");
+      return res.status(429).json({ error: "rate" });
+    }
+    const borne = (v: unknown, max: number) => (v == null ? undefined : Math.min(max, Math.max(1, Math.floor(Number(v)) || 1)));
     const page = await aniAdvanceSearch({
-      search: body.search,
+      search: typeof body.search === "string" ? body.search.slice(0, 200) : undefined,
       type: body.type,
-      genres: body.genres,
-      page: body.page,
+      genres: Array.isArray(body.genres) ? body.genres.slice(0, 60).filter((g: any) => g && typeof g === "object") : undefined,
+      page: borne(body.page, 5000),
       sort: body.sort,
       format: body.format,
       season: body.season,
       seasonYear: body.seasonYear,
-      perPage: body.perPage,
+      perPage: borne(body.perPage, 50),
       adult: body.adult === true,
     });
     // Un echec (null) n'est pas une reponse : ne pas le garder au bord.
@@ -62,6 +70,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(200).json(page);
   } catch (e: any) {
     console.error("[/api/v2/anilist-search] error:", e?.message);
-    return res.status(500).json({ error: e?.message });
+    return res.status(500).json({ error: "Search failed" });
   }
 }

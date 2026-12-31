@@ -27,13 +27,13 @@ const FACETTES: Facette[] = ["tout", "illustration", "capture", "personnage", "p
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   const animeId = Number(req.query.anime);
-  if (!Number.isFinite(animeId)) {
+  if (!Number.isInteger(animeId) || animeId <= 0) {
     return res
       .status(400)
       .json({ error: "Missing or invalid `anime` query parameter" });
   }
 
-  const page = Number(req.query.page) || 1;
+  const page = Math.min(500, Math.max(1, Math.floor(Number(req.query.page)) || 1));
 
   /* Une facette inconnue vaut « tout » plutôt qu'une erreur : ce paramètre vient
      d'un bouton, et un bouton mal orthographié ne doit pas vider la galerie. */

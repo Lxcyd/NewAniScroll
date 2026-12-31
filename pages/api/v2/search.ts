@@ -19,7 +19,7 @@ import { searchAnime } from "@/lib/db/anime";
  *   • merge with AniList live search when available, dedupe by id
  */
 async function handler(req: NextApiRequest, res: NextApiResponse) {
-  const q = String(req.query.q || "").trim();
+  const q = String(req.query.q || "").trim().slice(0, 200);
   const limitRaw = Number(req.query.limit);
   const limit = Number.isFinite(limitRaw) && limitRaw > 0 ? Math.min(limitRaw, 50) : 20;
 
@@ -52,7 +52,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     // Short edge TTL even on failure: without a CDN header this 500 re-invokes
     // the function for every keystroke of every visitor while the DB is unwell.
     res.setHeader("CDN-Cache-Control", "public, s-maxage=30");
-    return res.status(500).json({ error: "Search failed", details: e?.message });
+    return res.status(500).json({ error: "Search failed" });
   }
 }
 

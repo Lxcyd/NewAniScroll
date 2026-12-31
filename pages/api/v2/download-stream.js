@@ -112,7 +112,7 @@ export default async function handler(req, res) {
   } catch (e) {
     console.error("download-stream error:", e.message);
     if (!res.headersSent) {
-      return res.status(500).json({ error: "Download failed: " + e.message });
+      return res.status(500).json({ error: "Download failed" });
     }
     if (!res.writableEnded) res.end();
   }

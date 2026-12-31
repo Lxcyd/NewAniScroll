@@ -7,6 +7,21 @@ sauvegarde serveur des donnees du visiteur. Couvre `lib/auth/*`,
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 2026-12-31 — Audit de securite des routes publiques
+
+`check-securite.ts` : 26 cas, 22 echouaient avant.
+
+- **Resume injecte en HTML** sur la page de lecture : `stripHtml` y recreait des balises. Du texte maintenant.
+- **`/source`** : un en-tete `x-warmer` supprimait le limiteur ; un lecteur invente creait des cles Redis. Tout est valide
+  avant Redis (`lib/http/entrees.ts`).
+- **`/availability`** : n'importe qui declarait des lecteurs absents pour tous. Lecteurs du registre, 60 envois par 10 min.
+  Limite, pas supprime : l'empecher vraiment demanderait de tout reverifier au serveur.
+- **Connexion** : 60 essais par adresse et par quart d'heure ; meme duree avec ou sans compte (`HASH_FACTICE`).
+- `/episode` : `refresh` effacait la copie de tout le monde. Parti. Le cache passe avant le limiteur.
+- Langue, page et volume bornes sur traduction, Wallhaven et recherche. Plus de message d'erreur interne au visiteur.
+- **Ecarte** : l'alerte critique de Next (optimiseur d'images) ne nous touche pas, `unoptimized` le ferme (404 en ligne).
+  `sharp` 0.32 a des alertes SVG et HEIF : le Worker d'import n'accepte aucun des deux.
+
 ## 2026-12-30 (2) — Une demande d'ami envoyée depuis la prod ne sonnait jamais
 
 - **Cause** : la carte est déposée par le serveur de celui qui demande, et la prod n'a pas la base des notifications.

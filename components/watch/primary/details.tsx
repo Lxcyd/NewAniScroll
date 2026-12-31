@@ -376,8 +376,11 @@ export default function Details({
               ref={texte}
               className={`m-0 text-sm leading-[1.65] text-[#c4c8d4] ${exp ? "" : "max-lg:line-clamp-4"}`}
               style={{ textWrap: "pretty" } as any}
-              dangerouslySetInnerHTML={{ __html: localizedDesc }}
-            />
+            >
+              {/* Du TEXTE, jamais du HTML : `stripHtml` decode `&lt;` apres avoir retire les
+                  balises, un synopsis piege redevenait une vraie balise (31/12/2026). */}
+              {localizedDesc}
+            </p>
             {(long || exp) && (
               <button
                 type="button"

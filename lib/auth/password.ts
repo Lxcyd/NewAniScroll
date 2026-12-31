@@ -60,6 +60,9 @@ export async function hashPassword(password: string): Promise<string> {
   ].join("$");
 }
 
+/** Aucun mot de passe n'y correspond : fait durer un essai sur un compte absent autant qu'un autre. */
+export const HASH_FACTICE = ["scrypt", N, R, P, randomBytes(16).toString("base64"), randomBytes(KEYLEN).toString("base64")].join("$");
+
 /**
  * Constant-time verification. Returns false — never throws — on a malformed
  * or missing hash, so an AniList-only account (password_hash NULL) simply

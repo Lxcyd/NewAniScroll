@@ -24,7 +24,7 @@ export default async function handler(
     res.setHeader("Cache-Control", "public, max-age=3600, s-maxage=3600");
     res.setHeader("Content-Type", "text/plain; charset=utf-8");
     res.status(200).send(content);
-  } catch (e: any) {
-    res.status(404).json({ error: "Changelog not found", detail: e?.message });
+  } catch {
+    res.status(404).json({ error: "Changelog not found" });
   }
 }

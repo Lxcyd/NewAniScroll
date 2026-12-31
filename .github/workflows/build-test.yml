@@ -122,6 +122,14 @@ jobs:
       - name: Profil, transport de la liste sans perte
         run: npx --yes tsx tools/checks/check-pack.ts
 
+      - name: Entrees piegees sur les routes publiques
+        # Echoue si un lecteur invente, une langue inconnue ou un contenu de salon
+        # libre passe de nouveau (cf. tools/checks/check-securite.ts).
+        run: npx --yes tsx tools/checks/check-securite.ts
+
+      - name: Un salon a deux, de bout en bout
+        run: npx --yes tsx tools/checks/check-salon.ts
+
       - name: Langue des fichiers frembed
         run: npx --yes tsx tools/checks/check-frembed-audio.ts
 
