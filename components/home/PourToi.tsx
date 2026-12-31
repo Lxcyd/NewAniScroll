@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { InformationCircleIcon } from "@heroicons/react/24/outline";
 import { PlayIcon } from "@heroicons/react/24/solid";
 import type { MaListe } from "@/lib/home/maListe";
+import { cardSrcSet, coverUrl } from "@/lib/images/cover";
 import { usePropositions, type Proposition } from "@/lib/home/propositions";
 import { duree } from "@/lib/home/temps";
 import { useTranslatedText } from "@/lib/i18n/useTranslatedText";
@@ -38,6 +39,7 @@ function Grande({ x, proche }: { x: Proposition; proche: boolean }) {
   const resume = useTranslatedText(p?.description);
   const total = p?.episodes && p.duration ? p.episodes * p.duration : 0;
   const fond = p && (p.bannerImage || p.coverImage?.extraLarge);
+  const affiche = a.coverImage ?? a.cover ?? p?.coverImage;
   const titre = source && pickTitle(source.title, pref);
   const raison = {
     suite: () => t("home.recoFini", { titre }),
@@ -52,6 +54,12 @@ function Grande({ x, proche }: { x: Proposition; proche: boolean }) {
         // eslint-disable-next-line @next/next/no-img-element
         <img className="as-reco-fond as-crossfade" src={fond} alt="" decoding="async" draggable={false} />
       )}
+      <Link href={animeHref(a.id, "info")} prefetch={false} draggable={false} className="as-reco-affiche" tabIndex={-1} aria-hidden style={{ backgroundColor: couleur(a) }}>
+        {images && affiche && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={coverUrl(affiche, "card") || ""} srcSet={cardSrcSet(affiche)} alt="" decoding="async" loading="lazy" draggable={false} />
+        )}
+      </Link>
       <div className="as-reco-texte">
         <small>{raison}</small>
         <h3>

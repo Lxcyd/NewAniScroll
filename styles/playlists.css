@@ -321,10 +321,16 @@
 
 /* ── Pour toi : une grande carte a la fois ── */
 .as-bloc { padding: 0 var(--as-bord); }
-.as-reco { position: relative; isolation: isolate; display: flex; flex-direction: column; justify-content: flex-end; gap: 14px; min-height: 430px; padding: 16px; border-radius: 16px; overflow: hidden; background: #191b21; }
+.as-reco { position: relative; isolation: isolate; display: grid; grid-template-columns: 110px minmax(0, 1fr); align-content: end; gap: 10px 14px; min-height: 430px; padding: 16px; border-radius: 16px; overflow: hidden; background: #191b21; }
 .as-reco-fond { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; }
 .as-reco::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(0deg, #0c0d10f2 12%, #0c0d10a6 48%, #0c0d1000 78%); }
-.as-reco-texte { display: grid; gap: 10px; }
+/* L'affiche a gauche du texte (Luc, 31/12/2026). Au telephone : a gauche de la raison et du titre seulement, le reste dessous. */
+.as-reco-affiche { grid-row: 1 / span 2; align-self: end; aspect-ratio: 230 / 325; border-radius: 10px; overflow: hidden; box-shadow: 0 6px 24px #000a; -webkit-touch-callout: none; }
+.as-reco-affiche > img { width: 100%; height: 100%; object-fit: cover; }
+.as-reco-texte { display: contents; }
+.as-reco-texte > :is(small, h3) { grid-column: 2; }
+.as-reco-texte > small { align-self: end; }
+.as-reco-texte > :is(p, .as-boutons) { grid-column: 1 / -1; }
 .as-reco-texte > small { font-size: 16px; color: #e2e2e8; }
 .as-reco-texte h3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font: 700 28px/1.1 Outfit, sans-serif; color: #fff; }
 .as-rg-une { scroll-snap-type: x mandatory; scroll-padding-inline: var(--as-bord); }
@@ -406,9 +412,11 @@
   .as-resume { -webkit-line-clamp: 3; }
   .as-reco .as-resume { min-height: 4.05em; }
   .as-rg-defile { gap: 18px; }
-  .as-reco { flex-direction: row; align-items: flex-end; justify-content: space-between; gap: 24px; min-height: 440px; padding: 32px; }
+  .as-reco { grid-template-columns: 220px minmax(0, 620px); align-items: end; gap: 28px; min-height: 440px; padding: 32px; }
   .as-reco::before { background: linear-gradient(90deg, #0c0d10eb, #0c0d1070 45%, #0c0d1000 70%), linear-gradient(0deg, #0c0d10d9, #0c0d1000 55%); }
-  .as-reco-texte { max-width: 620px; justify-items: start; gap: 12px; }
+  .as-reco-affiche { grid-row: 1; }
+  .as-reco-texte { display: grid; justify-items: start; gap: 12px; }
+  .as-reco-texte > * { grid-column: 1 !important; }
   .as-reco-texte h3 { font-size: clamp(32px, 3vw, 46px); }
   /* L'image va jusqu'aux deux bords et passe derriere le classement, un peu assombrie (Luc, 30/12/2026) ; seuls
      le haut et le bas se fondent dans la page. */
