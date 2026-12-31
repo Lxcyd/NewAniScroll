@@ -14,6 +14,7 @@ import {
   SettingsSubmenuRow,
 } from "./settingsRows";
 import { codeLangue, partageLangues } from "@/lib/watch/langueSousTitres";
+import { telecharge, useTelechargement } from "@/lib/telechargement/moteur";
 import MenuSousTitres, { pisteARallumer } from "./MenuSousTitres";
 import { PLAYER_DEFAULT_VOLUME, volumeDuTelephone } from "@/lib/prefs/playerVolumeDefault";
 import "@vidstack/react/player/styles/default/theme.css";
@@ -860,7 +861,8 @@ function CustomControls({
   compact,
   downloadUrl,
   downloadFilename,
-  downloadExt,
+  downloadLabel,
+  onDownload,
   sousTitres,
   castAvailable,
   castConnected,
@@ -868,9 +870,11 @@ function CustomControls({
 }: {
   /** Au doigt : telechargement et diffusion passent dans « Plus ». */
   compact: boolean;
-  downloadUrl: string;
+  /** Un flux deja en MP4 se telecharge par son adresse ; les autres par `onDownload`. */
+  downloadUrl: string | undefined;
   downloadFilename: string;
-  downloadExt: string;
+  downloadLabel: string;
+  onDownload: () => void;
   /** Le bouton des sous-titres, avec son menu. */
   sousTitres: React.ReactNode;
   castAvailable: boolean;
@@ -880,20 +884,29 @@ function CustomControls({
   const { t } = useTranslation();
   return (
     <>
-      {!compact && <a
-        href={downloadUrl}
-        download={downloadFilename}
-        data-bulle={
-          downloadExt === "m3u8"
-            ? t("player.downloadPlaylist")
-            : `${t("player.download")} ${downloadExt.toUpperCase()}`
-        }
-        aria-label={t("player.download")}
-        className={ICON_BTN_CLS}
-        style={ICON_BTN_STYLE}
-      >
-        <Icone name="download" className="vds-icon" />
-      </a>}
+      {!compact && (downloadUrl ? (
+        <a
+          href={downloadUrl}
+          download={downloadFilename}
+          data-bulle={downloadLabel}
+          aria-label={downloadLabel}
+          className={ICON_BTN_CLS}
+          style={ICON_BTN_STYLE}
+        >
+          <Icone name="download" className="vds-icon" />
+        </a>
+      ) : (
+        <button
+          type="button"
+          onClick={onDownload}
+          data-bulle={downloadLabel}
+          aria-label={downloadLabel}
+          className={ICON_BTN_CLS}
+          style={ICON_BTN_STYLE}
+        >
+          <Icone name="download" className="vds-icon" />
+        </button>
+      ))}
 
       {sousTitres}
 
@@ -2093,6 +2106,7 @@ export default function UniversalPlayer({
   }, []);
   // Index of the active text track in the subtitleTracks list. -1 = subtitles off.
   const [activeTrackIdx, setActiveTrackIdx] = useState(-1);
+  const dl = useTelechargement();
   // Last track index that was actually showing, so the subtitle shortcut can
   // toggle off → on WITHOUT changing the language (restores the same track).
   const lastShownTrackIdx = useRef(-1);
@@ -6613,45 +6627,13 @@ export default function UniversalPlayer({
     }
   }
 
-  // Download URL — same-origin endpoint that streams the actual video.
-  // For HLS, we use /api/v2/download-stream which fetches m3u8 + concatenates
-  // every segment into one .ts file (browser saves it as a single playable
-  // video, not a useless playlist file). For MP4, /api/v2/download streams
-  // the file directly.
+  /* TELECHARGER (31/12/2026). Un flux en morceaux devient un MP4 dans le navigateur
+     (lib/telechargement/moteur.ts), jamais sur nos serveurs. Un flux deja en MP4 garde un
+     lien : le Worker l'envoie en piece jointe. */
   const safeName = downloadName.replace(/[^\w.-]/g, "_") || "anime";
-  const refererParam = bestStream!.referer || streamData?.referer;
-  // The stream URL is the raw CDN URL now (the anime-proxy that used to wrap
-  // some of these was retired), so it's used as-is for the download.
-  const innerUrl = bestStream!.url;
-  // Output extension:
-  //   - MP4 streams download as .mp4 directly (single binary file)
-  //   - HLS streams download as .m3u8 playlists (no server-side concat —
-  //     keeps every byte of segment data off Vercel; user opens the file
-  //     in VLC / mpv / yt-dlp / ffmpeg which then pulls segments directly
-  //     from Cloudflare). See worker/src/index.js for the download mode.
-  const ext = isM3U8 ? "m3u8" : "mp4";
-  // Download endpoint: when NEXT_PUBLIC_PROXY_BASE is configured we route
-  // downloads through the Cloudflare Worker (unmetered bandwidth, free).
-  // Otherwise we fall back to the in-tree Vercel endpoints — these still
-  // work but eat Fast Origin Transfer like before.
-  const proxyConfigured = PROXY_BASE !== "/api/v2/proxy/m3u8";
-  // A merged split episode is already a local blob playlist whose segment URIs
-  // are absolute CDN URLs, so the blob IS the download: handing it to the
-  // Worker instead would ask it to fetch a blob: URL that only exists in this
-  // tab. Opened in VLC/mpv/ffmpeg it plays the whole episode, both parts.
-  const downloadUrl = bestStream!.localFile
-    ? innerUrl
-    : proxyConfigured
-    ? `${PROXY_BASE}?url=${encodeURIComponent(innerUrl)}` +
-      `&dl=1&filename=${encodeURIComponent(safeName + "." + ext)}` +
-      (refererParam ? `&referer=${encodeURIComponent(refererParam)}` : "")
-    : isM3U8
-      ? `/api/v2/download-stream?url=${encodeURIComponent(innerUrl)}` +
-        `&filename=${encodeURIComponent(safeName + ".ts")}` +
-        (refererParam ? `&referer=${encodeURIComponent(refererParam)}` : "")
-      : `/api/v2/download?url=${encodeURIComponent(innerUrl)}` +
-        `&filename=${encodeURIComponent(safeName + ".mp4")}` +
-        (refererParam ? `&referer=${encodeURIComponent(refererParam)}` : "");
+  const mp4Url = isM3U8 || bestStream!.localFile
+    ? undefined
+    : `${proxied(bestStream!.url, bestStream!.referer || streamData?.referer)}&dl=1&filename=${encodeURIComponent(`${safeName}.mp4`)}`;
 
   // Identity-stable for the same reason as playerSrc: a fresh array each render
   // makes the <Track> children reconcile, and Vidstack tears down / re-adds text
@@ -6717,6 +6699,27 @@ export default function UniversalPlayer({
     : serverLang === "vo"
     ? "hard"
     : "soft";
+
+  const dlLabel = dl.actif ? t("player.dlEnCours", { n: dl.pourcent }) : t("player.dlMp4");
+  const lanceTelechargement = () => {
+    const piste = activeTrackIdx >= 0 ? subtitleTracks[activeTrackIdx] : null;
+    void telecharge({
+      aniId: aniListId ?? null,
+      episode: episodeNumber ?? null,
+      // Le doublage choisi dans le menu d'AniZone compte, pas seulement le chip.
+      serveur: nativeM ? (nativeLang === "fr" ? "anizone" : "anizone-vo") : serverId || "megaplay",
+      nom: safeName,
+      flux: bestStream!.noCors
+        ? null
+        : {
+            url: src,
+            direct: bestStream!.directUrl === true || !!bestStream!.localFile,
+            langue: bestStream!.audioLang || (serverLang === "vf" ? "fr" : "ja"),
+            texte: piste && { src: piste.src, langue: piste.language, nom: piste.label },
+          },
+      t,
+    });
+  };
 
   // The subtitles button/shortcut: on a soft-sub server open the track menu;
   // on a hard-sub or dub server there's nothing to toggle, so explain why with a
@@ -7394,9 +7397,10 @@ export default function UniversalPlayer({
         {!isSmallLayout && controlsHostAttached && controlsHostRef.current && createPortal(
           <CustomControls
             compact={isTouch}
-            downloadUrl={downloadUrl}
-            downloadFilename={`${safeName}.${ext}`}
-            downloadExt={ext}
+            downloadUrl={mp4Url}
+            downloadFilename={`${safeName}.mp4`}
+            downloadLabel={dlLabel}
+            onDownload={lanceTelechargement}
             /* Seulement sur un lecteur a sous-titres separes : graves dans l'image (VOSTFR) ou VF,
                il n'y a rien a regler ; le raccourci clavier l'explique. */
             sousTitres={
@@ -7565,13 +7569,10 @@ export default function UniversalPlayer({
                   icon="rotate"
                 />
                 <SettingsActionRow
-                  label={
-                    ext === "m3u8"
-                      ? t("player.downloadM3u8")
-                      : `${t("player.download")} ${ext.toUpperCase()}`
-                  }
-                  href={downloadUrl}
-                  downloadFilename={`${safeName}.${ext}`}
+                  label={dlLabel}
+                  href={mp4Url}
+                  downloadFilename={`${safeName}.mp4`}
+                  onClick={lanceTelechargement}
                   icon="download"
                 />
           </>
@@ -7606,13 +7607,10 @@ export default function UniversalPlayer({
             {isSmallLayout && !touchUi && (
               <>
                 <SettingsActionRow
-                  label={
-                    ext === "m3u8"
-                      ? t("player.downloadM3u8")
-                      : `${t("player.download")} ${ext.toUpperCase()}`
-                  }
-                  href={downloadUrl}
-                  downloadFilename={`${safeName}.${ext}`}
+                  label={dlLabel}
+                  href={mp4Url}
+                  downloadFilename={`${safeName}.mp4`}
+                  onClick={lanceTelechargement}
                   icon="download"
                 />
                 {subMode === "soft" && subtitleTracks.length > 0 && (

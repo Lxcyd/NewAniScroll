@@ -6,6 +6,17 @@ megaplay, vidmoly...).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 31/12/2026 (5) - Telecharger : un vrai MP4, plus une playlist
+
+- Le bouton donnait un `.m3u8` (tous les lecteurs sont en HLS) : illisible hors de VLC, perime avec ses jetons.
+- **Le navigateur assemble le MP4** (`lib/telechargement/`, Mediabunny) : paquets recopies, aucun reencodage, dans un Worker, ecrits au
+  fur et a mesure sur le disque. Chrome PC : « Enregistrer sous » ; ailleurs : fichier temporaire (OPFS) puis telechargement ordinaire.
+- **Un morceau perdu apres trois essais arrete tout** : jamais de film troue. Quatre morceaux d'avance (megaplay bride chaque connexion),
+  sans les `nx` du Worker, qui auraient tout demande deux fois.
+- **AniZone** : CORS fixe sur anizone.st quelle que soit l'origine, 403 pour nos serveurs. L'episode vient d'un autre lecteur (`trouveFlux`).
+- **Sous-titres en `tx3g`** (`texteMp4.ts`), ajoutes apres le film : le WebVTT de Mediabunny est inconnu de ffmpeg et de mpv.
+- `pages/api/v2/download-stream.js` supprime (il passait la video par Vercel). Test : `tools/browser-check/telecharger.mjs`.
+
 ## 31/12/2026 (4) - AniZone revient sur anizone.st
 
 - `anizone.to` suspendu le 30/12. `anizone.st` est le vrai site : meme fichier video qu'en base, et leur CDN n'autorise plus que lui (CORS).

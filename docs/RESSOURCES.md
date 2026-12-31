@@ -340,6 +340,7 @@ jamais par l'iframe.
 | [Shaka Player](https://github.com/shaka-project/shaka-player) | DASH + HLS, DRM |
 | [JASSUB](https://github.com/ThaUnknown/jassub) / [SubtitlesOctopus](https://github.com/libass/JavascriptSubtitlesOctopus) | Rendu ASS (libass en WASM) — sous-titres de fansub avec styles |
 | [Anime4K](https://github.com/bloc97/Anime4K) | Upscale temps reel (shaders, existe en WebGPU) |
+| [Mediabunny](https://mediabunny.dev) | Lit du HLS et écrit du MP4 dans le navigateur, sans réencoder (MPL-2.0, sans dépendance). Utilisé pour télécharger un épisode (`lib/telechargement/`, 31/12/2026). Piège : ses sous-titres MP4 sont en WebVTT, que ffmpeg et mpv ne lisent pas ; on écrit la piste `tx3g` nous-mêmes |
 | [ffmpeg](https://ffmpeg.org), [MKVToolNix](https://mkvtoolnix.download) | Extraction pistes/chapitres |
 | [BtbN FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds/releases) | ffmpeg Linux complet (muxer chromaprint, absent du paquet Arch), avec `checksums.sha256` — utilise par pc_anizone.sh |
 | [yt-dlp](https://github.com/yt-dlp/yt-dlp), [streamlink](https://streamlink.github.io) | Recuperation de flux |
