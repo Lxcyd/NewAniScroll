@@ -87,6 +87,10 @@ for n, p in zip(N, P):
     else: cat.insert(max(i for i, c in enumerate(cat) if c["famille"] == n["famille"]) + 1, n)
     cont["listes"][n["cle"]] = p["animes"]
 cont["animes"].update(A)
+# les univers se rangent selon ordre-univers.json (les plus connus d'abord) ; un nouveau, absent de la liste, va a la fin
+rang = {k: i for i, k in enumerate(json.load(open(f"{ICI}/ordre-univers.json")))}
+suite = iter(sorted((c for c in cat if c["famille"] == "univers"), key=lambda c: rang.get(c["cle"], len(rang))))
+cat = [next(suite) if c["famille"] == "univers" else c for c in cat]
 assert len({c["slug"] for c in cat}) == len(cat), "deux playlists ont la meme adresse"
 json.dump(cat, open(f"{LIB}/catalogue.json", "w"), ensure_ascii=False, indent=0)
 json.dump(cont, open(f"{LIB}/contenu.json", "w"), ensure_ascii=False, separators=(",", ":"))

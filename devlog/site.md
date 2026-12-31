@@ -15,6 +15,10 @@ hors ligne. Aucune exception.
 - **`Isole`** autour des fenetres, bandeaux et apercus de `_app` : s'ils plantent, la page reste. Une page qui plante etait
   deja reprise par `_error`, maintenant traduit.
 
+## 31/12/2026 (5) - Univers rangés par popularité
+
+- Les 130 univers vont du plus connu au moins connu : popularité AniList, corrigée à la main pour ce qu'elle sous-estime en France (Dragon Ball, Pokémon, Conan, Saint Seiya, Captain Tsubasa), et les séries proches côte à côte. L'ordre est dans `tools/playlists/ordre-univers.json`, appliqué par `ajoute.py`.
+
 ## 31/12/2026 (4) - Univers : les séries courtes reviennent, 41 très connus de plus
 
 - **Luc revient sur la règle du (3)** : une série courte a sa place, du moment qu'elle est très connue et qu'elle a plusieurs saisons. `check-playlists` accepte donc un univers dès 2 titres (5 pour les autres familles).

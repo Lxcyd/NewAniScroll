@@ -627,39 +627,6 @@
 }
 },
 {
-"cle": "bleach",
-"slug": "bleach",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Bleach",
-"en": "Bleach"
-},
-"phrase": {
-"fr": "La série d’origine puis la guerre de mille ans.",
-"en": "The original series, then the Thousand-Year Blood War."
-},
-"titre": {
-"fr": [
-"n/bleach.webp",
-4.494,
-75.85,
-1.52,
--2.43
-],
-"en": [
-"n/bleach.webp",
-4.494,
-75.85,
-1.52,
--2.43
-]
-}
-},
-{
 "cle": "aot",
 "slug": "attack-on-titan",
 "famille": "univers",
@@ -759,6 +726,39 @@
 }
 },
 {
+"cle": "bleach",
+"slug": "bleach",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Bleach",
+"en": "Bleach"
+},
+"phrase": {
+"fr": "La série d’origine puis la guerre de mille ans.",
+"en": "The original series, then the Thousand-Year Blood War."
+},
+"titre": {
+"fr": [
+"n/bleach.webp",
+4.494,
+75.85,
+1.52,
+-2.43
+],
+"en": [
+"n/bleach.webp",
+4.494,
+75.85,
+1.52,
+-2.43
+]
+}
+},
+{
 "cle": "mha",
 "slug": "my-hero-academia",
 "famille": "univers",
@@ -790,238 +790,6 @@
 -12.38
 ]
 }
-},
-{
-"cle": "fate",
-"slug": "fate",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Fate",
-"en": "Fate"
-},
-"phrase": {
-"fr": "Sept mages, sept héros, une seule coupe.",
-"en": "Seven mages, seven heroes, one grail."
-},
-"titre": {
-"fr": [
-"n/fate.webp",
-1.263,
-39.16,
-0.63,
-0.98
-],
-"en": [
-"n/fate.webp",
-1.263,
-39.16,
-0.63,
-0.98
-]
-}
-},
-{
-"cle": "gundam",
-"slug": "gundam",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Gundam",
-"en": "Gundam"
-},
-"phrase": {
-"fr": "Plus de quarante ans de robots géants.",
-"en": "Over forty years of giant robots."
-},
-"titre": {
-"fr": [
-"n/gundam.webp",
-4.459,
-75.54,
-5.23,
--13.65
-],
-"en": [
-"n/gundam.webp",
-4.459,
-75.54,
-5.23,
--13.65
-]
-}
-},
-{
-"cle": "eva",
-"slug": "evangelion",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Evangelion",
-"en": "Evangelion"
-},
-"phrase": {
-"fr": "La série, puis les films.",
-"en": "The series, then the films."
-},
-"titre": {
-"fr": [
-"n/eva.webp",
-3.347,
-65.46,
-3.99,
--5.58
-],
-"en": [
-"n/eva.webp",
-3.347,
-65.46,
-3.99,
--5.58
-]
-}
-},
-{
-"cle": "pokemon",
-"slug": "pokemon",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Pokémon",
-"en": "Pokémon"
-},
-"phrase": {
-"fr": "Les séries et les films depuis 1997.",
-"en": "The series and films since 1997."
-},
-"titre": {
-"fr": [
-"n/pokemon.webp",
-2.721,
-59.02,
--0.6,
--2.94
-],
-"en": [
-"n/pokemon.webp",
-2.721,
-59.02,
--0.6,
--2.94
-]
-}
-},
-{
-"cle": "jojo",
-"slug": "jojos-bizarre-adventure",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "JoJo’s Bizarre Adventure",
-"en": "JoJo’s Bizarre Adventure"
-},
-"phrase": {
-"fr": "Une famille, une époque par saison.",
-"en": "One family, one era per season."
-},
-"titre": {
-"fr": [
-"n/jojo.webp",
-1.79,
-47.87,
--5.99,
-1.46
-],
-"en": [
-"n/jojo.webp",
-1.79,
-47.87,
--5.99,
-1.46
-]
-}
-},
-{
-"cle": "monogatari",
-"slug": "monogatari",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Monogatari",
-"en": "Monogatari"
-},
-"phrase": {
-"fr": "Des monstres et beaucoup de mots.",
-"en": "Monsters, and a lot of words."
-},
-"titre": {
-"fr": [
-"n/monogatari.webp",
-3.605,
-67.93,
--0.98,
--5.79
-],
-"en": [
-"n/monogatari.webp",
-3.605,
-67.93,
--0.98,
--5.79
-]
-}
-},
-{
-"cle": "blackclover",
-"slug": "black-clover",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Black Clover",
-"en": "Black Clover"
-},
-"phrase": {
-"fr": "Asta, Yuno et la course au titre d’Empereur-Mage.",
-"en": "Asta, Yuno and the race to become Wizard King."
-},
-"titre": {
-"fr": [
-"n/blackclover.webp",
-5.755,
-78,
-4.12,
--3.03
-],
-"en": [
-"n/blackclover.webp",
-5.755,
-78,
-4.12,
--3.03
-]
-},
-"v": "2b4e38"
 },
 {
 "cle": "hxh",
@@ -1058,38 +826,38 @@
 "v": "de1951"
 },
 {
-"cle": "fairytail",
-"slug": "fairy-tail",
+"cle": "fma",
+"slug": "fullmetal-alchemist",
 "famille": "univers",
 "cadre": [
 50,
 30
 ],
 "nom": {
-"fr": "Fairy Tail",
-"en": "Fairy Tail"
+"fr": "Fullmetal Alchemist",
+"en": "Fullmetal Alchemist"
 },
 "phrase": {
-"fr": "La guilde la plus bruyante de Fiore, jusqu’à la quête de cent ans.",
-"en": "The loudest guild in Fiore, up to the 100 Years Quest."
+"fr": "Les deux séries des frères Elric et leurs films.",
+"en": "Both Elric brothers series and their films."
 },
 "titre": {
 "fr": [
-"n/fairytail.webp",
-2.847,
-60.37,
-1.85,
--3.0
+"n/fma.webp",
+1.855,
+48.72,
+0.32,
+3.96
 ],
 "en": [
-"n/fairytail.webp",
-2.847,
-60.37,
-1.85,
--3.0
+"n/fma.webp",
+1.855,
+48.72,
+0.32,
+3.96
 ]
 },
-"v": "5c2bfb"
+"v": "056bc2"
 },
 {
 "cle": "opm",
@@ -1160,40 +928,6 @@
 "v": "f248ef"
 },
 {
-"cle": "fma",
-"slug": "fullmetal-alchemist",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Fullmetal Alchemist",
-"en": "Fullmetal Alchemist"
-},
-"phrase": {
-"fr": "Les deux séries des frères Elric et leurs films.",
-"en": "Both Elric brothers series and their films."
-},
-"titre": {
-"fr": [
-"n/fma.webp",
-1.855,
-48.72,
-0.32,
-3.96
-],
-"en": [
-"n/fma.webp",
-1.855,
-48.72,
-0.32,
-3.96
-]
-},
-"v": "056bc2"
-},
-{
 "cle": "sao",
 "slug": "sword-art-online",
 "famille": "univers",
@@ -1228,38 +962,70 @@
 "v": "f33d34"
 },
 {
-"cle": "rezero",
-"slug": "re-zero",
+"cle": "pokemon",
+"slug": "pokemon",
 "famille": "univers",
 "cadre": [
 50,
 30
 ],
 "nom": {
-"fr": "Re:Zero",
-"en": "Re:Zero"
+"fr": "Pokémon",
+"en": "Pokémon"
 },
 "phrase": {
-"fr": "Subaru meurt, revient et recommence.",
-"en": "Subaru dies, comes back and starts over."
+"fr": "Les séries et les films depuis 1997.",
+"en": "The series and films since 1997."
 },
 "titre": {
 "fr": [
-"n/rezero.webp",
-3.215,
-64.15,
--0.15,
-1.41
+"n/pokemon.webp",
+2.721,
+59.02,
+-0.6,
+-2.94
 ],
 "en": [
-"n/rezero.webp",
-3.215,
-64.15,
--0.15,
-1.41
+"n/pokemon.webp",
+2.721,
+59.02,
+-0.6,
+-2.94
 ]
+}
 },
-"v": "9ffb0e"
+{
+"cle": "jojo",
+"slug": "jojos-bizarre-adventure",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "JoJo’s Bizarre Adventure",
+"en": "JoJo’s Bizarre Adventure"
+},
+"phrase": {
+"fr": "Une famille, une époque par saison.",
+"en": "One family, one era per season."
+},
+"titre": {
+"fr": [
+"n/jojo.webp",
+1.79,
+47.87,
+-5.99,
+1.46
+],
+"en": [
+"n/jojo.webp",
+1.79,
+47.87,
+-5.99,
+1.46
+]
+}
 },
 {
 "cle": "haikyu",
@@ -1296,6 +1062,74 @@
 "v": "7d54fb"
 },
 {
+"cle": "fairytail",
+"slug": "fairy-tail",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Fairy Tail",
+"en": "Fairy Tail"
+},
+"phrase": {
+"fr": "La guilde la plus bruyante de Fiore, jusqu’à la quête de cent ans.",
+"en": "The loudest guild in Fiore, up to the 100 Years Quest."
+},
+"titre": {
+"fr": [
+"n/fairytail.webp",
+2.847,
+60.37,
+1.85,
+-3.0
+],
+"en": [
+"n/fairytail.webp",
+2.847,
+60.37,
+1.85,
+-3.0
+]
+},
+"v": "5c2bfb"
+},
+{
+"cle": "blackclover",
+"slug": "black-clover",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Black Clover",
+"en": "Black Clover"
+},
+"phrase": {
+"fr": "Asta, Yuno et la course au titre d’Empereur-Mage.",
+"en": "Asta, Yuno and the race to become Wizard King."
+},
+"titre": {
+"fr": [
+"n/blackclover.webp",
+5.755,
+78,
+4.12,
+-3.03
+],
+"en": [
+"n/blackclover.webp",
+5.755,
+78,
+4.12,
+-3.03
+]
+},
+"v": "2b4e38"
+},
+{
 "cle": "nanatsu",
 "slug": "the-seven-deadly-sins",
 "famille": "univers",
@@ -1328,40 +1162,6 @@
 ]
 },
 "v": "a4bfb8"
-},
-{
-"cle": "geass",
-"slug": "code-geass",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Code Geass",
-"en": "Code Geass"
-},
-"phrase": {
-"fr": "Lelouch, puis Akito et Rozé.",
-"en": "Lelouch, then Akito and Rozé."
-},
-"titre": {
-"fr": [
-"n/geass.webp",
-3.571,
-67.61,
-1.04,
-0.15
-],
-"en": [
-"n/geass.webp",
-3.571,
-67.61,
-1.04,
-0.15
-]
-},
-"v": "b615ae"
 },
 {
 "cle": "spy",
@@ -1398,2148 +1198,6 @@
 "v": "0a97d9"
 },
 {
-"cle": "drstone",
-"slug": "dr-stone",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Dr. Stone",
-"en": "Dr. Stone"
-},
-"phrase": {
-"fr": "Rebâtir le monde par la science, saison après saison.",
-"en": "Rebuilding the world with science, season after season."
-},
-"titre": {
-"fr": [
-"n/drstone.webp",
-3.81,
-69.83,
--1.58,
--1.06
-],
-"en": [
-"n/drstone.webp",
-3.81,
-69.83,
--1.58,
--1.06
-]
-},
-"v": "8abb90"
-},
-{
-"cle": "slime",
-"slug": "that-time-i-got-reincarnated-as-a-slime",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Moi, quand je me réincarne en Slime",
-"en": "That Time I Got Reincarnated as a Slime"
-},
-"phrase": {
-"fr": "Limule bâtit sa nation : les saisons, les OVA et les films.",
-"en": "Rimuru builds a nation: the seasons, OVAs and films."
-},
-"titre": {
-"fr": [
-"n/slime.webp",
-1.003,
-31.1,
-0.34,
-0.24
-],
-"en": [
-"n/slime.en.webp",
-1.0,
-31.0,
-0.06,
--0.05
-]
-},
-"v": "1e2a29"
-},
-{
-"cle": "konosuba",
-"slug": "konosuba",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "KonoSuba",
-"en": "KonoSuba"
-},
-"phrase": {
-"fr": "La pire équipe d’aventuriers, et Megumin en solo.",
-"en": "The worst party of adventurers, and Megumin on her own."
-},
-"titre": {
-"fr": [
-"n/konosuba.webp",
-4.706,
-77.61,
--1.08,
-0.09
-],
-"en": [
-"n/konosuba.webp",
-4.706,
-77.61,
--1.08,
-0.09
-]
-},
-"v": "eabd86"
-},
-{
-"cle": "gintama",
-"slug": "gintama",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Gintama",
-"en": "Gintama"
-},
-"phrase": {
-"fr": "Des extraterrestres, des samouraïs et n’importe quoi.",
-"en": "Aliens, samurai and utter nonsense."
-},
-"titre": {
-"fr": [
-"n/gintama.webp",
-1.393,
-42.22,
-0.98,
--1.1
-],
-"en": [
-"n/gintama.webp",
-1.393,
-42.22,
-0.98,
--1.1
-]
-},
-"v": "d79997"
-},
-{
-"cle": "overlord",
-"slug": "overlord",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Overlord",
-"en": "Overlord"
-},
-"phrase": {
-"fr": "Ainz et la Grande Tombe de Nazarick.",
-"en": "Ainz and the Great Tomb of Nazarick."
-},
-"titre": {
-"fr": [
-"n/overlord.webp",
-5.405,
-78,
--0.94,
--0.01
-],
-"en": [
-"n/overlord.webp",
-5.405,
-78,
--0.94,
--0.01
-]
-},
-"v": "c07cc0"
-},
-{
-"cle": "blueexorcist",
-"slug": "blue-exorcist",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Blue Exorcist",
-"en": "Blue Exorcist"
-},
-"phrase": {
-"fr": "Le fils de Satan contre les démons.",
-"en": "The son of Satan against the demons."
-},
-"titre": {
-"fr": [
-"n/blueexorcist.webp",
-2.556,
-57.2,
-5.2,
--4.27
-],
-"en": [
-"n/blueexorcist.webp",
-2.556,
-57.2,
-5.2,
--4.27
-]
-},
-"v": "b22355"
-},
-{
-"cle": "conan",
-"slug": "detective-conan",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Détective Conan",
-"en": "Detective Conan"
-},
-"phrase": {
-"fr": "La série et ses films, une seule vérité.",
-"en": "The series and its films, one single truth."
-},
-"titre": {
-"fr": [
-"n/conan.webp",
-3.226,
-64.26,
-0.82,
--4.08
-],
-"en": [
-"n/conan.webp",
-3.226,
-64.26,
-0.82,
--4.08
-]
-},
-"v": "e62dcf"
-},
-{
-"cle": "sailormoon",
-"slug": "sailor-moon",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Sailor Moon",
-"en": "Sailor Moon"
-},
-"phrase": {
-"fr": "La série des années 90, Crystal et les films.",
-"en": "The 90s series, Crystal and the films."
-},
-"titre": {
-"fr": [
-"n/sailormoon.webp",
-3.162,
-63.62,
-2.87,
--6.42
-],
-"en": [
-"n/sailormoon.webp",
-3.162,
-63.62,
-2.87,
--6.42
-]
-},
-"v": "3918e5"
-},
-{
-"cle": "steinsgate",
-"slug": "steins-gate",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Steins;Gate",
-"en": "Steins;Gate"
-},
-"phrase": {
-"fr": "Un micro-ondes, des SMS vers le passé et le prix à payer.",
-"en": "A microwave, texts to the past and the price to pay."
-},
-"titre": {
-"fr": [
-"n/steinsgate.webp",
-4.852,
-78,
--2.93,
--7.84
-],
-"en": [
-"n/steinsgate.webp",
-4.852,
-78,
--2.93,
--7.84
-]
-},
-"v": "28af27"
-},
-{
-"cle": "kaguya",
-"slug": "kaguya-sama-love-is-war",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Kaguya-sama: Love Is War",
-"en": "Kaguya-sama: Love Is War"
-},
-"phrase": {
-"fr": "Deux génies amoureux, et aucun ne veut l’avouer.",
-"en": "Two geniuses in love, and neither will admit it."
-},
-"titre": {
-"fr": [
-"n/kaguya.webp",
-6.667,
-78,
-0.7,
--10.38
-],
-"en": [
-"n/kaguya.webp",
-6.667,
-78,
-0.7,
--10.38
-]
-},
-"v": "70de9c"
-},
-{
-"cle": "tokyorev",
-"slug": "tokyo-revengers",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Tokyo Revengers",
-"en": "Tokyo Revengers"
-},
-"phrase": {
-"fr": "Takemichi remonte le temps pour sauver le Toman.",
-"en": "Takemichi goes back in time to save Toman."
-},
-"titre": {
-"fr": [
-"n/tokyorev.webp",
-2.469,
-56.22,
--0.55,
--0.67
-],
-"en": [
-"n/tokyorev.webp",
-2.469,
-56.22,
--0.55,
--0.67
-]
-},
-"v": "155581"
-},
-{
-"cle": "mushoku",
-"slug": "mushoku-tensei",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Mushoku Tensei",
-"en": "Mushoku Tensei"
-},
-"phrase": {
-"fr": "La seconde vie de Rudeus, de l’enfance à l’âge adulte.",
-"en": "Rudeus’s second life, from childhood to adulthood."
-},
-"titre": {
-"fr": [
-"n/mushoku.webp",
-1.881,
-49.07,
-1.16,
-2.55
-],
-"en": [
-"n/mushoku.webp",
-1.881,
-49.07,
-1.16,
-2.55
-]
-},
-"v": "a171a0"
-},
-{
-"cle": "assclass",
-"slug": "assassination-classroom",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Assassination Classroom",
-"en": "Assassination Classroom"
-},
-"phrase": {
-"fr": "La classe E doit tuer son professeur, le meilleur qu’elle ait eu.",
-"en": "Class E must kill its teacher, the best it ever had."
-},
-"titre": {
-"fr": [
-"n/assclass.webp",
-5.833,
-78,
--2.24,
-12.96
-],
-"en": [
-"n/assclass.webp",
-5.833,
-78,
--2.24,
-12.96
-]
-},
-"v": "7c0649"
-},
-{
-"cle": "foodwars",
-"slug": "food-wars",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Food Wars!",
-"en": "Food Wars!"
-},
-"phrase": {
-"fr": "Soma contre toute l’académie Totsuki, un plat à la fois.",
-"en": "Soma against all of Totsuki Academy, one dish at a time."
-},
-"titre": {
-"fr": [
-"n/foodwars.webp",
-3.509,
-67.02,
-3.7,
--9.17
-],
-"en": [
-"n/foodwars.webp",
-3.509,
-67.02,
-3.7,
--9.17
-]
-},
-"v": "cf5bc1"
-},
-{
-"cle": "noragami",
-"slug": "noragami",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Noragami",
-"en": "Noragami"
-},
-"phrase": {
-"fr": "Yato, dieu sans temple, prêt à tout pour cinq yens.",
-"en": "Yato, a god without a shrine, ready to do anything for five yen."
-},
-"titre": {
-"fr": [
-"n/noragami.webp",
-8.648,
-78,
--1.43,
--2.31
-],
-"en": [
-"n/noragami.webp",
-8.648,
-78,
--1.43,
--2.31
-]
-},
-"v": "793dae"
-},
-{
-"cle": "fireforce",
-"slug": "fire-force",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Fire Force",
-"en": "Fire Force"
-},
-"phrase": {
-"fr": "La 8e brigade contre les Torches humaines.",
-"en": "Company 8 against the Infernals."
-},
-"titre": {
-"fr": [
-"n/fireforce.webp",
-2.564,
-57.29,
--1.45,
--3.26
-],
-"en": [
-"n/fireforce.webp",
-2.564,
-57.29,
--1.45,
--3.26
-]
-},
-"v": "90adfb"
-},
-{
-"cle": "bungo",
-"slug": "bungo-stray-dogs",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Bungo Stray Dogs",
-"en": "Bungo Stray Dogs"
-},
-"phrase": {
-"fr": "Des détectives aux pouvoirs d’écrivains contre la mafia portuaire.",
-"en": "Detectives with literary powers against the Port Mafia."
-},
-"titre": {
-"fr": [
-"n/bungo.webp",
-2.667,
-58.42,
--0.6,
-2.45
-],
-"en": [
-"n/bungo.webp",
-2.667,
-58.42,
--0.6,
-2.45
-]
-},
-"v": "439222"
-},
-{
-"cle": "danmachi",
-"slug": "danmachi",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "DanMachi",
-"en": "DanMachi"
-},
-"phrase": {
-"fr": "Bell, Hestia et le Donjon, plus Sword Oratoria et le film.",
-"en": "Bell, Hestia and the Dungeon, plus Sword Oratoria and the film."
-},
-"titre": {
-"fr": [
-"n/danmachi.webp",
-4.232,
-73.6,
-1.96,
-1.83
-],
-"en": [
-"n/danmachi.en.webp",
-4.232,
-73.6,
-2.82,
-5.75
-]
-},
-"v": "85397a"
-},
-{
-"cle": "abyss",
-"slug": "made-in-abyss",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Made in Abyss",
-"en": "Made in Abyss"
-},
-"phrase": {
-"fr": "Riko et Reg descendent, et personne ne remonte indemne.",
-"en": "Riko and Reg go down, and no one comes back unharmed."
-},
-"titre": {
-"fr": [
-"n/abyss.webp",
-3.756,
-69.34,
--0.28,
-1.73
-],
-"en": [
-"n/abyss.webp",
-3.756,
-69.34,
--0.28,
-1.73
-]
-},
-"v": "6215b5"
-},
-{
-"cle": "oregairu",
-"slug": "my-teen-romantic-comedy-snafu",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "My Teen Romantic Comedy SNAFU",
-"en": "My Teen Romantic Comedy SNAFU"
-},
-"phrase": {
-"fr": "Hachiman, Yukino et Yui au club des volontaires.",
-"en": "Hachiman, Yukino and Yui in the Service Club."
-},
-"titre": {
-"fr": [
-"n/oregairu.webp",
-1.879,
-49.04,
-2.58,
--0.21
-],
-"en": [
-"n/oregairu.webp",
-1.879,
-49.04,
-2.58,
--0.21
-]
-},
-"v": "9c1690"
-},
-{
-"cle": "aobuta",
-"slug": "rascal-does-not-dream",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Rascal Does Not Dream",
-"en": "Rascal Does Not Dream"
-},
-"phrase": {
-"fr": "Sakuta, Mai et le syndrome de l’adolescence : la série et les films.",
-"en": "Sakuta, Mai and Adolescence Syndrome: the series and the films."
-},
-"titre": {
-"fr": [
-"n/aobuta.webp",
-4.571,
-76.49,
-0.19,
-4.4
-],
-"en": [
-"n/aobuta.webp",
-4.571,
-76.49,
-0.19,
-4.4
-]
-},
-"v": "00f22a"
-},
-{
-"cle": "kuroko",
-"slug": "kurokos-basket",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Kuroko’s Basket",
-"en": "Kuroko’s Basket"
-},
-"phrase": {
-"fr": "Seirin contre la Génération Miracle.",
-"en": "Seirin against the Generation of Miracles."
-},
-"titre": {
-"fr": [
-"n/kuroko.webp",
-2.867,
-60.58,
-3.61,
--5.71
-],
-"en": [
-"n/kuroko.webp",
-2.867,
-60.58,
-3.61,
--5.71
-]
-},
-"v": "820cb4"
-},
-{
-"cle": "psychopass",
-"slug": "psycho-pass",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Psycho-Pass",
-"en": "Psycho-Pass"
-},
-"phrase": {
-"fr": "Le système Sibyl juge les crimes avant qu’ils n’arrivent.",
-"en": "The Sibyl System judges crimes before they happen."
-},
-"titre": {
-"fr": [
-"n/psychopass.webp",
-11.268,
-78,
-0.18,
--0.15
-],
-"en": [
-"n/psychopass.webp",
-11.268,
-78,
-0.18,
--0.15
-]
-},
-"v": "6e5bc5"
-},
-{
-"cle": "kon",
-"slug": "k-on",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "K-ON!",
-"en": "K-ON!"
-},
-"phrase": {
-"fr": "Du thé, des gâteaux et un peu de musique.",
-"en": "Tea, cakes and a little music."
-},
-"titre": {
-"fr": [
-"n/kon.webp",
-2.174,
-52.75,
-1.65,
--12.78
-],
-"en": [
-"n/kon.webp",
-2.174,
-52.75,
-1.65,
--12.78
-]
-},
-"v": "7ed22e"
-},
-{
-"cle": "clannad",
-"slug": "clannad",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Clannad",
-"en": "Clannad"
-},
-"phrase": {
-"fr": "Tomoya et Nagisa, jusqu’à After Story.",
-"en": "Tomoya and Nagisa, all the way to After Story."
-},
-"titre": {
-"fr": [
-"n/clannad.webp",
-6.78,
-78,
--3.39,
--1.1
-],
-"en": [
-"n/clannad.webp",
-6.78,
-78,
--3.39,
--1.1
-]
-},
-"v": "85d20b"
-},
-{
-"cle": "kanokari",
-"slug": "rent-a-girlfriend",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Rent-a-Girlfriend",
-"en": "Rent-a-Girlfriend"
-},
-"phrase": {
-"fr": "Kazuya loue une petite amie, et tout se complique.",
-"en": "Kazuya rents a girlfriend, and it all gets complicated."
-},
-"titre": {
-"fr": [
-"n/kanokari.webp",
-2.254,
-53.71,
-7.95,
--4.62
-],
-"en": [
-"n/kanokari.webp",
-2.254,
-53.71,
-7.95,
--4.62
-]
-},
-"v": "d43759"
-},
-{
-"cle": "madoka",
-"slug": "puella-magi-madoka-magica",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Puella Magi Madoka Magica",
-"en": "Puella Magi Madoka Magica"
-},
-"phrase": {
-"fr": "La série, les films et Magia Record.",
-"en": "The series, the films and Magia Record."
-},
-"titre": {
-"fr": [
-"n/madoka.webp",
-6.57,
-78,
-0.8,
--9.48
-],
-"en": [
-"n/madoka.webp",
-6.57,
-78,
-0.8,
--9.48
-]
-},
-"v": "dbae80"
-},
-{
-"cle": "durarara",
-"slug": "durarara",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Durarara!!",
-"en": "Durarara!!"
-},
-"phrase": {
-"fr": "Ikebukuro, ses gangs et sa motarde sans tête.",
-"en": "Ikebukuro, its gangs and its headless rider."
-},
-"titre": {
-"fr": [
-"n/durarara.webp",
-4.031,
-71.83,
-0.96,
--3.04
-],
-"en": [
-"n/durarara.webp",
-4.031,
-71.83,
-0.96,
--3.04
-]
-},
-"v": "049af4"
-},
-{
-"cle": "gurren",
-"slug": "gurren-lagann",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Gurren Lagann",
-"en": "Gurren Lagann"
-},
-"phrase": {
-"fr": "Simon, Kamina et une foreuse qui perce le ciel.",
-"en": "Simon, Kamina and a drill that will pierce the heavens."
-},
-"titre": {
-"fr": [
-"n/gurren.webp",
-3.788,
-69.63,
-0.17,
--1.83
-],
-"en": [
-"n/gurren.webp",
-3.788,
-69.63,
-0.17,
--1.83
-]
-},
-"v": "5870ba"
-},
-{
-"cle": "index",
-"slug": "a-certain-magical-index",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "A Certain Magical Index",
-"en": "A Certain Magical Index"
-},
-"phrase": {
-"fr": "La Cité académique au complet : Index, Railgun et Accelerator.",
-"en": "All of Academy City: Index, Railgun and Accelerator."
-},
-"titre": {
-"fr": [
-"n/index.webp",
-3.054,
-62.53,
-0.0,
--5.6
-],
-"en": [
-"n/index.webp",
-3.054,
-62.53,
-0.0,
--5.6
-]
-},
-"v": "96d6df"
-},
-{
-"cle": "blackbutler",
-"slug": "black-butler",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Black Butler",
-"en": "Black Butler"
-},
-"phrase": {
-"fr": "Ciel Phantomhive et son majordome diaboliquement bon.",
-"en": "Ciel Phantomhive and one hell of a butler."
-},
-"titre": {
-"fr": [
-"n/blackbutler.webp",
-1.519,
-44.1,
-6.74,
-8.51
-],
-"en": [
-"n/blackbutler.webp",
-1.519,
-44.1,
-6.74,
-8.51
-]
-},
-"v": "5348be"
-},
-{
-"cle": "danganronpa",
-"slug": "danganronpa",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Danganronpa",
-"en": "Danganronpa"
-},
-"phrase": {
-"fr": "L’académie du Pic de l’Espoir et les procès de Monokuma.",
-"en": "Hope’s Peak Academy and Monokuma’s class trials."
-},
-"titre": {
-"fr": [
-"n/danganronpa.webp",
-4.863,
-78,
--1.98,
--0.12
-],
-"en": [
-"n/danganronpa.webp",
-4.863,
-78,
--1.98,
--0.12
-]
-},
-"v": "6b2e7b"
-},
-{
-"cle": "berserk",
-"slug": "berserk",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Berserk",
-"en": "Berserk"
-},
-"phrase": {
-"fr": "Guts, Griffith et l’Âge d’or, de 1997 à aujourd’hui.",
-"en": "Guts, Griffith and the Golden Age, from 1997 to today."
-},
-"titre": {
-"fr": [
-"n/berserk.webp",
-2.417,
-55.62,
-2.39,
-13.52
-],
-"en": [
-"n/berserk.webp",
-2.417,
-55.62,
-2.39,
-13.52
-]
-},
-"v": "32ba12"
-},
-{
-"cle": "higurashi",
-"slug": "higurashi",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Higurashi",
-"en": "Higurashi"
-},
-"phrase": {
-"fr": "Hinamizawa, juin 1983, encore et encore.",
-"en": "Hinamizawa, June 1983, over and over."
-},
-"titre": {
-"fr": [
-"n/higurashi.webp",
-3.15,
-63.49,
-0.86,
-3.59
-],
-"en": [
-"n/higurashi.webp",
-3.15,
-63.49,
-0.86,
-3.59
-]
-},
-"v": "81fb4e"
-},
-{
-"cle": "free",
-"slug": "free",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Free!",
-"en": "Free!"
-},
-"phrase": {
-"fr": "Haruka, Makoto, Rin et l’appel de l’eau.",
-"en": "Haruka, Makoto, Rin and the call of the water."
-},
-"titre": {
-"fr": [
-"n/free.webp",
-1.937,
-49.79,
--2.65,
--4.91
-],
-"en": [
-"n/free.webp",
-1.937,
-49.79,
--2.65,
--4.91
-]
-},
-"v": "484d19"
-},
-{
-"cle": "gits",
-"slug": "ghost-in-the-shell",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Ghost in the Shell",
-"en": "Ghost in the Shell"
-},
-"phrase": {
-"fr": "Le major Kusanagi et la Section 9, des films aux séries.",
-"en": "Major Kusanagi and Section 9, from the films to the series."
-},
-"titre": {
-"fr": [
-"n/gits.webp",
-7.477,
-78,
-0.0,
--0.82
-],
-"en": [
-"n/gits.webp",
-7.477,
-78,
-0.0,
--0.82
-]
-},
-"v": "cdf5ca"
-},
-{
-"cle": "ippo",
-"slug": "hajime-no-ippo",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Hajime no Ippo",
-"en": "Hajime no Ippo"
-},
-"phrase": {
-"fr": "Ippo monte sur le ring, et le club Kamogawa avec lui.",
-"en": "Ippo steps into the ring, and the Kamogawa Gym with him."
-},
-"titre": {
-"fr": [
-"n/ippo.webp",
-2.292,
-54.17,
--2.5,
--1.98
-],
-"en": [
-"n/ippo.webp",
-2.292,
-54.17,
--2.5,
--1.98
-]
-},
-"v": "05a92a"
-},
-{
-"cle": "yurucamp",
-"slug": "laid-back-camp",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Laid-Back Camp",
-"en": "Laid-Back Camp"
-},
-"phrase": {
-"fr": "Une tente, un feu, le mont Fuji.",
-"en": "A tent, a campfire, Mount Fuji."
-},
-"titre": {
-"fr": [
-"n/yurucamp.webp",
-2.707,
-58.87,
-0.58,
-4.75
-],
-"en": [
-"n/yurucamp.webp",
-2.707,
-58.87,
-0.58,
-4.75
-]
-},
-"v": "ddc495"
-},
-{
-"cle": "goldenkamuy",
-"slug": "golden-kamuy",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Golden Kamuy",
-"en": "Golden Kamuy"
-},
-"phrase": {
-"fr": "Sugimoto et Asirpa sur la piste de l’or des Aïnous.",
-"en": "Sugimoto and Asirpa on the trail of the Ainu gold."
-},
-"titre": {
-"fr": [
-"n/goldenkamuy.webp",
-5.289,
-78,
--0.08,
--0.46
-],
-"en": [
-"n/goldenkamuy.webp",
-5.289,
-78,
--0.08,
--0.46
-]
-},
-"v": "50a79e"
-},
-{
-"cle": "baki",
-"slug": "baki",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Baki",
-"en": "Baki"
-},
-"phrase": {
-"fr": "Le tournoi, les condamnés à mort et le père le plus fort du monde.",
-"en": "The tournament, the death row inmates and the strongest father alive."
-},
-"titre": {
-"fr": [
-"n/baki.webp",
-2.712,
-58.92,
-1.89,
--1.44
-],
-"en": [
-"n/baki.webp",
-2.712,
-58.92,
-1.89,
--1.44
-]
-},
-"v": "09b7f1"
-},
-{
-"cle": "inuyasha",
-"slug": "inuyasha",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Inuyasha",
-"en": "Inuyasha"
-},
-"phrase": {
-"fr": "Kagome, Inuyasha et les fragments de la perle.",
-"en": "Kagome, Inuyasha and the shards of the jewel."
-},
-"titre": {
-"fr": [
-"n/inuyasha.webp",
-4.04,
-71.91,
-1.89,
--10.09
-],
-"en": [
-"n/inuyasha.webp",
-4.04,
-71.91,
-1.89,
--10.09
-]
-},
-"v": "b16128"
-},
-{
-"cle": "initiald",
-"slug": "initial-d",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Initial D",
-"en": "Initial D"
-},
-"phrase": {
-"fr": "Takumi, son AE86 et les cols de montagne la nuit.",
-"en": "Takumi, his AE86 and mountain passes at night."
-},
-"titre": {
-"fr": [
-"n/initiald.webp",
-4.451,
-75.48,
--6.34,
-1.81
-],
-"en": [
-"n/initiald.webp",
-4.451,
-75.48,
--6.34,
-1.81
-]
-},
-"v": "c2fd58"
-},
-{
-"cle": "natsume",
-"slug": "natsumes-book-of-friends",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Le Pacte des Yokai",
-"en": "Natsume’s Book of Friends"
-},
-"phrase": {
-"fr": "Natsume rend leur nom aux yokai, un par un.",
-"en": "Natsume gives the yokai their names back, one by one."
-},
-"titre": {
-"fr": [
-"n/natsume.webp",
-6.107,
-78,
-0.06,
--15.57
-],
-"en": [
-"n/natsume.webp",
-6.107,
-78,
-0.06,
--15.57
-]
-},
-"v": "0dde89"
-},
-{
-"cle": "kenshin",
-"slug": "rurouni-kenshin",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Kenshin le vagabond",
-"en": "Rurouni Kenshin"
-},
-"phrase": {
-"fr": "La série des années 90, les OVA et la nouvelle version.",
-"en": "The 90s series, the OVAs and the new version."
-},
-"titre": {
-"fr": [
-"n/kenshin.webp",
-2.133,
-52.26,
-4.34,
-1.02
-],
-"en": [
-"n/kenshin.webp",
-2.133,
-52.26,
-4.34,
-1.02
-]
-},
-"v": "39acda"
-},
-{
-"cle": "slamdunk",
-"slug": "slam-dunk",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Slam Dunk",
-"en": "Slam Dunk"
-},
-"phrase": {
-"fr": "Hanamichi et Shohoku, jusqu’à The First Slam Dunk.",
-"en": "Hanamichi and Shohoku, up to The First Slam Dunk."
-},
-"titre": {
-"fr": [
-"n/slamdunk.webp",
-2.402,
-55.45,
-0.14,
--5.42
-],
-"en": [
-"n/slamdunk.webp",
-2.402,
-55.45,
-0.14,
--5.42
-]
-},
-"v": "776224"
-},
-{
-"cle": "yugioh",
-"slug": "yu-gi-oh",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Yu-Gi-Oh!",
-"en": "Yu-Gi-Oh!"
-},
-"phrase": {
-"fr": "À toi de jouer : tous les duels, de Yugi à Go Rush.",
-"en": "It’s time to duel: every generation, from Yugi to Go Rush."
-},
-"titre": {
-"fr": [
-"n/yugioh.webp",
-2.86,
-60.51,
-1.76,
--0.91
-],
-"en": [
-"n/yugioh.webp",
-2.86,
-60.51,
-1.76,
--0.91
-]
-},
-"v": "c1aaa8"
-},
-{
-"cle": "yuyu",
-"slug": "yu-yu-hakusho",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Yu Yu Hakusho",
-"en": "Yu Yu Hakusho"
-},
-"phrase": {
-"fr": "Yusuke meurt, revient et devient détective des esprits.",
-"en": "Yusuke dies, comes back and becomes a Spirit Detective."
-},
-"titre": {
-"fr": [
-"n/yuyu.webp",
-3.149,
-63.48,
-0.04,
-2.49
-],
-"en": [
-"n/yuyu.webp",
-3.149,
-63.48,
-0.04,
-2.49
-]
-},
-"v": "27f2e7"
-},
-{
-"cle": "ranma",
-"slug": "ranma-1-2",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Ranma ½",
-"en": "Ranma ½"
-},
-"phrase": {
-"fr": "De l’eau froide, et tout change : l’ancienne et la nouvelle série.",
-"en": "A splash of cold water changes everything: the old and new series."
-},
-"titre": {
-"fr": [
-"n/ranma.webp",
-3.922,
-70.85,
-2.77,
--1.98
-],
-"en": [
-"n/ranma.webp",
-3.922,
-70.85,
-2.77,
--1.98
-]
-},
-"v": "991baf"
-},
-{
-"cle": "digimon",
-"slug": "digimon",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Digimon",
-"en": "Digimon"
-},
-"phrase": {
-"fr": "Les enfants élus, de l’île de File aux nouvelles générations.",
-"en": "The DigiDestined, from File Island to the new generations."
-},
-"titre": {
-"fr": [
-"n/digimon.webp",
-2.174,
-52.75,
-0.63,
--0.06
-],
-"en": [
-"n/digimon.webp",
-2.174,
-52.75,
-0.63,
--0.06
-]
-},
-"v": "12113f"
-},
-{
-"cle": "sakura",
-"slug": "cardcaptor-sakura",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Cardcaptor Sakura",
-"en": "Cardcaptor Sakura"
-},
-"phrase": {
-"fr": "Les cartes de Clow, les films et Clear Card.",
-"en": "The Clow Cards, the films and Clear Card."
-},
-"titre": {
-"fr": [
-"n/sakura.webp",
-4.182,
-73.16,
-1.08,
--1.44
-],
-"en": [
-"n/sakura.webp",
-4.182,
-73.16,
-1.08,
--1.44
-]
-},
-"v": "62467c"
-},
-{
-"cle": "saintseiya",
-"slug": "saint-seiya-knights-of-the-zodiac",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Saint Seiya : Les Chevaliers du Zodiaque",
-"en": "Saint Seiya: Knights of the Zodiac"
-},
-"phrase": {
-"fr": "Pour Athéna : du Sanctuaire à Hadès, et leurs héritiers.",
-"en": "For Athena: from Sanctuary to Hades, and their heirs."
-},
-"titre": {
-"fr": [
-"n/saintseiya.webp",
-3.15,
-63.49,
-1.02,
--6.0
-],
-"en": [
-"n/saintseiya.en.webp",
-3.136,
-63.36,
-1.88,
--6.53
-]
-},
-"v": "e4a5d3"
-},
-{
-"cle": "lupin",
-"slug": "lupin-iii",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Lupin III",
-"en": "Lupin III"
-},
-"phrase": {
-"fr": "Le gentleman cambrioleur, des années 70 à aujourd’hui.",
-"en": "The gentleman thief, from the 70s to today."
-},
-"titre": {
-"fr": [
-"n/lupin.webp",
-3.023,
-62.21,
--2.35,
--0.98
-],
-"en": [
-"n/lupin.webp",
-3.023,
-62.21,
--2.35,
--0.98
-]
-},
-"v": "03052f"
-},
-{
-"cle": "cityhunter",
-"slug": "city-hunter",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Nicky Larson",
-"en": "City Hunter"
-},
-"phrase": {
-"fr": "Ryo, Kaori et Shinjuku : les séries et les films.",
-"en": "Ryo, Kaori and Shinjuku: the series and the films."
-},
-"titre": {
-"fr": [
-"n/cityhunter.webp",
-1.814,
-48.19,
-1.26,
--2.82
-],
-"en": [
-"n/cityhunter.en.webp",
-2.996,
-61.93,
--0.28,
-0.49
-]
-},
-"v": "e02f0e"
-},
-{
-"cle": "inazuma",
-"slug": "inazuma-eleven",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Inazuma Eleven",
-"en": "Inazuma Eleven"
-},
-"phrase": {
-"fr": "Raimon et ses tirs surnaturels, d’Endou à Orion.",
-"en": "Raimon and its supernatural shots, from Endou to Orion."
-},
-"titre": {
-"fr": [
-"n/inazuma.webp",
-2.402,
-55.45,
--0.28,
--1.55
-],
-"en": [
-"n/inazuma.webp",
-2.402,
-55.45,
--0.28,
--1.55
-]
-},
-"v": "7f04f9"
-},
-{
-"cle": "hokuto",
-"slug": "fist-of-the-north-star",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Ken le survivant",
-"en": "Fist of the North Star"
-},
-"phrase": {
-"fr": "Tu ne le sais pas encore, mais tu es déjà mort.",
-"en": "You don’t know it yet, but you are already dead."
-},
-"titre": {
-"fr": [
-"n/hokuto.webp",
-1.766,
-47.54,
-7.57,
--4.29
-],
-"en": [
-"n/hokuto.en.webp",
-3.556,
-67.46,
-0.32,
--2.0
-]
-},
-"v": "e394cb"
-},
-{
-"cle": "tsubasa",
-"slug": "captain-tsubasa",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Captain Tsubasa",
-"en": "Captain Tsubasa"
-},
-"phrase": {
-"fr": "Olive et Tom, de 1983 aux dernières saisons.",
-"en": "Tsubasa and the ball, from 1983 to the latest seasons."
-},
-"titre": {
-"fr": [
-"n/tsubasa.webp",
-2.952,
-61.47,
--4.09,
--0.31
-],
-"en": [
-"n/tsubasa.webp",
-2.952,
-61.47,
--4.09,
--0.31
-]
-},
-"v": "cc4e4f"
-},
-{
-"cle": "beyblade",
-"slug": "beyblade",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Beyblade",
-"en": "Beyblade"
-},
-"phrase": {
-"fr": "Hyper vitesse : toutes les toupies, de Tyson à Beyblade X.",
-"en": "Let it rip: every generation, from Tyson to Beyblade X."
-},
-"titre": {
-"fr": [
-"n/beyblade.webp",
-3.376,
-65.73,
--4.94,
-1.94
-],
-"en": [
-"n/beyblade.webp",
-3.376,
-65.73,
--4.94,
-1.94
-]
-},
-"v": "3d75c8"
-},
-{
-"cle": "doraemon",
-"slug": "doraemon",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Doraemon",
-"en": "Doraemon"
-},
-"phrase": {
-"fr": "Le chat-robot venu du futur, ses gadgets et ses films.",
-"en": "The robot cat from the future, his gadgets and his films."
-},
-"titre": {
-"fr": [
-"n/doraemon.webp",
-4.706,
-77.61,
-0.85,
--1.74
-],
-"en": [
-"n/doraemon.webp",
-4.706,
-77.61,
-0.85,
--1.74
-]
-},
-"v": "7b7b8c"
-},
-{
-"cle": "shinchan",
-"slug": "shin-chan",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Shin-chan",
-"en": "Shin-chan"
-},
-"phrase": {
-"fr": "Le garnement le plus insolent du Japon, en série et au cinéma.",
-"en": "Japan’s cheekiest kid, on TV and on the big screen."
-},
-"titre": {
-"fr": [
-"n/shinchan.webp",
-3.653,
-68.38,
-2.64,
--1.4
-],
-"en": [
-"n/shinchan.webp",
-3.653,
-68.38,
-2.64,
--1.4
-]
-},
-"v": "f64d08"
-},
-{
-"cle": "yokaiwatch",
-"slug": "yo-kai-watch",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Yo-kai Watch",
-"en": "Yo-kai Watch"
-},
-"phrase": {
-"fr": "Nathan, Jibanyan et les Yo-kai que personne d’autre ne voit.",
-"en": "Nate, Jibanyan and the Yo-kai no one else can see."
-},
-"titre": {
-"fr": [
-"n/yokaiwatch.webp",
-1.767,
-47.55,
--2.45,
-6.08
-],
-"en": [
-"n/yokaiwatch.webp",
-1.767,
-47.55,
--2.45,
-6.08
-]
-},
-"v": "3031fe"
-},
-{
-"cle": "kingdom",
-"slug": "kingdom",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Kingdom",
-"en": "Kingdom"
-},
-"phrase": {
-"fr": "Shin veut devenir le plus grand général sous les cieux.",
-"en": "Xin wants to become the greatest general under the heavens."
-},
-"titre": {
-"fr": [
-"n/kingdom.webp",
-3.828,
-70.0,
-5.33,
--2.48
-],
-"en": [
-"n/kingdom.webp",
-3.828,
-70.0,
-5.33,
--2.48
-]
-},
-"v": "e9f95e"
-},
-{
-"cle": "datealive",
-"slug": "date-a-live",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Date A Live",
-"en": "Date A Live"
-},
-"phrase": {
-"fr": "Pour sauver le monde, il faut séduire les Esprits.",
-"en": "To save the world, you have to date the Spirits."
-},
-"titre": {
-"fr": [
-"n/datealive.webp",
-7.407,
-78,
--6.51,
--3.19
-],
-"en": [
-"n/datealive.webp",
-7.407,
-78,
--6.51,
--3.19
-]
-},
-"v": "de1cab"
-},
-{
-"cle": "mahouka",
-"slug": "the-irregular-at-magic-high-school",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "The Irregular at Magic High School",
-"en": "The Irregular at Magic High School"
-},
-"phrase": {
-"fr": "Tatsuya et Miyuki, au lycée où la magie est une science.",
-"en": "Tatsuya and Miyuki, at the school where magic is a science."
-},
-"titre": {
-"fr": [
-"n/mahouka.webp",
-3.089,
-62.88,
-0.24,
-3.08
-],
-"en": [
-"n/mahouka.webp",
-3.089,
-62.88,
-0.24,
-3.08
-]
-},
-"v": "c28f95"
-},
-{
 "cle": "frieren",
 "slug": "frieren",
 "famille": "univers",
@@ -3572,40 +1230,6 @@
 ]
 },
 "v": "cac30e"
-},
-{
-"cle": "apothicaire",
-"slug": "the-apothecary-diaries",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Les Carnets de l’apothicaire",
-"en": "The Apothecary Diaries"
-},
-"phrase": {
-"fr": "Mao Mao, les poisons et les secrets de la cour impériale.",
-"en": "Maomao, poisons and the secrets of the imperial court."
-},
-"titre": {
-"fr": [
-"n/apothicaire.webp",
-2.145,
-52.4,
-7.63,
--7.93
-],
-"en": [
-"n/apothicaire.en.webp",
-1.795,
-47.94,
-5.4,
--6.63
-]
-},
-"v": "48b2f4"
 },
 {
 "cle": "soloing",
@@ -3710,38 +1334,309 @@
 "v": "ae9e03"
 },
 {
-"cle": "cote",
-"slug": "classroom-of-the-elite",
+"cle": "apothicaire",
+"slug": "the-apothecary-diaries",
 "famille": "univers",
 "cadre": [
 50,
 30
 ],
 "nom": {
-"fr": "Classroom of the Elite",
-"en": "Classroom of the Elite"
+"fr": "Les Carnets de l’apothicaire",
+"en": "The Apothecary Diaries"
 },
 "phrase": {
-"fr": "Ayanokoji cache son jeu dans le lycée le plus impitoyable.",
-"en": "Ayanokoji hides his hand in the most ruthless school."
+"fr": "Mao Mao, les poisons et les secrets de la cour impériale.",
+"en": "Maomao, poisons and the secrets of the imperial court."
 },
 "titre": {
 "fr": [
-"n/cote.webp",
-5.97,
-78,
--4.12,
-3.91
+"n/apothicaire.webp",
+2.145,
+52.4,
+7.63,
+-7.93
 ],
 "en": [
-"n/cote.webp",
-5.97,
-78,
--4.12,
-3.91
+"n/apothicaire.en.webp",
+1.795,
+47.94,
+5.4,
+-6.63
 ]
 },
-"v": "ca9efa"
+"v": "48b2f4"
+},
+{
+"cle": "rezero",
+"slug": "re-zero",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Re:Zero",
+"en": "Re:Zero"
+},
+"phrase": {
+"fr": "Subaru meurt, revient et recommence.",
+"en": "Subaru dies, comes back and starts over."
+},
+"titre": {
+"fr": [
+"n/rezero.webp",
+3.215,
+64.15,
+-0.15,
+1.41
+],
+"en": [
+"n/rezero.webp",
+3.215,
+64.15,
+-0.15,
+1.41
+]
+},
+"v": "9ffb0e"
+},
+{
+"cle": "slime",
+"slug": "that-time-i-got-reincarnated-as-a-slime",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Moi, quand je me réincarne en Slime",
+"en": "That Time I Got Reincarnated as a Slime"
+},
+"phrase": {
+"fr": "Limule bâtit sa nation : les saisons, les OVA et les films.",
+"en": "Rimuru builds a nation: the seasons, OVAs and films."
+},
+"titre": {
+"fr": [
+"n/slime.webp",
+1.003,
+31.1,
+0.34,
+0.24
+],
+"en": [
+"n/slime.en.webp",
+1.0,
+31.0,
+0.06,
+-0.05
+]
+},
+"v": "1e2a29"
+},
+{
+"cle": "konosuba",
+"slug": "konosuba",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "KonoSuba",
+"en": "KonoSuba"
+},
+"phrase": {
+"fr": "La pire équipe d’aventuriers, et Megumin en solo.",
+"en": "The worst party of adventurers, and Megumin on her own."
+},
+"titre": {
+"fr": [
+"n/konosuba.webp",
+4.706,
+77.61,
+-1.08,
+0.09
+],
+"en": [
+"n/konosuba.webp",
+4.706,
+77.61,
+-1.08,
+0.09
+]
+},
+"v": "eabd86"
+},
+{
+"cle": "overlord",
+"slug": "overlord",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Overlord",
+"en": "Overlord"
+},
+"phrase": {
+"fr": "Ainz et la Grande Tombe de Nazarick.",
+"en": "Ainz and the Great Tomb of Nazarick."
+},
+"titre": {
+"fr": [
+"n/overlord.webp",
+5.405,
+78,
+-0.94,
+-0.01
+],
+"en": [
+"n/overlord.webp",
+5.405,
+78,
+-0.94,
+-0.01
+]
+},
+"v": "c07cc0"
+},
+{
+"cle": "mushoku",
+"slug": "mushoku-tensei",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Mushoku Tensei",
+"en": "Mushoku Tensei"
+},
+"phrase": {
+"fr": "La seconde vie de Rudeus, de l’enfance à l’âge adulte.",
+"en": "Rudeus’s second life, from childhood to adulthood."
+},
+"titre": {
+"fr": [
+"n/mushoku.webp",
+1.881,
+49.07,
+1.16,
+2.55
+],
+"en": [
+"n/mushoku.webp",
+1.881,
+49.07,
+1.16,
+2.55
+]
+},
+"v": "a171a0"
+},
+{
+"cle": "geass",
+"slug": "code-geass",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Code Geass",
+"en": "Code Geass"
+},
+"phrase": {
+"fr": "Lelouch, puis Akito et Rozé.",
+"en": "Lelouch, then Akito and Rozé."
+},
+"titre": {
+"fr": [
+"n/geass.webp",
+3.571,
+67.61,
+1.04,
+0.15
+],
+"en": [
+"n/geass.webp",
+3.571,
+67.61,
+1.04,
+0.15
+]
+},
+"v": "b615ae"
+},
+{
+"cle": "eva",
+"slug": "evangelion",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Evangelion",
+"en": "Evangelion"
+},
+"phrase": {
+"fr": "La série, puis les films.",
+"en": "The series, then the films."
+},
+"titre": {
+"fr": [
+"n/eva.webp",
+3.347,
+65.46,
+3.99,
+-5.58
+],
+"en": [
+"n/eva.webp",
+3.347,
+65.46,
+3.99,
+-5.58
+]
+}
+},
+{
+"cle": "steinsgate",
+"slug": "steins-gate",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Steins;Gate",
+"en": "Steins;Gate"
+},
+"phrase": {
+"fr": "Un micro-ondes, des SMS vers le passé et le prix à payer.",
+"en": "A microwave, texts to the past and the price to pay."
+},
+"titre": {
+"fr": [
+"n/steinsgate.webp",
+4.852,
+78,
+-2.93,
+-7.84
+],
+"en": [
+"n/steinsgate.webp",
+4.852,
+78,
+-2.93,
+-7.84
+]
+},
+"v": "28af27"
 },
 {
 "cle": "vinland",
@@ -3778,72 +1673,38 @@
 "v": "d22950"
 },
 {
-"cle": "shieldhero",
-"slug": "the-rising-of-the-shield-hero",
+"cle": "drstone",
+"slug": "dr-stone",
 "famille": "univers",
 "cadre": [
 50,
 30
 ],
 "nom": {
-"fr": "The Rising of the Shield Hero",
-"en": "The Rising of the Shield Hero"
+"fr": "Dr. Stone",
+"en": "Dr. Stone"
 },
 "phrase": {
-"fr": "Trahi par tous, Naofumi se relève avec un simple bouclier.",
-"en": "Betrayed by all, Naofumi rises with only a shield."
+"fr": "Rebâtir le monde par la science, saison après saison.",
+"en": "Rebuilding the world with science, season after season."
 },
 "titre": {
 "fr": [
-"n/shieldhero.webp",
-2.0,
-50.6,
-2.31,
--0.17
+"n/drstone.webp",
+3.81,
+69.83,
+-1.58,
+-1.06
 ],
 "en": [
-"n/shieldhero.webp",
-2.0,
-50.6,
-2.31,
--0.17
+"n/drstone.webp",
+3.81,
+69.83,
+-1.58,
+-1.06
 ]
 },
-"v": "a9b379"
-},
-{
-"cle": "oshinoko",
-"slug": "oshi-no-ko",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Oshi no Ko",
-"en": "Oshi no Ko"
-},
-"phrase": {
-"fr": "Aqua, Ruby et l’envers du monde des idoles.",
-"en": "Aqua, Ruby and the dark side of show business."
-},
-"titre": {
-"fr": [
-"n/oshinoko.webp",
-4.779,
-78,
-0.42,
-0.15
-],
-"en": [
-"n/oshinoko.webp",
-4.779,
-78,
-0.42,
-0.15
-]
-},
-"v": "3c04de"
+"v": "8abb90"
 },
 {
 "cle": "mob",
@@ -3880,6 +1741,176 @@
 "v": "de6aa0"
 },
 {
+"cle": "fireforce",
+"slug": "fire-force",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Fire Force",
+"en": "Fire Force"
+},
+"phrase": {
+"fr": "La 8e brigade contre les Torches humaines.",
+"en": "Company 8 against the Infernals."
+},
+"titre": {
+"fr": [
+"n/fireforce.webp",
+2.564,
+57.29,
+-1.45,
+-3.26
+],
+"en": [
+"n/fireforce.webp",
+2.564,
+57.29,
+-1.45,
+-3.26
+]
+},
+"v": "90adfb"
+},
+{
+"cle": "tokyorev",
+"slug": "tokyo-revengers",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Tokyo Revengers",
+"en": "Tokyo Revengers"
+},
+"phrase": {
+"fr": "Takemichi remonte le temps pour sauver le Toman.",
+"en": "Takemichi goes back in time to save Toman."
+},
+"titre": {
+"fr": [
+"n/tokyorev.webp",
+2.469,
+56.22,
+-0.55,
+-0.67
+],
+"en": [
+"n/tokyorev.webp",
+2.469,
+56.22,
+-0.55,
+-0.67
+]
+},
+"v": "155581"
+},
+{
+"cle": "blueexorcist",
+"slug": "blue-exorcist",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Blue Exorcist",
+"en": "Blue Exorcist"
+},
+"phrase": {
+"fr": "Le fils de Satan contre les démons.",
+"en": "The son of Satan against the demons."
+},
+"titre": {
+"fr": [
+"n/blueexorcist.webp",
+2.556,
+57.2,
+5.2,
+-4.27
+],
+"en": [
+"n/blueexorcist.webp",
+2.556,
+57.2,
+5.2,
+-4.27
+]
+},
+"v": "b22355"
+},
+{
+"cle": "gintama",
+"slug": "gintama",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Gintama",
+"en": "Gintama"
+},
+"phrase": {
+"fr": "Des extraterrestres, des samouraïs et n’importe quoi.",
+"en": "Aliens, samurai and utter nonsense."
+},
+"titre": {
+"fr": [
+"n/gintama.webp",
+1.393,
+42.22,
+0.98,
+-1.1
+],
+"en": [
+"n/gintama.webp",
+1.393,
+42.22,
+0.98,
+-1.1
+]
+},
+"v": "d79997"
+},
+{
+"cle": "assclass",
+"slug": "assassination-classroom",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Assassination Classroom",
+"en": "Assassination Classroom"
+},
+"phrase": {
+"fr": "La classe E doit tuer son professeur, le meilleur qu’elle ait eu.",
+"en": "Class E must kill its teacher, the best it ever had."
+},
+"titre": {
+"fr": [
+"n/assclass.webp",
+5.833,
+78,
+-2.24,
+12.96
+],
+"en": [
+"n/assclass.webp",
+5.833,
+78,
+-2.24,
+12.96
+]
+},
+"v": "7c0649"
+},
+{
 "cle": "neverland",
 "slug": "the-promised-neverland",
 "famille": "univers",
@@ -3914,38 +1945,72 @@
 "v": "01288a"
 },
 {
-"cle": "quintuplets",
-"slug": "the-quintessential-quintuplets",
+"cle": "kaguya",
+"slug": "kaguya-sama-love-is-war",
 "famille": "univers",
 "cadre": [
 50,
 30
 ],
 "nom": {
-"fr": "The Quintessential Quintuplets",
-"en": "The Quintessential Quintuplets"
+"fr": "Kaguya-sama: Love Is War",
+"en": "Kaguya-sama: Love Is War"
 },
 "phrase": {
-"fr": "Cinq sœurs, un professeur, et une seule future mariée.",
-"en": "Five sisters, one tutor and only one future bride."
+"fr": "Deux génies amoureux, et aucun ne veut l’avouer.",
+"en": "Two geniuses in love, and neither will admit it."
 },
 "titre": {
 "fr": [
-"n/quintuplets.webp",
-1.658,
-46.06,
-0.44,
--0.04
+"n/kaguya.webp",
+6.667,
+78,
+0.7,
+-10.38
 ],
 "en": [
-"n/quintuplets.webp",
-1.658,
-46.06,
-0.44,
--0.04
+"n/kaguya.webp",
+6.667,
+78,
+0.7,
+-10.38
 ]
 },
-"v": "5ae9ff"
+"v": "70de9c"
+},
+{
+"cle": "oshinoko",
+"slug": "oshi-no-ko",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Oshi no Ko",
+"en": "Oshi no Ko"
+},
+"phrase": {
+"fr": "Aqua, Ruby et l’envers du monde des idoles.",
+"en": "Aqua, Ruby and the dark side of show business."
+},
+"titre": {
+"fr": [
+"n/oshinoko.webp",
+4.779,
+78,
+0.42,
+0.15
+],
+"en": [
+"n/oshinoko.webp",
+4.779,
+78,
+0.42,
+0.15
+]
+},
+"v": "3c04de"
 },
 {
 "cle": "hellsparadise",
@@ -4084,38 +2149,174 @@
 "v": "17f9e3"
 },
 {
-"cle": "windbreaker",
-"slug": "wind-breaker",
+"cle": "foodwars",
+"slug": "food-wars",
 "famille": "univers",
 "cadre": [
 50,
 30
 ],
 "nom": {
-"fr": "Wind Breaker",
-"en": "Wind Breaker"
+"fr": "Food Wars!",
+"en": "Food Wars!"
 },
 "phrase": {
-"fr": "Les voyous de Furin protègent leur ville à coups de poing.",
-"en": "Furin’s delinquents protect their town with their fists."
+"fr": "Soma contre toute l’académie Totsuki, un plat à la fois.",
+"en": "Soma against all of Totsuki Academy, one dish at a time."
 },
 "titre": {
 "fr": [
-"n/windbreaker.webp",
-7.018,
-78,
-0.32,
--0.24
+"n/foodwars.webp",
+3.509,
+67.02,
+3.7,
+-9.17
 ],
 "en": [
-"n/windbreaker.webp",
-7.018,
-78,
-0.32,
--0.24
+"n/foodwars.webp",
+3.509,
+67.02,
+3.7,
+-9.17
 ]
 },
-"v": "824f30"
+"v": "cf5bc1"
+},
+{
+"cle": "kuroko",
+"slug": "kurokos-basket",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Kuroko’s Basket",
+"en": "Kuroko’s Basket"
+},
+"phrase": {
+"fr": "Seirin contre la Génération Miracle.",
+"en": "Seirin against the Generation of Miracles."
+},
+"titre": {
+"fr": [
+"n/kuroko.webp",
+2.867,
+60.58,
+3.61,
+-5.71
+],
+"en": [
+"n/kuroko.webp",
+2.867,
+60.58,
+3.61,
+-5.71
+]
+},
+"v": "820cb4"
+},
+{
+"cle": "cote",
+"slug": "classroom-of-the-elite",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Classroom of the Elite",
+"en": "Classroom of the Elite"
+},
+"phrase": {
+"fr": "Ayanokoji cache son jeu dans le lycée le plus impitoyable.",
+"en": "Ayanokoji hides his hand in the most ruthless school."
+},
+"titre": {
+"fr": [
+"n/cote.webp",
+5.97,
+78,
+-4.12,
+3.91
+],
+"en": [
+"n/cote.webp",
+5.97,
+78,
+-4.12,
+3.91
+]
+},
+"v": "ca9efa"
+},
+{
+"cle": "shieldhero",
+"slug": "the-rising-of-the-shield-hero",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "The Rising of the Shield Hero",
+"en": "The Rising of the Shield Hero"
+},
+"phrase": {
+"fr": "Trahi par tous, Naofumi se relève avec un simple bouclier.",
+"en": "Betrayed by all, Naofumi rises with only a shield."
+},
+"titre": {
+"fr": [
+"n/shieldhero.webp",
+2.0,
+50.6,
+2.31,
+-0.17
+],
+"en": [
+"n/shieldhero.webp",
+2.0,
+50.6,
+2.31,
+-0.17
+]
+},
+"v": "a9b379"
+},
+{
+"cle": "danmachi",
+"slug": "danmachi",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "DanMachi",
+"en": "DanMachi"
+},
+"phrase": {
+"fr": "Bell, Hestia et le Donjon, plus Sword Oratoria et le film.",
+"en": "Bell, Hestia and the Dungeon, plus Sword Oratoria and the film."
+},
+"titre": {
+"fr": [
+"n/danmachi.webp",
+4.232,
+73.6,
+1.96,
+1.83
+],
+"en": [
+"n/danmachi.en.webp",
+4.232,
+73.6,
+2.82,
+5.75
+]
+},
+"v": "85397a"
 },
 {
 "cle": "eminence",
@@ -4150,6 +2351,853 @@
 ]
 },
 "v": "92c1e3"
+},
+{
+"cle": "kakegurui",
+"slug": "kakegurui",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Kakegurui",
+"en": "Kakegurui"
+},
+"phrase": {
+"fr": "Au lycée Hyakkao, Yumeko parie pour le frisson.",
+"en": "At Hyakkaou Academy, Yumeko gambles for the thrill."
+},
+"titre": {
+"fr": [
+"n/kakegurui.webp",
+3.252,
+64.52,
+-1.17,
+-0.03
+],
+"en": [
+"n/kakegurui.webp",
+3.252,
+64.52,
+-1.17,
+-0.03
+]
+},
+"v": "2eebbb"
+},
+{
+"cle": "abyss",
+"slug": "made-in-abyss",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Made in Abyss",
+"en": "Made in Abyss"
+},
+"phrase": {
+"fr": "Riko et Reg descendent, et personne ne remonte indemne.",
+"en": "Riko and Reg go down, and no one comes back unharmed."
+},
+"titre": {
+"fr": [
+"n/abyss.webp",
+3.756,
+69.34,
+-0.28,
+1.73
+],
+"en": [
+"n/abyss.webp",
+3.756,
+69.34,
+-0.28,
+1.73
+]
+},
+"v": "6215b5"
+},
+{
+"cle": "noragami",
+"slug": "noragami",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Noragami",
+"en": "Noragami"
+},
+"phrase": {
+"fr": "Yato, dieu sans temple, prêt à tout pour cinq yens.",
+"en": "Yato, a god without a shrine, ready to do anything for five yen."
+},
+"titre": {
+"fr": [
+"n/noragami.webp",
+8.648,
+78,
+-1.43,
+-2.31
+],
+"en": [
+"n/noragami.webp",
+8.648,
+78,
+-1.43,
+-2.31
+]
+},
+"v": "793dae"
+},
+{
+"cle": "bungo",
+"slug": "bungo-stray-dogs",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Bungo Stray Dogs",
+"en": "Bungo Stray Dogs"
+},
+"phrase": {
+"fr": "Des détectives aux pouvoirs d’écrivains contre la mafia portuaire.",
+"en": "Detectives with literary powers against the Port Mafia."
+},
+"titre": {
+"fr": [
+"n/bungo.webp",
+2.667,
+58.42,
+-0.6,
+2.45
+],
+"en": [
+"n/bungo.webp",
+2.667,
+58.42,
+-0.6,
+2.45
+]
+},
+"v": "439222"
+},
+{
+"cle": "psychopass",
+"slug": "psycho-pass",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Psycho-Pass",
+"en": "Psycho-Pass"
+},
+"phrase": {
+"fr": "Le système Sibyl juge les crimes avant qu’ils n’arrivent.",
+"en": "The Sibyl System judges crimes before they happen."
+},
+"titre": {
+"fr": [
+"n/psychopass.webp",
+11.268,
+78,
+0.18,
+-0.15
+],
+"en": [
+"n/psychopass.webp",
+11.268,
+78,
+0.18,
+-0.15
+]
+},
+"v": "6e5bc5"
+},
+{
+"cle": "fate",
+"slug": "fate",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Fate",
+"en": "Fate"
+},
+"phrase": {
+"fr": "Sept mages, sept héros, une seule coupe.",
+"en": "Seven mages, seven heroes, one grail."
+},
+"titre": {
+"fr": [
+"n/fate.webp",
+1.263,
+39.16,
+0.63,
+0.98
+],
+"en": [
+"n/fate.webp",
+1.263,
+39.16,
+0.63,
+0.98
+]
+}
+},
+{
+"cle": "monogatari",
+"slug": "monogatari",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Monogatari",
+"en": "Monogatari"
+},
+"phrase": {
+"fr": "Des monstres et beaucoup de mots.",
+"en": "Monsters, and a lot of words."
+},
+"titre": {
+"fr": [
+"n/monogatari.webp",
+3.605,
+67.93,
+-0.98,
+-5.79
+],
+"en": [
+"n/monogatari.webp",
+3.605,
+67.93,
+-0.98,
+-5.79
+]
+}
+},
+{
+"cle": "gundam",
+"slug": "gundam",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Gundam",
+"en": "Gundam"
+},
+"phrase": {
+"fr": "Plus de quarante ans de robots géants.",
+"en": "Over forty years of giant robots."
+},
+"titre": {
+"fr": [
+"n/gundam.webp",
+4.459,
+75.54,
+5.23,
+-13.65
+],
+"en": [
+"n/gundam.webp",
+4.459,
+75.54,
+5.23,
+-13.65
+]
+}
+},
+{
+"cle": "conan",
+"slug": "detective-conan",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Détective Conan",
+"en": "Detective Conan"
+},
+"phrase": {
+"fr": "La série et ses films, une seule vérité.",
+"en": "The series and its films, one single truth."
+},
+"titre": {
+"fr": [
+"n/conan.webp",
+3.226,
+64.26,
+0.82,
+-4.08
+],
+"en": [
+"n/conan.webp",
+3.226,
+64.26,
+0.82,
+-4.08
+]
+},
+"v": "e62dcf"
+},
+{
+"cle": "sailormoon",
+"slug": "sailor-moon",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Sailor Moon",
+"en": "Sailor Moon"
+},
+"phrase": {
+"fr": "La série des années 90, Crystal et les films.",
+"en": "The 90s series, Crystal and the films."
+},
+"titre": {
+"fr": [
+"n/sailormoon.webp",
+3.162,
+63.62,
+2.87,
+-6.42
+],
+"en": [
+"n/sailormoon.webp",
+3.162,
+63.62,
+2.87,
+-6.42
+]
+},
+"v": "3918e5"
+},
+{
+"cle": "sakura",
+"slug": "cardcaptor-sakura",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Cardcaptor Sakura",
+"en": "Cardcaptor Sakura"
+},
+"phrase": {
+"fr": "Les cartes de Clow, les films et Clear Card.",
+"en": "The Clow Cards, the films and Clear Card."
+},
+"titre": {
+"fr": [
+"n/sakura.webp",
+4.182,
+73.16,
+1.08,
+-1.44
+],
+"en": [
+"n/sakura.webp",
+4.182,
+73.16,
+1.08,
+-1.44
+]
+},
+"v": "62467c"
+},
+{
+"cle": "yugioh",
+"slug": "yu-gi-oh",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Yu-Gi-Oh!",
+"en": "Yu-Gi-Oh!"
+},
+"phrase": {
+"fr": "À toi de jouer : tous les duels, de Yugi à Go Rush.",
+"en": "It’s time to duel: every generation, from Yugi to Go Rush."
+},
+"titre": {
+"fr": [
+"n/yugioh.webp",
+2.86,
+60.51,
+1.76,
+-0.91
+],
+"en": [
+"n/yugioh.webp",
+2.86,
+60.51,
+1.76,
+-0.91
+]
+},
+"v": "c1aaa8"
+},
+{
+"cle": "saintseiya",
+"slug": "saint-seiya-knights-of-the-zodiac",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Saint Seiya : Les Chevaliers du Zodiaque",
+"en": "Saint Seiya: Knights of the Zodiac"
+},
+"phrase": {
+"fr": "Pour Athéna : du Sanctuaire à Hadès, et leurs héritiers.",
+"en": "For Athena: from Sanctuary to Hades, and their heirs."
+},
+"titre": {
+"fr": [
+"n/saintseiya.webp",
+3.15,
+63.49,
+1.02,
+-6.0
+],
+"en": [
+"n/saintseiya.en.webp",
+3.136,
+63.36,
+1.88,
+-6.53
+]
+},
+"v": "e4a5d3"
+},
+{
+"cle": "hokuto",
+"slug": "fist-of-the-north-star",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Ken le survivant",
+"en": "Fist of the North Star"
+},
+"phrase": {
+"fr": "Tu ne le sais pas encore, mais tu es déjà mort.",
+"en": "You don’t know it yet, but you are already dead."
+},
+"titre": {
+"fr": [
+"n/hokuto.webp",
+1.766,
+47.54,
+7.57,
+-4.29
+],
+"en": [
+"n/hokuto.en.webp",
+3.556,
+67.46,
+0.32,
+-2.0
+]
+},
+"v": "e394cb"
+},
+{
+"cle": "slamdunk",
+"slug": "slam-dunk",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Slam Dunk",
+"en": "Slam Dunk"
+},
+"phrase": {
+"fr": "Hanamichi et Shohoku, jusqu’à The First Slam Dunk.",
+"en": "Hanamichi and Shohoku, up to The First Slam Dunk."
+},
+"titre": {
+"fr": [
+"n/slamdunk.webp",
+2.402,
+55.45,
+0.14,
+-5.42
+],
+"en": [
+"n/slamdunk.webp",
+2.402,
+55.45,
+0.14,
+-5.42
+]
+},
+"v": "776224"
+},
+{
+"cle": "inuyasha",
+"slug": "inuyasha",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Inuyasha",
+"en": "Inuyasha"
+},
+"phrase": {
+"fr": "Kagome, Inuyasha et les fragments de la perle.",
+"en": "Kagome, Inuyasha and the shards of the jewel."
+},
+"titre": {
+"fr": [
+"n/inuyasha.webp",
+4.04,
+71.91,
+1.89,
+-10.09
+],
+"en": [
+"n/inuyasha.webp",
+4.04,
+71.91,
+1.89,
+-10.09
+]
+},
+"v": "b16128"
+},
+{
+"cle": "kenshin",
+"slug": "rurouni-kenshin",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Kenshin le vagabond",
+"en": "Rurouni Kenshin"
+},
+"phrase": {
+"fr": "La série des années 90, les OVA et la nouvelle version.",
+"en": "The 90s series, the OVAs and the new version."
+},
+"titre": {
+"fr": [
+"n/kenshin.webp",
+2.133,
+52.26,
+4.34,
+1.02
+],
+"en": [
+"n/kenshin.webp",
+2.133,
+52.26,
+4.34,
+1.02
+]
+},
+"v": "39acda"
+},
+{
+"cle": "yuyu",
+"slug": "yu-yu-hakusho",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Yu Yu Hakusho",
+"en": "Yu Yu Hakusho"
+},
+"phrase": {
+"fr": "Yusuke meurt, revient et devient détective des esprits.",
+"en": "Yusuke dies, comes back and becomes a Spirit Detective."
+},
+"titre": {
+"fr": [
+"n/yuyu.webp",
+3.149,
+63.48,
+0.04,
+2.49
+],
+"en": [
+"n/yuyu.webp",
+3.149,
+63.48,
+0.04,
+2.49
+]
+},
+"v": "27f2e7"
+},
+{
+"cle": "ranma",
+"slug": "ranma-1-2",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Ranma ½",
+"en": "Ranma ½"
+},
+"phrase": {
+"fr": "De l’eau froide, et tout change : l’ancienne et la nouvelle série.",
+"en": "A splash of cold water changes everything: the old and new series."
+},
+"titre": {
+"fr": [
+"n/ranma.webp",
+3.922,
+70.85,
+2.77,
+-1.98
+],
+"en": [
+"n/ranma.webp",
+3.922,
+70.85,
+2.77,
+-1.98
+]
+},
+"v": "991baf"
+},
+{
+"cle": "digimon",
+"slug": "digimon",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Digimon",
+"en": "Digimon"
+},
+"phrase": {
+"fr": "Les enfants élus, de l’île de File aux nouvelles générations.",
+"en": "The DigiDestined, from File Island to the new generations."
+},
+"titre": {
+"fr": [
+"n/digimon.webp",
+2.174,
+52.75,
+0.63,
+-0.06
+],
+"en": [
+"n/digimon.webp",
+2.174,
+52.75,
+0.63,
+-0.06
+]
+},
+"v": "12113f"
+},
+{
+"cle": "tsubasa",
+"slug": "captain-tsubasa",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Captain Tsubasa",
+"en": "Captain Tsubasa"
+},
+"phrase": {
+"fr": "Olive et Tom, de 1983 aux dernières saisons.",
+"en": "Tsubasa and the ball, from 1983 to the latest seasons."
+},
+"titre": {
+"fr": [
+"n/tsubasa.webp",
+2.952,
+61.47,
+-4.09,
+-0.31
+],
+"en": [
+"n/tsubasa.webp",
+2.952,
+61.47,
+-4.09,
+-0.31
+]
+},
+"v": "cc4e4f"
+},
+{
+"cle": "cityhunter",
+"slug": "city-hunter",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Nicky Larson",
+"en": "City Hunter"
+},
+"phrase": {
+"fr": "Ryo, Kaori et Shinjuku : les séries et les films.",
+"en": "Ryo, Kaori and Shinjuku: the series and the films."
+},
+"titre": {
+"fr": [
+"n/cityhunter.webp",
+1.814,
+48.19,
+1.26,
+-2.82
+],
+"en": [
+"n/cityhunter.en.webp",
+2.996,
+61.93,
+-0.28,
+0.49
+]
+},
+"v": "e02f0e"
+},
+{
+"cle": "lupin",
+"slug": "lupin-iii",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Lupin III",
+"en": "Lupin III"
+},
+"phrase": {
+"fr": "Le gentleman cambrioleur, des années 70 à aujourd’hui.",
+"en": "The gentleman thief, from the 70s to today."
+},
+"titre": {
+"fr": [
+"n/lupin.webp",
+3.023,
+62.21,
+-2.35,
+-0.98
+],
+"en": [
+"n/lupin.webp",
+3.023,
+62.21,
+-2.35,
+-0.98
+]
+},
+"v": "03052f"
+},
+{
+"cle": "doraemon",
+"slug": "doraemon",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Doraemon",
+"en": "Doraemon"
+},
+"phrase": {
+"fr": "Le chat-robot venu du futur, ses gadgets et ses films.",
+"en": "The robot cat from the future, his gadgets and his films."
+},
+"titre": {
+"fr": [
+"n/doraemon.webp",
+4.706,
+77.61,
+0.85,
+-1.74
+],
+"en": [
+"n/doraemon.webp",
+4.706,
+77.61,
+0.85,
+-1.74
+]
+},
+"v": "7b7b8c"
+},
+{
+"cle": "berserk",
+"slug": "berserk",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Berserk",
+"en": "Berserk"
+},
+"phrase": {
+"fr": "Guts, Griffith et l’Âge d’or, de 1997 à aujourd’hui.",
+"en": "Guts, Griffith and the Golden Age, from 1997 to today."
+},
+"titre": {
+"fr": [
+"n/berserk.webp",
+2.417,
+55.62,
+2.39,
+13.52
+],
+"en": [
+"n/berserk.webp",
+2.417,
+55.62,
+2.39,
+13.52
+]
+},
+"v": "32ba12"
 },
 {
 "cle": "horimiya",
@@ -4220,6 +3268,74 @@
 "v": "35f4a5"
 },
 {
+"cle": "aobuta",
+"slug": "rascal-does-not-dream",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Rascal Does Not Dream",
+"en": "Rascal Does Not Dream"
+},
+"phrase": {
+"fr": "Sakuta, Mai et le syndrome de l’adolescence : la série et les films.",
+"en": "Sakuta, Mai and Adolescence Syndrome: the series and the films."
+},
+"titre": {
+"fr": [
+"n/aobuta.webp",
+4.571,
+76.49,
+0.19,
+4.4
+],
+"en": [
+"n/aobuta.webp",
+4.571,
+76.49,
+0.19,
+4.4
+]
+},
+"v": "00f22a"
+},
+{
+"cle": "quintuplets",
+"slug": "the-quintessential-quintuplets",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "The Quintessential Quintuplets",
+"en": "The Quintessential Quintuplets"
+},
+"phrase": {
+"fr": "Cinq sœurs, un professeur, et une seule future mariée.",
+"en": "Five sisters, one tutor and only one future bride."
+},
+"titre": {
+"fr": [
+"n/quintuplets.webp",
+1.658,
+46.06,
+0.44,
+-0.04
+],
+"en": [
+"n/quintuplets.webp",
+1.658,
+46.06,
+0.44,
+-0.04
+]
+},
+"v": "5ae9ff"
+},
+{
 "cle": "fruits",
 "slug": "fruits-basket",
 "famille": "univers",
@@ -4254,174 +3370,174 @@
 "v": "8afc39"
 },
 {
-"cle": "kakegurui",
-"slug": "kakegurui",
+"cle": "kanokari",
+"slug": "rent-a-girlfriend",
 "famille": "univers",
 "cadre": [
 50,
 30
 ],
 "nom": {
-"fr": "Kakegurui",
-"en": "Kakegurui"
+"fr": "Rent-a-Girlfriend",
+"en": "Rent-a-Girlfriend"
 },
 "phrase": {
-"fr": "Au lycée Hyakkao, Yumeko parie pour le frisson.",
-"en": "At Hyakkaou Academy, Yumeko gambles for the thrill."
+"fr": "Kazuya loue une petite amie, et tout se complique.",
+"en": "Kazuya rents a girlfriend, and it all gets complicated."
 },
 "titre": {
 "fr": [
-"n/kakegurui.webp",
-3.252,
-64.52,
--1.17,
--0.03
+"n/kanokari.webp",
+2.254,
+53.71,
+7.95,
+-4.62
 ],
 "en": [
-"n/kakegurui.webp",
-3.252,
-64.52,
--1.17,
--0.03
+"n/kanokari.webp",
+2.254,
+53.71,
+7.95,
+-4.62
 ]
 },
-"v": "2eebbb"
+"v": "d43759"
 },
 {
-"cle": "blacklagoon",
-"slug": "black-lagoon",
+"cle": "oregairu",
+"slug": "my-teen-romantic-comedy-snafu",
 "famille": "univers",
 "cadre": [
 50,
 30
 ],
 "nom": {
-"fr": "Black Lagoon",
-"en": "Black Lagoon"
+"fr": "My Teen Romantic Comedy SNAFU",
+"en": "My Teen Romantic Comedy SNAFU"
 },
 "phrase": {
-"fr": "Rock, Revy et les mercenaires de Roanapur.",
-"en": "Rock, Revy and the mercenaries of Roanapur."
+"fr": "Hachiman, Yukino et Yui au club des volontaires.",
+"en": "Hachiman, Yukino and Yui in the Service Club."
 },
 "titre": {
 "fr": [
-"n/blacklagoon.webp",
-6.107,
-78,
--0.56,
--0.8
+"n/oregairu.webp",
+1.879,
+49.04,
+2.58,
+-0.21
 ],
 "en": [
-"n/blacklagoon.webp",
-6.107,
-78,
--0.56,
--0.8
+"n/oregairu.webp",
+1.879,
+49.04,
+2.58,
+-0.21
 ]
 },
-"v": "0ab382"
+"v": "9c1690"
 },
 {
-"cle": "beastars",
-"slug": "beastars",
+"cle": "komi",
+"slug": "komi-cant-communicate",
 "famille": "univers",
 "cadre": [
 50,
 30
 ],
 "nom": {
-"fr": "Beastars",
-"en": "Beastars"
+"fr": "Komi cherche ses mots",
+"en": "Komi Can’t Communicate"
 },
 "phrase": {
-"fr": "Legoshi le loup, Haru la lapine et l’instinct entre eux.",
-"en": "Legoshi the wolf, Haru the rabbit and the instinct between them."
+"fr": "Komi veut cent amis, mais n’arrive pas à parler.",
+"en": "Komi wants a hundred friends but can’t manage to speak."
 },
 "titre": {
 "fr": [
-"n/beastars.webp",
-5.063,
+"n/komi.webp",
+12.698,
 78,
--0.34,
--5.25
+1.6,
+-16.99
 ],
 "en": [
-"n/beastars.webp",
-5.063,
+"n/komi.en.webp",
+12.698,
 78,
--0.34,
--5.25
+0.38,
+-15.07
 ]
 },
-"v": "8ffd6d"
+"v": "ed2611"
 },
 {
-"cle": "saiki",
-"slug": "the-disastrous-life-of-saiki-k",
+"cle": "clannad",
+"slug": "clannad",
 "famille": "univers",
 "cadre": [
 50,
 30
 ],
 "nom": {
-"fr": "Saiki Kusuo no Psi-nan",
-"en": "The Disastrous Life of Saiki K."
+"fr": "Clannad",
+"en": "Clannad"
 },
 "phrase": {
-"fr": "Saiki a tous les pouvoirs et ne veut qu’une chose : la paix.",
-"en": "Saiki has every power and wants just one thing: peace."
+"fr": "Tomoya et Nagisa, jusqu’à After Story.",
+"en": "Tomoya and Nagisa, all the way to After Story."
 },
 "titre": {
 "fr": [
-"n/saiki.webp",
-3.142,
-63.42,
--1.64,
--10.47
+"n/clannad.webp",
+6.78,
+78,
+-3.39,
+-1.1
 ],
 "en": [
-"n/saiki.webp",
-3.142,
-63.42,
--1.64,
--10.47
+"n/clannad.webp",
+6.78,
+78,
+-3.39,
+-1.1
 ]
 },
-"v": "2a8b2b"
+"v": "85d20b"
 },
 {
-"cle": "goblin",
-"slug": "goblin-slayer",
+"cle": "kon",
+"slug": "k-on",
 "famille": "univers",
 "cadre": [
 50,
 30
 ],
 "nom": {
-"fr": "Goblin Slayer",
-"en": "Goblin Slayer"
+"fr": "K-ON!",
+"en": "K-ON!"
 },
 "phrase": {
-"fr": "Un seul but : exterminer tous les gobelins.",
-"en": "One single goal: to kill every goblin."
+"fr": "Du thé, des gâteaux et un peu de musique.",
+"en": "Tea, cakes and a little music."
 },
 "titre": {
 "fr": [
-"n/goblin.webp",
-3.555,
-67.45,
-0.09,
--4.91
+"n/kon.webp",
+2.174,
+52.75,
+1.65,
+-12.78
 ],
 "en": [
-"n/goblin.webp",
-3.555,
-67.45,
-0.09,
--4.91
+"n/kon.webp",
+2.174,
+52.75,
+1.65,
+-12.78
 ]
 },
-"v": "5878d9"
+"v": "7ed22e"
 },
 {
 "cle": "seraph",
@@ -4458,6 +3574,74 @@
 "v": "705d23"
 },
 {
+"cle": "gurren",
+"slug": "gurren-lagann",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Gurren Lagann",
+"en": "Gurren Lagann"
+},
+"phrase": {
+"fr": "Simon, Kamina et une foreuse qui perce le ciel.",
+"en": "Simon, Kamina and a drill that will pierce the heavens."
+},
+"titre": {
+"fr": [
+"n/gurren.webp",
+3.788,
+69.63,
+0.17,
+-1.83
+],
+"en": [
+"n/gurren.webp",
+3.788,
+69.63,
+0.17,
+-1.83
+]
+},
+"v": "5870ba"
+},
+{
+"cle": "madoka",
+"slug": "puella-magi-madoka-magica",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Puella Magi Madoka Magica",
+"en": "Puella Magi Madoka Magica"
+},
+"phrase": {
+"fr": "La série, les films et Magia Record.",
+"en": "The series, the films and Magia Record."
+},
+"titre": {
+"fr": [
+"n/madoka.webp",
+6.57,
+78,
+0.8,
+-9.48
+],
+"en": [
+"n/madoka.webp",
+6.57,
+78,
+0.8,
+-9.48
+]
+},
+"v": "dbae80"
+},
+{
 "cle": "eightysix",
 "slug": "86-eighty-six",
 "famille": "univers",
@@ -4492,208 +3676,310 @@
 "v": "9a10cd"
 },
 {
-"cle": "dorohedoro",
-"slug": "dorohedoro",
+"cle": "goblin",
+"slug": "goblin-slayer",
 "famille": "univers",
 "cadre": [
 50,
 30
 ],
 "nom": {
-"fr": "Dorohedoro",
-"en": "Dorohedoro"
+"fr": "Goblin Slayer",
+"en": "Goblin Slayer"
 },
 "phrase": {
-"fr": "Caïman veut retrouver sa tête, et le mage qui l’a maudit.",
-"en": "Caiman wants his face back, and the sorcerer who cursed him."
+"fr": "Un seul but : exterminer tous les gobelins.",
+"en": "One single goal: to kill every goblin."
 },
 "titre": {
 "fr": [
-"n/dorohedoro.webp",
-3.587,
-67.76,
-2.05,
--4.0
+"n/goblin.webp",
+3.555,
+67.45,
+0.09,
+-4.91
 ],
 "en": [
-"n/dorohedoro.webp",
-3.587,
-67.76,
-2.05,
--4.0
+"n/goblin.webp",
+3.555,
+67.45,
+0.09,
+-4.91
 ]
 },
-"v": "b7b42e"
+"v": "5878d9"
 },
 {
-"cle": "rankingkings",
-"slug": "ranking-of-kings",
+"cle": "blackbutler",
+"slug": "black-butler",
 "famille": "univers",
 "cadre": [
 50,
 30
 ],
 "nom": {
-"fr": "Ranking of Kings",
-"en": "Ranking of Kings"
+"fr": "Black Butler",
+"en": "Black Butler"
 },
 "phrase": {
-"fr": "Bojji, sourd et sans force, deviendra le plus grand des rois.",
-"en": "Bojji, deaf and powerless, will become the greatest king."
+"fr": "Ciel Phantomhive et son majordome diaboliquement bon.",
+"en": "Ciel Phantomhive and one hell of a butler."
 },
 "titre": {
 "fr": [
-"n/rankingkings.webp",
-2.978,
-61.74,
--2.63,
-3.92
+"n/blackbutler.webp",
+1.519,
+44.1,
+6.74,
+8.51
 ],
 "en": [
-"n/rankingkings.webp",
-2.978,
-61.74,
--2.63,
-3.92
+"n/blackbutler.webp",
+1.519,
+44.1,
+6.74,
+8.51
 ]
 },
-"v": "962a50"
+"v": "5348be"
 },
 {
-"cle": "worldtrigger",
-"slug": "world-trigger",
+"cle": "durarara",
+"slug": "durarara",
 "famille": "univers",
 "cadre": [
 50,
 30
 ],
 "nom": {
-"fr": "World Trigger",
-"en": "World Trigger"
+"fr": "Durarara!!",
+"en": "Durarara!!"
 },
 "phrase": {
-"fr": "Osamu, Yuma et Chika grimpent les rangs de Border.",
-"en": "Osamu, Yuma and Chika climb the ranks of Border."
+"fr": "Ikebukuro, ses gangs et sa motarde sans tête.",
+"en": "Ikebukuro, its gangs and its headless rider."
 },
 "titre": {
 "fr": [
-"n/worldtrigger.webp",
-1.97,
-50.22,
--1.86,
-0.1
+"n/durarara.webp",
+4.031,
+71.83,
+0.96,
+-3.04
 ],
 "en": [
-"n/worldtrigger.webp",
-1.97,
-50.22,
--1.86,
-0.1
+"n/durarara.webp",
+4.031,
+71.83,
+0.96,
+-3.04
 ]
 },
-"v": "4b76d3"
+"v": "049af4"
 },
 {
-"cle": "shamanking",
-"slug": "shaman-king",
+"cle": "devilpart",
+"slug": "the-devil-is-a-part-timer",
 "famille": "univers",
 "cadre": [
 50,
 30
 ],
 "nom": {
-"fr": "Shaman King",
-"en": "Shaman King"
+"fr": "The Devil Is a Part-Timer!",
+"en": "The Devil Is a Part-Timer!"
 },
 "phrase": {
-"fr": "Yoh, Amidamaru et le tournoi des shamans.",
-"en": "Yoh, Amidamaru and the Shaman Fight."
+"fr": "Le roi démon travaille maintenant dans un fast-food.",
+"en": "The Demon King now works in a fast-food restaurant."
 },
 "titre": {
 "fr": [
-"n/shamanking.webp",
-1.426,
-42.72,
-1.6,
-2.84
+"n/devilpart.webp",
+2.224,
+53.35,
+6.25,
+-7.14
 ],
 "en": [
-"n/shamanking.webp",
-1.426,
-42.72,
-1.6,
-2.84
+"n/devilpart.webp",
+2.224,
+53.35,
+6.25,
+-7.14
 ]
 },
-"v": "f7ecca"
+"v": "053666"
 },
 {
-"cle": "magi",
-"slug": "magi",
+"cle": "saiki",
+"slug": "the-disastrous-life-of-saiki-k",
 "famille": "univers",
 "cadre": [
 50,
 30
 ],
 "nom": {
-"fr": "Magi",
-"en": "Magi"
+"fr": "Saiki Kusuo no Psi-nan",
+"en": "The Disastrous Life of Saiki K."
 },
 "phrase": {
-"fr": "Aladdin, Alibaba, Morgiana et les donjons des djinns.",
-"en": "Aladdin, Alibaba, Morgiana and the dungeons of the djinn."
+"fr": "Saiki a tous les pouvoirs et ne veut qu’une chose : la paix.",
+"en": "Saiki has every power and wants just one thing: peace."
 },
 "titre": {
 "fr": [
-"n/magi.webp",
-1.941,
-49.84,
--1.75,
-0.78
+"n/saiki.webp",
+3.142,
+63.42,
+-1.64,
+-10.47
 ],
 "en": [
-"n/magi.webp",
-1.941,
-49.84,
--1.75,
-0.78
+"n/saiki.webp",
+3.142,
+63.42,
+-1.64,
+-10.47
 ]
 },
-"v": "12722b"
+"v": "2a8b2b"
 },
 {
-"cle": "ragnarok",
-"slug": "record-of-ragnarok",
+"cle": "toyoureternity",
+"slug": "to-your-eternity",
 "famille": "univers",
 "cadre": [
 50,
 30
 ],
 "nom": {
-"fr": "Valkyrie Apocalypse",
-"en": "Record of Ragnarok"
+"fr": "To Your Eternity",
+"en": "To Your Eternity"
 },
 "phrase": {
-"fr": "Treize duels entre les dieux et l’humanité.",
-"en": "Thirteen duels between the gods and humanity."
+"fr": "Imm, l’être immortel qui apprend à vivre auprès des hommes.",
+"en": "Fushi, the immortal being who learns to live among humans."
 },
 "titre": {
 "fr": [
-"n/ragnarok.webp",
-9.639,
+"n/toyoureternity.webp",
+5.714,
 78,
-0.89,
--0.93
+-0.97,
+1.69
 ],
 "en": [
-"n/ragnarok.en.webp",
-9.091,
+"n/toyoureternity.webp",
+5.714,
 78,
-0.01,
-0.52
+-0.97,
+1.69
 ]
 },
-"v": "562861"
+"v": "2eca51"
+},
+{
+"cle": "towergod",
+"slug": "tower-of-god",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Tower of God",
+"en": "Tower of God"
+},
+"phrase": {
+"fr": "Bam gravit la Tour pour retrouver Rachel.",
+"en": "Bam climbs the Tower to find Rachel."
+},
+"titre": {
+"fr": [
+"n/towergod.webp",
+3.616,
+68.04,
+-2.05,
+1.91
+],
+"en": [
+"n/towergod.webp",
+3.616,
+68.04,
+-2.05,
+1.91
+]
+},
+"v": "69e9e2"
+},
+{
+"cle": "beastars",
+"slug": "beastars",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Beastars",
+"en": "Beastars"
+},
+"phrase": {
+"fr": "Legoshi le loup, Haru la lapine et l’instinct entre eux.",
+"en": "Legoshi the wolf, Haru the rabbit and the instinct between them."
+},
+"titre": {
+"fr": [
+"n/beastars.webp",
+5.063,
+78,
+-0.34,
+-5.25
+],
+"en": [
+"n/beastars.webp",
+5.063,
+78,
+-0.34,
+-5.25
+]
+},
+"v": "8ffd6d"
+},
+{
+"cle": "windbreaker",
+"slug": "wind-breaker",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Wind Breaker",
+"en": "Wind Breaker"
+},
+"phrase": {
+"fr": "Les voyous de Furin protègent leur ville à coups de poing.",
+"en": "Furin’s delinquents protect their town with their fists."
+},
+"titre": {
+"fr": [
+"n/windbreaker.webp",
+7.018,
+78,
+0.32,
+-0.24
+],
+"en": [
+"n/windbreaker.webp",
+7.018,
+78,
+0.32,
+-0.24
+]
+},
+"v": "824f30"
 },
 {
 "cle": "hellsing",
@@ -4728,6 +4014,40 @@
 ]
 },
 "v": "dd6e47"
+},
+{
+"cle": "blacklagoon",
+"slug": "black-lagoon",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Black Lagoon",
+"en": "Black Lagoon"
+},
+"phrase": {
+"fr": "Rock, Revy et les mercenaires de Roanapur.",
+"en": "Rock, Revy and the mercenaries of Roanapur."
+},
+"titre": {
+"fr": [
+"n/blacklagoon.webp",
+6.107,
+78,
+-0.56,
+-0.8
+],
+"en": [
+"n/blacklagoon.webp",
+6.107,
+78,
+-0.56,
+-0.8
+]
+},
+"v": "0ab382"
 },
 {
 "cle": "trigun",
@@ -4798,140 +4118,820 @@
 "v": "ddae6f"
 },
 {
-"cle": "towergod",
-"slug": "tower-of-god",
+"cle": "shamanking",
+"slug": "shaman-king",
 "famille": "univers",
 "cadre": [
 50,
 30
 ],
 "nom": {
-"fr": "Tower of God",
-"en": "Tower of God"
+"fr": "Shaman King",
+"en": "Shaman King"
 },
 "phrase": {
-"fr": "Bam gravit la Tour pour retrouver Rachel.",
-"en": "Bam climbs the Tower to find Rachel."
+"fr": "Yoh, Amidamaru et le tournoi des shamans.",
+"en": "Yoh, Amidamaru and the Shaman Fight."
 },
 "titre": {
 "fr": [
-"n/towergod.webp",
-3.616,
-68.04,
--2.05,
-1.91
-],
-"en": [
-"n/towergod.webp",
-3.616,
-68.04,
--2.05,
-1.91
-]
-},
-"v": "69e9e2"
-},
-{
-"cle": "toyoureternity",
-"slug": "to-your-eternity",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "To Your Eternity",
-"en": "To Your Eternity"
-},
-"phrase": {
-"fr": "Imm, l’être immortel qui apprend à vivre auprès des hommes.",
-"en": "Fushi, the immortal being who learns to live among humans."
-},
-"titre": {
-"fr": [
-"n/toyoureternity.webp",
-5.714,
-78,
--0.97,
-1.69
-],
-"en": [
-"n/toyoureternity.webp",
-5.714,
-78,
--0.97,
-1.69
-]
-},
-"v": "2eca51"
-},
-{
-"cle": "komi",
-"slug": "komi-cant-communicate",
-"famille": "univers",
-"cadre": [
-50,
-30
-],
-"nom": {
-"fr": "Komi cherche ses mots",
-"en": "Komi Can’t Communicate"
-},
-"phrase": {
-"fr": "Komi veut cent amis, mais n’arrive pas à parler.",
-"en": "Komi wants a hundred friends but can’t manage to speak."
-},
-"titre": {
-"fr": [
-"n/komi.webp",
-12.698,
-78,
+"n/shamanking.webp",
+1.426,
+42.72,
 1.6,
--16.99
+2.84
 ],
 "en": [
-"n/komi.en.webp",
-12.698,
-78,
-0.38,
--15.07
+"n/shamanking.webp",
+1.426,
+42.72,
+1.6,
+2.84
 ]
 },
-"v": "ed2611"
+"v": "f7ecca"
 },
 {
-"cle": "devilpart",
-"slug": "the-devil-is-a-part-timer",
+"cle": "magi",
+"slug": "magi",
 "famille": "univers",
 "cadre": [
 50,
 30
 ],
 "nom": {
-"fr": "The Devil Is a Part-Timer!",
-"en": "The Devil Is a Part-Timer!"
+"fr": "Magi",
+"en": "Magi"
 },
 "phrase": {
-"fr": "Le roi démon travaille maintenant dans un fast-food.",
-"en": "The Demon King now works in a fast-food restaurant."
+"fr": "Aladdin, Alibaba, Morgiana et les donjons des djinns.",
+"en": "Aladdin, Alibaba, Morgiana and the dungeons of the djinn."
 },
 "titre": {
 "fr": [
-"n/devilpart.webp",
-2.224,
-53.35,
-6.25,
--7.14
+"n/magi.webp",
+1.941,
+49.84,
+-1.75,
+0.78
 ],
 "en": [
-"n/devilpart.webp",
-2.224,
-53.35,
-6.25,
--7.14
+"n/magi.webp",
+1.941,
+49.84,
+-1.75,
+0.78
 ]
 },
-"v": "053666"
+"v": "12722b"
+},
+{
+"cle": "baki",
+"slug": "baki",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Baki",
+"en": "Baki"
+},
+"phrase": {
+"fr": "Le tournoi, les condamnés à mort et le père le plus fort du monde.",
+"en": "The tournament, the death row inmates and the strongest father alive."
+},
+"titre": {
+"fr": [
+"n/baki.webp",
+2.712,
+58.92,
+1.89,
+-1.44
+],
+"en": [
+"n/baki.webp",
+2.712,
+58.92,
+1.89,
+-1.44
+]
+},
+"v": "09b7f1"
+},
+{
+"cle": "ippo",
+"slug": "hajime-no-ippo",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Hajime no Ippo",
+"en": "Hajime no Ippo"
+},
+"phrase": {
+"fr": "Ippo monte sur le ring, et le club Kamogawa avec lui.",
+"en": "Ippo steps into the ring, and the Kamogawa Gym with him."
+},
+"titre": {
+"fr": [
+"n/ippo.webp",
+2.292,
+54.17,
+-2.5,
+-1.98
+],
+"en": [
+"n/ippo.webp",
+2.292,
+54.17,
+-2.5,
+-1.98
+]
+},
+"v": "05a92a"
+},
+{
+"cle": "initiald",
+"slug": "initial-d",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Initial D",
+"en": "Initial D"
+},
+"phrase": {
+"fr": "Takumi, son AE86 et les cols de montagne la nuit.",
+"en": "Takumi, his AE86 and mountain passes at night."
+},
+"titre": {
+"fr": [
+"n/initiald.webp",
+4.451,
+75.48,
+-6.34,
+1.81
+],
+"en": [
+"n/initiald.webp",
+4.451,
+75.48,
+-6.34,
+1.81
+]
+},
+"v": "c2fd58"
+},
+{
+"cle": "gits",
+"slug": "ghost-in-the-shell",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Ghost in the Shell",
+"en": "Ghost in the Shell"
+},
+"phrase": {
+"fr": "Le major Kusanagi et la Section 9, des films aux séries.",
+"en": "Major Kusanagi and Section 9, from the films to the series."
+},
+"titre": {
+"fr": [
+"n/gits.webp",
+7.477,
+78,
+0.0,
+-0.82
+],
+"en": [
+"n/gits.webp",
+7.477,
+78,
+0.0,
+-0.82
+]
+},
+"v": "cdf5ca"
+},
+{
+"cle": "goldenkamuy",
+"slug": "golden-kamuy",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Golden Kamuy",
+"en": "Golden Kamuy"
+},
+"phrase": {
+"fr": "Sugimoto et Asirpa sur la piste de l’or des Aïnous.",
+"en": "Sugimoto and Asirpa on the trail of the Ainu gold."
+},
+"titre": {
+"fr": [
+"n/goldenkamuy.webp",
+5.289,
+78,
+-0.08,
+-0.46
+],
+"en": [
+"n/goldenkamuy.webp",
+5.289,
+78,
+-0.08,
+-0.46
+]
+},
+"v": "50a79e"
+},
+{
+"cle": "kingdom",
+"slug": "kingdom",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Kingdom",
+"en": "Kingdom"
+},
+"phrase": {
+"fr": "Shin veut devenir le plus grand général sous les cieux.",
+"en": "Xin wants to become the greatest general under the heavens."
+},
+"titre": {
+"fr": [
+"n/kingdom.webp",
+3.828,
+70.0,
+5.33,
+-2.48
+],
+"en": [
+"n/kingdom.webp",
+3.828,
+70.0,
+5.33,
+-2.48
+]
+},
+"v": "e9f95e"
+},
+{
+"cle": "inazuma",
+"slug": "inazuma-eleven",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Inazuma Eleven",
+"en": "Inazuma Eleven"
+},
+"phrase": {
+"fr": "Raimon et ses tirs surnaturels, d’Endou à Orion.",
+"en": "Raimon and its supernatural shots, from Endou to Orion."
+},
+"titre": {
+"fr": [
+"n/inazuma.webp",
+2.402,
+55.45,
+-0.28,
+-1.55
+],
+"en": [
+"n/inazuma.webp",
+2.402,
+55.45,
+-0.28,
+-1.55
+]
+},
+"v": "7f04f9"
+},
+{
+"cle": "beyblade",
+"slug": "beyblade",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Beyblade",
+"en": "Beyblade"
+},
+"phrase": {
+"fr": "Hyper vitesse : toutes les toupies, de Tyson à Beyblade X.",
+"en": "Let it rip: every generation, from Tyson to Beyblade X."
+},
+"titre": {
+"fr": [
+"n/beyblade.webp",
+3.376,
+65.73,
+-4.94,
+1.94
+],
+"en": [
+"n/beyblade.webp",
+3.376,
+65.73,
+-4.94,
+1.94
+]
+},
+"v": "3d75c8"
+},
+{
+"cle": "ragnarok",
+"slug": "record-of-ragnarok",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Valkyrie Apocalypse",
+"en": "Record of Ragnarok"
+},
+"phrase": {
+"fr": "Treize duels entre les dieux et l’humanité.",
+"en": "Thirteen duels between the gods and humanity."
+},
+"titre": {
+"fr": [
+"n/ragnarok.webp",
+9.639,
+78,
+0.89,
+-0.93
+],
+"en": [
+"n/ragnarok.en.webp",
+9.091,
+78,
+0.01,
+0.52
+]
+},
+"v": "562861"
+},
+{
+"cle": "dorohedoro",
+"slug": "dorohedoro",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Dorohedoro",
+"en": "Dorohedoro"
+},
+"phrase": {
+"fr": "Caïman veut retrouver sa tête, et le mage qui l’a maudit.",
+"en": "Caiman wants his face back, and the sorcerer who cursed him."
+},
+"titre": {
+"fr": [
+"n/dorohedoro.webp",
+3.587,
+67.76,
+2.05,
+-4.0
+],
+"en": [
+"n/dorohedoro.webp",
+3.587,
+67.76,
+2.05,
+-4.0
+]
+},
+"v": "b7b42e"
+},
+{
+"cle": "rankingkings",
+"slug": "ranking-of-kings",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Ranking of Kings",
+"en": "Ranking of Kings"
+},
+"phrase": {
+"fr": "Bojji, sourd et sans force, deviendra le plus grand des rois.",
+"en": "Bojji, deaf and powerless, will become the greatest king."
+},
+"titre": {
+"fr": [
+"n/rankingkings.webp",
+2.978,
+61.74,
+-2.63,
+3.92
+],
+"en": [
+"n/rankingkings.webp",
+2.978,
+61.74,
+-2.63,
+3.92
+]
+},
+"v": "962a50"
+},
+{
+"cle": "danganronpa",
+"slug": "danganronpa",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Danganronpa",
+"en": "Danganronpa"
+},
+"phrase": {
+"fr": "L’académie du Pic de l’Espoir et les procès de Monokuma.",
+"en": "Hope’s Peak Academy and Monokuma’s class trials."
+},
+"titre": {
+"fr": [
+"n/danganronpa.webp",
+4.863,
+78,
+-1.98,
+-0.12
+],
+"en": [
+"n/danganronpa.webp",
+4.863,
+78,
+-1.98,
+-0.12
+]
+},
+"v": "6b2e7b"
+},
+{
+"cle": "datealive",
+"slug": "date-a-live",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Date A Live",
+"en": "Date A Live"
+},
+"phrase": {
+"fr": "Pour sauver le monde, il faut séduire les Esprits.",
+"en": "To save the world, you have to date the Spirits."
+},
+"titre": {
+"fr": [
+"n/datealive.webp",
+7.407,
+78,
+-6.51,
+-3.19
+],
+"en": [
+"n/datealive.webp",
+7.407,
+78,
+-6.51,
+-3.19
+]
+},
+"v": "de1cab"
+},
+{
+"cle": "mahouka",
+"slug": "the-irregular-at-magic-high-school",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "The Irregular at Magic High School",
+"en": "The Irregular at Magic High School"
+},
+"phrase": {
+"fr": "Tatsuya et Miyuki, au lycée où la magie est une science.",
+"en": "Tatsuya and Miyuki, at the school where magic is a science."
+},
+"titre": {
+"fr": [
+"n/mahouka.webp",
+3.089,
+62.88,
+0.24,
+3.08
+],
+"en": [
+"n/mahouka.webp",
+3.089,
+62.88,
+0.24,
+3.08
+]
+},
+"v": "c28f95"
+},
+{
+"cle": "index",
+"slug": "a-certain-magical-index",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "A Certain Magical Index",
+"en": "A Certain Magical Index"
+},
+"phrase": {
+"fr": "La Cité académique au complet : Index, Railgun et Accelerator.",
+"en": "All of Academy City: Index, Railgun and Accelerator."
+},
+"titre": {
+"fr": [
+"n/index.webp",
+3.054,
+62.53,
+0.0,
+-5.6
+],
+"en": [
+"n/index.webp",
+3.054,
+62.53,
+0.0,
+-5.6
+]
+},
+"v": "96d6df"
+},
+{
+"cle": "higurashi",
+"slug": "higurashi",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Higurashi",
+"en": "Higurashi"
+},
+"phrase": {
+"fr": "Hinamizawa, juin 1983, encore et encore.",
+"en": "Hinamizawa, June 1983, over and over."
+},
+"titre": {
+"fr": [
+"n/higurashi.webp",
+3.15,
+63.49,
+0.86,
+3.59
+],
+"en": [
+"n/higurashi.webp",
+3.15,
+63.49,
+0.86,
+3.59
+]
+},
+"v": "81fb4e"
+},
+{
+"cle": "free",
+"slug": "free",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Free!",
+"en": "Free!"
+},
+"phrase": {
+"fr": "Haruka, Makoto, Rin et l’appel de l’eau.",
+"en": "Haruka, Makoto, Rin and the call of the water."
+},
+"titre": {
+"fr": [
+"n/free.webp",
+1.937,
+49.79,
+-2.65,
+-4.91
+],
+"en": [
+"n/free.webp",
+1.937,
+49.79,
+-2.65,
+-4.91
+]
+},
+"v": "484d19"
+},
+{
+"cle": "worldtrigger",
+"slug": "world-trigger",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "World Trigger",
+"en": "World Trigger"
+},
+"phrase": {
+"fr": "Osamu, Yuma et Chika grimpent les rangs de Border.",
+"en": "Osamu, Yuma and Chika climb the ranks of Border."
+},
+"titre": {
+"fr": [
+"n/worldtrigger.webp",
+1.97,
+50.22,
+-1.86,
+0.1
+],
+"en": [
+"n/worldtrigger.webp",
+1.97,
+50.22,
+-1.86,
+0.1
+]
+},
+"v": "4b76d3"
+},
+{
+"cle": "yurucamp",
+"slug": "laid-back-camp",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Laid-Back Camp",
+"en": "Laid-Back Camp"
+},
+"phrase": {
+"fr": "Une tente, un feu, le mont Fuji.",
+"en": "A tent, a campfire, Mount Fuji."
+},
+"titre": {
+"fr": [
+"n/yurucamp.webp",
+2.707,
+58.87,
+0.58,
+4.75
+],
+"en": [
+"n/yurucamp.webp",
+2.707,
+58.87,
+0.58,
+4.75
+]
+},
+"v": "ddc495"
+},
+{
+"cle": "natsume",
+"slug": "natsumes-book-of-friends",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Le Pacte des Yokai",
+"en": "Natsume’s Book of Friends"
+},
+"phrase": {
+"fr": "Natsume rend leur nom aux yokai, un par un.",
+"en": "Natsume gives the yokai their names back, one by one."
+},
+"titre": {
+"fr": [
+"n/natsume.webp",
+6.107,
+78,
+0.06,
+-15.57
+],
+"en": [
+"n/natsume.webp",
+6.107,
+78,
+0.06,
+-15.57
+]
+},
+"v": "0dde89"
+},
+{
+"cle": "shinchan",
+"slug": "shin-chan",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Shin-chan",
+"en": "Shin-chan"
+},
+"phrase": {
+"fr": "Le garnement le plus insolent du Japon, en série et au cinéma.",
+"en": "Japan’s cheekiest kid, on TV and on the big screen."
+},
+"titre": {
+"fr": [
+"n/shinchan.webp",
+3.653,
+68.38,
+2.64,
+-1.4
+],
+"en": [
+"n/shinchan.webp",
+3.653,
+68.38,
+2.64,
+-1.4
+]
+},
+"v": "f64d08"
+},
+{
+"cle": "yokaiwatch",
+"slug": "yo-kai-watch",
+"famille": "univers",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Yo-kai Watch",
+"en": "Yo-kai Watch"
+},
+"phrase": {
+"fr": "Nathan, Jibanyan et les Yo-kai que personne d’autre ne voit.",
+"en": "Nate, Jibanyan and the Yo-kai no one else can see."
+},
+"titre": {
+"fr": [
+"n/yokaiwatch.webp",
+1.767,
+47.55,
+-2.45,
+6.08
+],
+"en": [
+"n/yokaiwatch.webp",
+1.767,
+47.55,
+-2.45,
+6.08
+]
+},
+"v": "3031fe"
 },
 {
 "cle": "crunchyroll",
