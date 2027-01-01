@@ -1,17 +1,12 @@
-import type { GetStaticProps } from "next";
-import Head from "next/head";
 import Link from "next/link";
 import { useLayoutEffect, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
-import { Navbar } from "@/components/shared/NavBar";
 import BoutonDensite, { useDensite, type Densite } from "@/components/shared/Densite";
 import ChampRecherche from "@/components/shared/ChampRecherche";
-import Footer from "@/components/shared/footer";
-import PageScrollbar from "@/components/shared/PageScrollbar";
-import Banniere, { useQuand } from "@/components/sorties/Banniere";
-import Mois from "@/components/sorties/Mois";
-import { LES_MOIS } from "@/components/sorties/Roulette";
+import Banniere, { useQuand } from "./Banniere";
+import Mois from "./Mois";
+import { LES_MOIS } from "./Roulette";
 import { glisseCase } from "@/lib/home/passage";
 import { ANNEE, image, parDate, parPop, type Sortie } from "@/lib/sorties";
 import { range, retient, type Avant } from "@/lib/sorties/rangement";
@@ -26,22 +21,15 @@ const charge = (l: Sortie[]) => {
 };
 const useAvantPeinture = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
-/* Dates et popularite relues sur AniList une fois par jour, jamais a la visite. En panne : celles du depot. */
-export const getStaticProps: GetStaticProps = async () => {
-  const { aJour } = await import("@/lib/sorties/aJour");
-  const { l, frais } = await aJour();
-  return { props: { sorties: l, ceMois: new Date().getMonth() + 1 }, revalidate: frais ? 86_400 : 3_600 };
-};
-
 type Tri = "date" | "pop";
 /** Un mois (1 a 12), tout, ou ce qui n'a pas encore de mois (`mois` nul). */
 type Vue = "tous" | "inconnu" | "mois";
 /** Retrouve en revenant d'une fiche (`cle` : l'entree de l'historique). Ouverte a neuf, la page montre le mois ou l'on est. */
 const memoire = { cle: "", tri: "date" as Tri, vue: "mois" as Vue, mois: 0, q: "" };
 
-/** TOUTES LES SORTIES DE L'ANNEE (docs/COMPOSANTS.md) : tous en banniere ; un mois a la fois, tous, ou ceux dont le mois est inconnu. La recherche
+/** TOUTES LES SORTIES DE L'ANNEE, la section « Annee » du Programme (docs/COMPOSANTS.md) : tous en banniere ; un mois a la fois, tous, ou ceux dont le mois est inconnu. La recherche
     regarde toute l'annee : « Tous » s'allume, et choisir un mois l'efface. */
-export default function Releases({ sorties, ceMois }: { sorties: Sortie[]; ceMois: number }) {
+export default function Annee({ sorties, ceMois }: { sorties: Sortie[]; ceMois: number }) {
   const { t, i18n } = useTranslation();
   /** Rien d'annonce ces mois-la : on y va quand meme, la page le dit. */
   const vides = useMemo(() => LES_MOIS.filter((m) => !sorties.some((s) => s.mois === m)), [sorties]);
@@ -52,7 +40,7 @@ export default function Releases({ sorties, ceMois }: { sorties: Sortie[]; ceMoi
   const pref = useTitlePref();
   const cible = useClickTarget();
   const quand = useQuand();
-  const page = useRef<HTMLElement>(null);
+  const page = useRef<HTMLDivElement>(null);
   const avant = useRef<{ cartes: Avant; roses: (DOMRect | null)[]; y: number; etat: typeof etat } | null>(null);
   const corps = useRef<HTMLDivElement>(null);
   const vuAvant = useRef("");
@@ -148,16 +136,8 @@ export default function Releases({ sorties, ceMois }: { sorties: Sortie[]; ceMoi
       })}
     </ul>
   );
-  const titre = t("sorties.titre", { an: ANNEE });
   return (
-    <>
-      <Head>
-        <title>{`${titre} • AniScroll`}</title>
-      </Head>
-      <Navbar />
-      <PageScrollbar touch />
-      <main ref={page} className="as-so-page" data-densite={choisie || etroit ? densite : undefined}>
-        <h1>{titre}</h1>
+    <div ref={page} className="as-so-page" data-densite={choisie || etroit ? densite : undefined}>
         <div className="as-so-choix">
           {/* Deux compartiments, une toute petite vague entre les deux. */}
           <div className="as-so-vues" role="group" aria-label={t("sorties.montrer")}>
@@ -194,8 +174,6 @@ export default function Releases({ sorties, ceMois }: { sorties: Sortie[]; ceMoi
           )}
           {!!l.length && grille(l)}
         </div>
-      </main>
-      <Footer />
-    </>
+    </div>
   );
 }

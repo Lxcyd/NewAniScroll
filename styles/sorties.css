@@ -171,3 +171,72 @@
   [data-densite="2"] .as-so-grille .as-so-date { top: auto; bottom: 4px; right: 4px; width: auto; transform: none; }
   [data-densite="2"] .as-so-grille .as-so-quoi { font-size: 11px; }
 }
+
+/* ═══ LE PROGRAMME (pages/en/schedule, docs/COMPOSANTS.md ; Luc, 02/01/2027) ═══ */
+.as-pg { overflow-x: clip; min-height: 100vh; background: var(--as-fond); }
+/* La tete : le mur des bannieres sous la barre du site, le titre, « Semaine / Annee ». */
+.as-pg-tete { position: relative; isolation: isolate; display: flex; flex-direction: column; justify-content: flex-end; gap: 18px; height: calc(300px + var(--as-nav-h)); overflow: hidden; padding: 0 var(--as-bord) 16px; }
+.as-pg-tete::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(#0c0d1000 12%, #0c0d10e0 62%, #0c0d10); }
+.as-pg-tete h1 { white-space: nowrap; font: 800 min(16.5vw, 96px) / 0.82 "Barlow Condensed", Karla, sans-serif; color: #fff; animation: as-pg-arrive 0.34s cubic-bezier(0.22, 1, 0.36, 1); }
+.as-pg-sections button { flex: 1; min-height: 48px; font-size: 17px; }
+@keyframes as-pg-arrive { from { opacity: 0; transform: translateY(14px); } }
+/* L'annee : sa page d'avant, sous la tete. */
+.as-pg > .as-so-page { min-height: 70vh; padding-top: 0; }
+/* Les jours, au milieu. */
+.as-pg-semaine { padding-bottom: 72px; }
+.as-sched-bar { display: flex; justify-content: center; padding: 8px var(--as-bord); background: var(--as-fond); }
+.as-sched-bar > .as-seg { scrollbar-width: none; }
+.as-sched-bar > .as-seg::-webkit-scrollbar { display: none; }
+.as-sched-bar button { min-height: 44px; }
+.as-pg-corps { min-height: 60vh; max-width: calc(880px + 2 * var(--as-bord)); margin-inline: auto; padding-inline: var(--as-bord); }
+.as-pg-corps h2 { margin: 18px 0 16px; font: 600 24px/1.2 Outfit, sans-serif; color: #fff; }
+.as-pg-corps h2 small { margin-left: 10px; font: 500 16px/1.2 Karla, sans-serif; color: #b0b1bb; }
+.as-pg-corps section + section h2 { margin-top: 44px; }
+.as-pg-corps > .as-pg-frise { margin-top: 60px; }
+.as-pg-rien { padding: 60px 0; text-align: center; font: 17px/1.4 Karla, sans-serif; color: #b0b1bb; }
+/* La journee de haut en bas : l'heure, le fil, l'affiche et la banniere de la meme hauteur. */
+.as-pg-frise { --h: 46px; --ecart: 22px; position: relative; display: grid; gap: 10px; }
+.as-pg-frise::before { content: ""; position: absolute; left: calc(var(--h) + var(--ecart) / 2 - 1px); top: 0; bottom: 0; width: 2px; background: #2a2c36; }
+.as-pg-rang { position: relative; display: grid; grid-template-columns: var(--h) minmax(0, 1fr); gap: var(--ecart); align-items: center; }
+.as-pg-rang::before { content: ""; position: absolute; left: calc(var(--h) + var(--ecart) / 2 - 5px); top: calc(50% - 5px); width: 10px; height: 10px; border-radius: 50%; background: #4a4d5a; }
+.as-pg-rang[data-sorti]::before { background: var(--brand-primary, #e94560); }
+.as-pg-h { text-align: right; font: 800 23px/1 "Barlow Condensed", Karla, sans-serif; color: #fff; }
+.as-pg-rang[data-sorti] > .as-pg-h { color: #8d90a0; }
+/* 2 sur 3 et 960 sur 290 : ces deux parts donnent la meme hauteur. */
+.as-pg-carte { display: grid; grid-template-columns: 0.66667fr 3.31034fr; gap: 6px; transition: filter 0.2s; }
+.as-pg-affiche { position: relative; display: block; aspect-ratio: 2 / 3; overflow: hidden; border-radius: 8px; background-color: #1c1e25; }
+.as-pg-affiche > img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+.as-pg-ban { display: block; aspect-ratio: 960 / 290; container-type: inline-size; border-radius: 12px; background: #1c1e25; }
+.as-pg-ban:has(.as-so-ban) { background: none; }
+.as-pg-ban > .as-so-ban { --u: 1cqw; height: 100%; border-radius: 10px; }
+.as-pg-ban .as-so-quoi { font-size: max(11px, 3.4 * var(--u)); }
+.as-pg-ban .as-so-an[data-long] { font-size: calc(8 * var(--u)); line-height: 1; }
+/* Sans banniere a nous : les memes ombres, et le titre en toutes lettres. */
+.as-so-ban[data-ecrit]::before { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit; background: linear-gradient(90deg, #0c0d10e6, #0c0d1099 34%, #0c0d1000 58%), linear-gradient(270deg, #0c0d10d9, #0c0d1080 24%, #0c0d1000 42%); }
+.as-so-ban[data-ecrit] > :is(.as-pg-nom, .as-so-date) { z-index: 2; }
+.as-so-ban[data-affiche] > .as-so-fond { object-position: 50% 28%; }
+.as-pg-nom { position: absolute; left: 4%; top: 50%; width: 46%; transform: translateY(-50%); display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; font: 600 max(13px, 4 * var(--u)) / 1.15 Outfit, sans-serif; text-shadow: 0 1px 8px #000a; }
+.as-pg-rang[data-sorti] > .as-pg-carte { filter: brightness(0.6); }
+.as-pg-carte:focus-visible { outline: 3px solid var(--brand-primary, #e94560); outline-offset: 3px; border-radius: 10px; }
+/* Ou l'on en est : l'heure, le trait rose. */
+.as-pg-mnt { position: relative; z-index: 1; display: flex; align-items: center; gap: 12px; padding: 4px 0; font: 700 15px/1 Karla, sans-serif; color: var(--brand-primary, #e94560); }
+.as-pg-mnt > b { width: var(--h); text-align: right; font: 800 23px/1 "Barlow Condensed", Karla, sans-serif; }
+.as-pg-mnt > i { flex: 1; height: 2px; border-radius: 2px; background: currentColor; }
+@media (hover: hover) {
+  .as-pg-arrive { animation: as-pg-arrive 0.34s cubic-bezier(0.22, 1, 0.36, 1); }
+  .as-pg-rang[data-sorti] > .as-pg-carte:hover { filter: none; }
+  .as-pg-carte:hover .as-so-fond { transform: scale(1.04); }
+}
+@media (min-width: 768px) {
+  .as-pg-tete { flex-direction: row; align-items: flex-end; justify-content: space-between; gap: 24px; height: 460px; padding-bottom: 34px; }
+  .as-pg-tete::after { background: linear-gradient(90deg, #0c0d10f2 12%, #0c0d10b0 48%, #0c0d1026 78%), linear-gradient(#0c0d1000 75%, #0c0d10); }
+  .as-pg-tete h1 { font-size: 110px; }
+  .as-pg-sections button { flex: none; min-height: 54px; padding: 0 30px; font-size: 19px; }
+  .as-pg-frise { --h: 104px; --ecart: 52px; gap: 14px; }
+  .as-pg-h, .as-pg-mnt > b { font-size: 36px; }
+  .as-pg-carte { gap: 10px; }
+  .as-pg-corps h2 { font-size: 28px; }
+}
+@media (min-width: 1024px) {
+  .as-sched-bar button { min-height: 40px; padding: 0 20px; }
+}

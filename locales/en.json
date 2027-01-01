@@ -2315,12 +2315,16 @@
     "chapters_other": "{{count}} Chapters"
   },
   "schedule": {
-    "byTime": "By time",
-    "byDay": "By day",
-    "title": "Schedule",
-    "nextAiring": "Next Airing",
-    "airingNow": "Airing Now",
+    "semaine": "Week",
+    "annee": "Year",
+    "montrer": "Week or year",
+    "cetteSemaine": "This week",
+    "episode": "Episode",
+    "episodes": "Episodes",
+    "maintenant": "Now",
     "today": "Today",
+    "demain": "Tomorrow",
+    "hier": "Yesterday",
     "all": "All"
   },
   "discover": {

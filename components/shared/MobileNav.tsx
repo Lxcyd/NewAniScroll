@@ -30,19 +30,17 @@ export default function MobileNav({ report = null }: { report?: AnimeReportConte
 
   const path = (router?.asPath?.split(/[?#]/)[0] || "").replace(/^\/fr(?=\/|$)/, "/en");
   const chezMoi = path === (session ? profileHref(session.user) : MOI) || path === MOI;
-  // Le profil de quelqu'un d'autre : la fleche se pose sur sa banniere.
-  const surBanniere = status !== "loading" && !chezMoi && /^\/en\/profile\/(?!me$)/.test(path);
+  // Le profil de quelqu'un d'autre, le programme : la fleche se pose sur l'image.
+  const surImage = path.startsWith("/en/schedule") || (status !== "loading" && !chezMoi && /^\/en\/profile\/(?!me$)/.test(path));
 
   return (
     <>
       <div ref={voile} className="as-haut-voile lg:hidden" aria-hidden />
-      {(surBanniere || SOUS_PAGE.test(path)) && (
-        <div className={`as-sous-page lg:hidden ${surBanniere ? "as-sous-page-nu" : ""}`}>
+      {(surImage || SOUS_PAGE.test(path)) && (
+        <div className={`as-sous-page lg:hidden ${surImage ? "as-sous-page-nu" : ""}`}>
           <button type="button" onClick={retour} aria-label={t("common.back")}>
             <ChevronLeftIcon className="h-5 w-5" strokeWidth={2.4} />
           </button>
-          {/* Les autres sous-pages ont deja leur grand titre. */}
-          {path.startsWith("/en/schedule") && <h1>{t("nav.schedule")}</h1>}
         </div>
       )}
     </>

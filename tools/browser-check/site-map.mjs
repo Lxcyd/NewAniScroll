@@ -32,9 +32,9 @@ export const PAGES = [
   { id: "vus", famille: "Catalogues", nom: "Vus récemment", page: "en/anime/recently-watched.js", urls: ["/en/anime/recently-watched"], acces: "Accueil, titre de rangée", etats: ["vide", "rempli"], vers: ["lecture"] },
   { id: "playlists", famille: "Catalogues", nom: "Toutes les playlists", page: "en/playlists.tsx", urls: ["/en/playlists"], acces: "Accueil", vers: ["playlist"] },
   { id: "playlist", famille: "Catalogues", nom: "Playlist", page: "en/playlist/[slug].tsx", urls: ["/en/playlist/sci-fi"], acces: "Tuile de l'accueil", etats: ["tri"], vers: ["fiche", "lecture", "playlist", "playlists"] },
-  { id: "sorties", famille: "Catalogues", nom: "Sorties de l'année", page: "en/releases.tsx", urls: ["/en/releases"], acces: "Bandeau de l'accueil", etats: ["un mois", "tous", "mois inconnu", "par note"], vers: ["fiche"] },
+  { id: "sorties", famille: "Catalogues", nom: "Programme, section Année", page: "en/schedule/index.tsx", urls: ["/en/schedule?vue=annee"], acces: "Programme, bandeau de l'accueil", etats: ["un mois", "tous", "mois inconnu", "par note"], vers: ["fiche"] },
   { id: "recherche", famille: "Catalogues", nom: "Recherche", page: "en/search/[...param].tsx", urls: ["/en/search/anime", "/en/search/manga", "/en/search/anime?genres=Action", "/en/search/anime?season=fall&seasonYear=2025", "/en/search/anime?search=zzzzqqqq"], acces: "Menu, genres et tags de la fiche", etats: ["résultats", "aucun résultat", "filtres actifs", "chargement"], vers: ["fiche"] },
-  { id: "programme", famille: "Catalogues", nom: "Programme", page: "en/schedule/index.tsx", urls: ["/en/schedule"], acces: "Menu du profil", etats: ["jour vide", "chargement"], vers: ["fiche"] },
+  { id: "programme", famille: "Catalogues", nom: "Programme, section Semaine", page: "en/schedule/index.tsx", urls: ["/en/schedule"], acces: "Menu du profil", etats: ["jour vide", "chargement"], vers: ["fiche"] },
   { id: "decouvrir", famille: "Catalogues", nom: "Découvrir", page: "en/discover.tsx", urls: ["/en/discover"], acces: "Onglet Découvrir", etats: ["chargement", "paysage"], vers: ["fiche"] },
 
   { id: "moi", famille: "Personnel", nom: "Mon profil", page: "en/profile/me.tsx", urls: ["/en/profile/me"], acces: "Onglet Ma liste ou menu du profil ; avec un compte, mène au profil public", onglets: ["Aperçu", "Liste", "Stats", "Badges"], etats: ["liste vide", "liste remplie"], vers: ["profil", "fiche", "reglages"] },
@@ -54,7 +54,7 @@ export const PAGES = [
   { id: "horsligne", famille: "Pages cachées", nom: "Hors ligne", page: "_offline.tsx", urls: ["/_offline"], acces: "Pas de réseau", vers: ["accueil"] },
 ];
 
-export const REDIRECTIONS = { "/": "accueil", "/donate": "Ko-fi", "/changelogs": "GitHub", "/github": "GitHub", "/discord": "Discord" };
+export const REDIRECTIONS = { "/": "accueil", "/:l(en|fr)/releases": "programme, section Année", "/donate": "Ko-fi", "/changelogs": "GitHub", "/github": "GitHub", "/discord": "Discord" };
 
 /** Panneaux, fenetres et menus : [nom, fichier, ou on l'ouvre]. */
 export const PANNEAUX = [
@@ -85,6 +85,7 @@ export const PANNEAUX = [
   ["Volume au survol", "components/shared/HoverVolume.tsx", "PC seulement"],
   ["Aperçu au survol", "components/shared/HoverPreview/HoverPreviewProvider.tsx", "PC ; appui long au doigt"],
   ["Carte d'aperçu", "components/shared/HoverPreview/PreviewCard.tsx", "PC ; appui long au doigt"],
+  ["Affiche en grand (PC)", "components/anime/v2/AfficheEnGrandPC.tsx", "fiche, PC seulement"],
   ["Roulette des mois", "components/sorties/Roulette.tsx", "sorties de l'année"],
   ["Retirer de l'historique", "components/home/historyOptions.js", "accueil, vus récemment"],
   ["Filtres de recherche", "components/search/TouchFilters.tsx", "recherche"],
@@ -180,7 +181,7 @@ export function document() {
   }
   L.push("## Panneaux, fenêtres et menus", "", "| Panneau | Ouvert depuis | Mobile |", "| --- | --- | --- |");
   for (const [nom, fichier, ou] of PANNEAUX) L.push(`| [${nom}](${encodeURI(`../../${fichier}`)}) | ${ou} | ${st(fichier)} |`);
-  L.push("", "## Redirections", "", "| Adresse | Arrivée |", "| --- | --- |", ...Object.entries(REDIRECTIONS).map(([a, b]) => `| \`${a}\` | ${b} |`), "");
+  L.push("", "## Redirections", "", "| Adresse | Arrivée |", "| --- | --- |", ...Object.entries(REDIRECTIONS).map(([a, b]) => `| \`${a.replace("|", "\\|")}\` | ${b} |`), "");
   return L.join("\n");
 }
 

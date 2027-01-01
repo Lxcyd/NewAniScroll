@@ -6,6 +6,13 @@ ani.zip, Fribb).
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 2027-01-02 — Programme et sorties : un seul menu
+
+- `/en/schedule` porte deux sections, « Semaine » et « Année » (`?vue=annee`, navigation `shallow`) ; `/en/releases` y redirige. Choix de Luc sur 2 × 20 maquettes.
+- **Les jours se rangent chez le visiteur** : le serveur les rangeait à l'heure UTC, un épisode de minuit tombait la veille. Il envoie dix jours à plat
+  (`new_schedule:v3`), pour qu'une copie d'un jour couvre encore sept jours partout.
+- Les titres « adulte » d'AniList sont retirés : en grande bannière, sur une page publique, ils se verraient.
+
 ## 2026-12-31 — Ce qui casse, page par page
 
 `tools/browser-check/parcours-erreurs.mjs` : 25 pages, en invite, avec un compte au telephone, toutes les API en panne, et

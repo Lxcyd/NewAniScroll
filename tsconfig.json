@@ -32,7 +32,6 @@
     "**/*.ts",
     "**/*.tsx",
     "pages/api/v2/episode/[id].tsx",
-    "lib/utils/schedulesUtils.ts",
     "pages/middleware.js",
     "pages/api/auth/[...nextauth].ts"
   ],

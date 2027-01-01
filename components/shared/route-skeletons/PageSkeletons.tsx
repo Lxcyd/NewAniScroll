@@ -1,5 +1,6 @@
 import CarouselSkeleton from "@/components/home/CarouselSkeleton";
 import { GridSkeleton } from "@/components/profile/TabSkeletons";
+import RangsOs from "@/components/programme/RangsOs";
 import { Bone } from "./Bone";
 
 /*
@@ -81,31 +82,14 @@ export function ProfileSkeleton({ name, avatar }: { name: string | null; avatar:
       ses heures et leurs cartes (couverture 50×65 + deux lignes). ── */
 export function ScheduleSkeleton() {
   return (
-    <div className="w-screen bg-primary">
-      <div className="mx-auto mt-[4.5rem] flex w-full max-w-screen-2xl flex-col gap-10 lg:mt-24">
-        <div className="flex gap-5 overflow-hidden px-5">
-          {[44, 96, 64, 64, 90, 64, 96, 84].map((w, i) => (
-            <Bone key={i} className="h-7 shrink-0" style={{ width: w }} delay={i * 50} />
-          ))}
+    <div className="as-pg as-bleed">
+      <div className="as-pg-tete" />
+      <div className="as-pg-semaine">
+        <div className="as-sched-bar">
+          <Bone className="h-12 w-full max-w-[720px] !rounded-xl" />
         </div>
-        <div className="grid gap-5 px-5">
-          <Bone className="h-7 w-32" />
-          {[2, 1, 2, 1].map((cards, row) => (
-            <div key={row} className="space-y-2">
-              <Bone className="ml-4 h-5 w-14" delay={row * 80} />
-              <div className="grid gap-5 sm:grid-cols-2 md:gap-7 lg:grid-cols-3 xl:grid-cols-4">
-                {Array.from({ length: cards }).map((_, i) => (
-                  <div key={i} className="ml-4 flex overflow-hidden rounded bg-secondary/70">
-                    <Bone className="h-[65px] w-[50px] shrink-0 !rounded-none" delay={row * 80} />
-                    <div className="flex flex-1 flex-col justify-center gap-2 p-2">
-                      <Bone className="h-3.5 w-4/5" delay={row * 80} />
-                      <Bone className="h-3 w-1/2" delay={row * 80} />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          ))}
+        <div className="as-pg-corps">
+          <RangsOs />
         </div>
       </div>
     </div>

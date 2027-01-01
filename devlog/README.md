@@ -90,6 +90,7 @@ construit depuis `git log --since=<derniere release>`.
 
 - 2026-12-31 — **Ce qui casse, page par page** : liste d'episodes qui chargeait sans fin, elements globaux isoles (`Isole`) ; `parcours-erreurs.mjs`
 - 2026-12-31 (2) — **Moins de CPU par visite** : la session n'est plus relue par tous les onglets, la synchro n'envoie plus deux fois la meme copie ; `check-onglets.ts`
+- 2027-01-02 — **Programme et sorties, un seul menu** : sections Semaine et Année, jours ranges a l'heure du visiteur, `/releases` redirige
 - 2026-12-31 (3) — **Salon : l'etat se lisait vide** (`hgetall` a plat) : mauvais episode, mauvaise minute, verrou sans effet ; `check-salon.ts`
 - 2026-12-31 — **Audit de securite des routes publiques** : resume injecte en HTML, limiteur contournable, lecteurs declares absents par n'importe qui, duree de connexion ; `check-securite.ts`
 - 2026-12-31 (2) — **Le CPU de dev partait dans nos propres outils** : prechauffage reduit, verification de nuit hors de Vercel, faux « absent » quand AniList refuse

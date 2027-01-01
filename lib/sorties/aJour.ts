@@ -18,7 +18,7 @@ export async function aJour(): Promise<{ l: Sortie[]; frais: boolean }> {
   let frais = true;
   for (let i = 0; i < TOUTES.length; i += 50) {
     const ids = TOUTES.slice(i, i + 50).map((s) => s.id);
-    const r: any = await anilistFetch({ query: Q, variables: { ids }, label: "sorties", cacheSeconds: 3600 }).catch(() => null);
+    const r: any = await anilistFetch({ query: Q, variables: { ids }, label: "sorties", cacheSeconds: 86_400 }).catch(() => null);
     const l: any[] | undefined = r?.data?.Page?.media;
     l?.forEach((m) => lus.set(m.id, m));
     if (!l) frais = false;

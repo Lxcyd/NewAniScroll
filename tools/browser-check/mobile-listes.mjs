@@ -105,7 +105,7 @@ async function programme(t, v) {
   await t.va(base + "/en/schedule");
   await t.attends("document.querySelector('.as-sched-bar [aria-pressed=true]')", 15000);
   await dors(900);
-  const jour = () => t.lis("document.querySelector('.as-sched-bar > ul [aria-pressed=true]').textContent.trim()");
+  const jour = () => t.lis("document.querySelector('.as-sched-bar [aria-pressed=true]').textContent.trim()");
   const un = await jour();
   await photo(t, "programme");
   await t.lis("window.scrollTo(0,900)");
@@ -114,15 +114,17 @@ async function programme(t, v) {
   const nav = { b: await t.lis("document.querySelector('.as-haut-voile').offsetHeight/1.25") };
   v("les jours restent sous la barre", Math.abs(haut.t - nav.b) <= 1.5, [haut.t, nav.b]);
   await photo(t, "programme-defile");
-  const versDroite = un !== "Saturday";
+  const versDroite = !/^(Sunday|Dimanche)$/.test(un);
   await t.glisse(versDroite ? 330 : 90, 500, versDroite ? 70 : 330, 500, 160);
   await dors(900);
   v("glisser change de jour", (await jour()) !== un, [un, await jour()]);
-  v("le nouveau jour part du haut", (await t.lis("scrollY")) < 5);
-  await t.touche(".as-sched-view > svg:last-child");
-  v("l'autre vue s'allume", await t.attends("document.querySelector('.as-sched-view > svg:last-child').getAttribute('aria-pressed')==='true'", 3000));
+  v("le nouveau jour part de son debut, sous la barre", Math.abs((await t.ou(".as-pg-corps")).t - (await t.ou(".as-sched-bar")).b) < 5);
+  await t.lis("window.scrollTo(0,0)");
+  await dors(400);
+  await t.touche("[data-section=annee]");
+  v("la section Annee s'ouvre", await t.attends("location.search==='?vue=annee' && document.querySelectorAll('.as-so-grille > li').length>0", 5000));
   await dors(700);
-  await photo(t, "programme-vue2");
+  await photo(t, "programme-annee");
   await sansReste(t, v);
 }
 

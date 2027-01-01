@@ -23,7 +23,7 @@ await cdp("Runtime.enable"); await cdp("Page.enable");
 await cdp("Network.setUserAgentOverride", { userAgent: (await cdp("Browser.getVersion")).userAgent.replace("HeadlessChrome", "Chrome"), acceptLanguage: lang });
 await cdp("Emulation.setDeviceMetricsOverride", { width: W, height: tel ? 844 : 900, deviceScaleFactor: tel ? 2 : 1, mobile: tel });
 if (tel) await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
-await cdp("Page.navigate", { url: site + (process.env.PAGE ? "/en/releases" : "/en") });
+await cdp("Page.navigate", { url: site + (process.env.PAGE ? "/en/schedule?vue=annee" : "/en") });
 if (!process.env.PAGE) await attend(`!!window.next?.router?.isReady && !!document.querySelector(".as-so-bandeau")`);
 await dors(3500);
 // La fenetre des nouveautes couvre tout.
@@ -43,7 +43,7 @@ dit("rien ne deborde", await ev(`document.documentElement.scrollWidth <= innerWi
 await ev(`document.querySelector(".as-so-bandeau .as-bouton").click()`);
 }
 const N = `document.querySelectorAll(".as-so-grille > li").length`, nom = `document.querySelector(".as-so-nom").innerText.trim()`, clique = (q) => ev(`document.querySelector(${JSON.stringify(q)}).click()`);
-dit("le bouton mene a la page", await attend(`/releases$/.test(location.pathname) && ${N} > 0`), await ev("location.pathname"));
+dit("le bouton mene a la page", await attend(`/schedule\?vue=annee$/.test(location.href) && ${N} > 0`), await ev("location.href"));
 await dors(1500); await photo("page");
 const ceMois = new Date().toLocaleDateString(lang, { month: "long" });
 dit("la page s'ouvre sur le mois ou l'on est", (await ev(nom)).toLowerCase() === ceMois, await ev(nom));
@@ -120,7 +120,7 @@ await clique('[data-tri="date"]'); await dors(1100);
 dit("de nouveau dans l'ordre des dates", JSON.stringify(await ev(ids)) === JSON.stringify(tous));
 // On ouvre une fiche, on revient : la page comme on l'a laissee.
 await clique(".as-so-nom"); await dors(900); await clique('[data-pas="1"]'); await dors(900); const avantFiche = await ev(nom);
-await clique(".as-so-grille > li a"); await dors(3500); await ev("history.back()"); await attend(`/releases$/.test(location.pathname) && !!document.querySelector(".as-so-nom")`); await dors(900);
+await clique(".as-so-grille > li a"); await dors(3500); await ev("history.back()"); await attend(`/schedule\?vue=annee$/.test(location.href) && !!document.querySelector(".as-so-nom")`); await dors(900);
 dit("revenir d'une fiche garde le mois", (await ev(nom)) === avantFiche, await ev(nom));
 dit("la page ne deborde pas", await ev(`document.documentElement.scrollWidth <= innerWidth`));
 dit("aucune erreur", !errs.length, errs.join("\n"));

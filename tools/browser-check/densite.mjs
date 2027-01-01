@@ -53,7 +53,7 @@ if (large) {
 }
 await ev(`scrollTo({ top: 1e6, behavior: "instant" })`); await dors(900); await photo("pl-pied");
 
-await va("/fr/releases", ".as-so-page");
+await va("/fr/schedule?vue=annee", ".as-so-page");
 await ev(`document.querySelector('[data-vue="tous"]').click()`); await dors(1600);
 const G = ".as-so-grille"; const s = [await cols(G)]; await photo("so-base");
 for (let i = 0; i < (W < 700 ? 1 : 2); i++) { await ev(`${B}.click()`); await dors(900); s.push(await cols(G)); await photo(`so-${i}`); }

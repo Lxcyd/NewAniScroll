@@ -263,7 +263,9 @@ function menuRoute(path: string): { route: string; query: string; asPath: string
   // (Object.assign) : meme ordre ici. Seule la recherche en porte une.
   const own = new URLSearchParams(rawQuery);
   if (p === "/en" || p === "/en/schedule") {
-    return rawQuery ? null : { route: p, query: "", asPath: p };
+    // « Annee » du programme : `?vue=annee`, rien d'autre.
+    if (rawQuery && !(p === "/en/schedule" && rawQuery === "vue=annee")) return null;
+    return { route: p, query: rawQuery, asPath: p };
   }
   const s = p.match(/^\/en\/search\/(.+)$/);
   if (s && !own.has("param")) {

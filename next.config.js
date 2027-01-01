@@ -587,6 +587,12 @@ module.exports = withPWA({
         permanent: false,
       },
       {
+        // Les sorties de l'annee sont une section du programme (02/01/2027).
+        source: "/:l(en|fr)/releases",
+        destination: "/:l/schedule?vue=annee",
+        permanent: false,
+      },
+      {
         source: "/donate",
         destination: "https://ko-fi.com/factiven",
         permanent: false,

@@ -102,12 +102,6 @@
   .as-sous-page-nu > button {
     background: rgb(12 13 16 / 0.6);
   }
-  .as-sous-page > h1 {
-    position: absolute;
-    top: 68px;
-    left: calc(max(12px, env(safe-area-inset-left, 0px)) + 56px);
-    font: 700 26px/44px var(--font-outfit, Outfit), sans-serif;
-  }
 }
 
 /* Telephone couche : l'encoche est sur le cote. La page se range entre les deux
@@ -1108,7 +1102,7 @@ body[data-fiche-tabs] {
 /* Collee, la barre remplit l'encoche de sa couleur (lib/mobile/useColle.ts). Une
    ombre et non un pseudo-element : la barre defile de cote, elle le couperait. */
 .as-sched-bar[data-colle] {
-  box-shadow: 0 calc(var(--as-nav-h) * -0.5) 0 #0a0b10, 0 calc(var(--as-nav-h) * -1) 0 #0a0b10;
+  box-shadow: 0 calc(var(--as-nav-h) * -0.5) 0 var(--as-fond), 0 calc(var(--as-nav-h) * -1) 0 var(--as-fond);
 }
 .as-fiche-onglet {
   position: relative;
@@ -2095,43 +2089,6 @@ body[data-fiche-tabs] {
     position: sticky;
     top: calc(var(--as-nav-h) - 1px);
     z-index: 30;
-    flex-direction: row !important;
-    align-items: center;
-    padding: 6px 0 6px !important;
-    background: var(--surface-bg, #0a0b10);
-  }
-  .as-sched-bar > ul {
-    flex: 1;
-    min-width: 0;
-    gap: 6px;
-    padding-inline: 16px;
-    font-size: 16px;
-    scrollbar-width: none;
-    mask-image: linear-gradient(90deg, transparent, #000 16px calc(100% - 20px), transparent);
-    -webkit-mask-image: linear-gradient(90deg, transparent, #000 16px calc(100% - 20px), transparent);
-  }
-  .as-sched-bar > ul::-webkit-scrollbar {
-    display: none;
-  }
-  .as-sched-bar > ul > button {
-    flex: none;
-    min-height: 44px;
-    padding: 0 14px;
-    border-radius: 99px;
-    background: rgb(255 255 255 / 0.05);
-  }
-  .as-sched-bar > ul > button[aria-pressed="true"] {
-    background: rgb(233 69 96 / 0.16);
-  }
-  .as-sched-view {
-    flex: none;
-    gap: 0 !important;
-    padding-right: 8px;
-  }
-  .as-sched-view > svg {
-    width: 44px;
-    height: 44px;
-    padding: 10px;
   }
 }
 /* Ligne de Ma liste : le titre a la place de la case des episodes, qui passe

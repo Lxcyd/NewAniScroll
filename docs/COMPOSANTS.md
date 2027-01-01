@@ -67,7 +67,7 @@ variante, on l'ajoute au composant.
   liste. Jamais transparente (25/12/2026, Luc : « plein de scroll bars ont disparu »). L'épaisse, elle, apparaît au
   défilement ou sous la souris.
 - **La fiche d'un animé a l'épaisse**, en pop-up comme en pleine page.
-- **Les pages « Playlists », une playlist ouverte et « Les sorties » ont l'épaisse**, au doigt aussi (Luc, 01/01/2027), comme le profil.
+- **Les pages « Playlists », une playlist ouverte et le Programme ont l'épaisse**, au doigt aussi (Luc, 01/01/2027), comme le profil.
 - **Épaisse** (6 px, 8 au survol) : `<PageScrollbar />` pour une page entière, `<BarreListe />` pour un panneau de
   droite (posée juste après ce qui défile, qui porte `scrollbar-hide`).
 - **Fine** (4 px, 6 au survol) pour un menu, une liste : **rien à écrire**, elle est d'office.
@@ -92,7 +92,7 @@ variante, on l'ajoute au composant.
 - `InfosAffiche` est **le seul à les dessiner**. Pastille ou « Nouveau » en haut à gauche ; note en haut à droite ; date ou nombre d'épisodes en bas à gauche, VF en bas à droite.
 - Ce que la rangée pose déjà (étiquette, bouton, ruban) garde sa place : les infos se décalent (affiches.css). Ce qu'elle dit déjà ne se répète pas (`sans`).
 - Il se pose **après** ce qui est déjà sur l'image. La carte passe ce qu'elle sait ; le reste vient de l'aperçu, demandé seulement si une info allumée en manque.
-- **Une carte qui est un épisode n'en porte aucune** (Luc, 01/01/2027) : « Vu récemment », « Tes amis regardent », les derniers épisodes sortis. Programme, 50 px : la pastille seule. Bandes du profil : ta note remplace la note générale.
+- **Une carte qui est un épisode n'en porte aucune** (Luc, 01/01/2027) : « Vu récemment », « Tes amis regardent », les derniers épisodes sortis. Programme : la pastille seule, sur l'affiche. Bandes du profil : ta note remplace la note générale.
 
 ## Pastille de diffusion
 
@@ -396,7 +396,13 @@ variante, on l'ajoute au composant.
 - **Le bandeau des sorties** ([Sorties](../components/home/Sorties.tsx) ; Luc, 01/01/2027, n° 18 sur 20) : l'année en très grand, **un gros bouton**
   « Voir les sorties », avec un calendrier, à droite ; **l'année à gauche, un trait rose, le texte juste dessous** (Luc, 01/01/2027, n° 2 sur 10), jamais au milieu des bannières. Derrière, **les mêmes bannières que la page** (les 50 plus attendus), en lignes penchées qui défilent sans fin, une sur deux dans l'autre sens.
   Elles avancent aussi quand l'ordinateur annonce des animations réduites (celui de Luc), s'arrêtent hors de l'écran, et ne se chargent qu'en approchant.
-- **« Les sorties de 2027 »** ([releases.tsx](../pages/en/releases.tsx)) : **ce qu'AniList annonce pour l'année**, tous ensemble, **sans section « moins connus »**.
+- **Le Programme** ([schedule](../pages/en/schedule/index.tsx) ; Luc, 02/01/2027) : **un seul menu, deux sections**, « Semaine » et « Année » (`?vue=annee` ;
+  l'ancienne adresse `/releases` y mène). En tête ([Entete](../components/programme/Entete.tsx), n° 9 et 8 sur 20), **les bannières de l'année défilent en lignes penchées**
+  ([Mur](../components/sorties/Mur.tsx), le même qu'à l'accueil), le titre en très grand, et les deux sections en gros boutons.
+  [Semaine](../components/programme/Semaine.tsx) (n° 20 sur 20) : **les jours au milieu, en haut** ; la journée de haut en bas, l'heure à gauche, puis **l'affiche et la bannière côte à côte, de la même hauteur** ;
+  un trait rose « Maintenant », ce qui est sorti assombri. La bannière est celle de la section Année si l'animé en a une, sinon celle d'AniList avec le titre en toutes lettres.
+  Plusieurs épisodes sortis d'un coup : une seule ligne. Les jours et les heures sont ceux du visiteur. Données : [semaine.ts](../lib/programme/semaine.ts).
+- **« Les sorties de 2027 »**, la section Année ([Annee.tsx](../components/sorties/Annee.tsx)) : **ce qu'AniList annonce pour l'année**, tous ensemble, **sans section « moins connus »**.
   **Les vrais inconnus n'y sont pas** (Luc, 01/01/2027, à propos de « Fanren Xiu Xian Zhuan Movie ») : il faut être dans la liste d'au moins 500 personnes sur AniList
   (`CONNU` dans [aJour.ts](../lib/sorties/aJour.ts), relu chaque jour). **Tous en bannière : sans bannière, un titre n'est pas affiché**,
   jamais d'affiche à la place ; un logo si possible, sinon le titre en toutes lettres. Avant de renoncer, chercher vraiment une image ; une belle affiche suffit, recadrée sur le visage.
