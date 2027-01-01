@@ -50,6 +50,9 @@ const DAY = 86400;
 const WINDOW_DAYS = 365;
 const EVERY = { full: 14 * DAY, empty: 30 * DAY };
 const REFRESH_MAX = 100;
+/* Un « 0 BGM » avec des candidats, ecrit avant le 01/01/2027, peut venir d'une recherche en
+   panne (bgm.py l'enregistrait alors comme un resultat) : revu une fois. */
+const DOUTEUX_AVANT = Date.UTC(2027, 0, 1, 14) / 1000;
 
 function inWindow(status, end, now) {
   if (status === "RELEASING" || status === "NOT_YET_RELEASED" || status === "HIATUS") return true;
@@ -61,7 +64,7 @@ function inWindow(status, end, now) {
 if (args.done) {
   const now = Math.floor(Date.now() / 1000);
   const rs = await db.execute(
-    `SELECT b.ani_id, b.n, b.checked_at, a.status, json_extract(a.data, '$.endDate') AS end
+    `SELECT b.ani_id, b.n, b.cand, b.checked_at, a.status, json_extract(a.data, '$.endDate') AS end
        FROM anime_bgm b LEFT JOIN anime a ON a.id = b.ani_id`,
   );
   const done = [];
@@ -72,7 +75,8 @@ if (args.done) {
       end = r.end ? JSON.parse(String(r.end)) : null;
     } catch {}
     const age = now - Number(r.checked_at);
-    const due = inWindow(r.status, end, now) && age > (Number(r.n) > 0 ? EVERY.full : EVERY.empty);
+    const douteux = Number(r.n) === 0 && Number(r.cand) > 0 && Number(r.checked_at) < DOUTEUX_AVANT;
+    const due = douteux || inWindow(r.status, end, now) && age > (Number(r.n) > 0 ? EVERY.full : EVERY.empty);
     (due ? stale : done).push({ id: Number(r.ani_id), age });
   }
   /* Les plus anciens d'abord, et pas plus de REFRESH_MAX par passage : la

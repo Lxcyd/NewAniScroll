@@ -49,13 +49,15 @@ SORTIE = os.path.join(ICI, "backfill.jsonl")
 # Plus doux que le mode interactif : ce script tourne longtemps, sans personne
 # devant. Ce qui est tolerable sur 15 titres ne l'est pas sur 5 000.
 PAUSE_ENTRE_ANIMES = 3.0
+# Autant d'animes de suite sans une seule reponse de la recherche : elle est en panne.
+PANNES_MAX = 5
 
 
 def charger_etat() -> dict:
     if os.path.exists(ETAT):
         with open(ETAT, encoding="utf-8") as fh:
             return json.load(fh)
-    return {"faits": [], "page": 1}
+    return {"faits": [], "curseur": None}
 
 
 def sauver_etat(etat: dict) -> None:
@@ -63,25 +65,35 @@ def sauver_etat(etat: dict) -> None:
         json.dump(etat, fh, ensure_ascii=False, indent=1)
 
 
-def page_animes(page: int, taille: int = 100) -> list[dict]:
-    """Une page du catalogue, avec l'id AniList (la cle de la table)."""
-    # GraphQL (02/12/2026 : le JSON:API d'AnimeThemes est retire).
+def page_animes(curseur: str | None, taille: int = 100) -> tuple[list[dict], str | None]:
+    """Une page du catalogue, avec l'id AniList (la cle de la table), et le curseur
+    de la suivante (None : c'etait la derniere)."""
     d = _graphql(
-        """query($page: Int!, $first: Int!) { animePagination(first: $first, page: $page,
-          sort: [YEAR_DESC]) { data { title { romaji } year resources { nodes { site externalId } } } } }""",
-        {"page": page, "first": taille},
+        """query($apres: String, $n: Int!) { animeConnection(pagination: {first: $n, after: $apres},
+          sort: [YEAR_DESC]) { pageInfo { hasNextPage endCursor }
+          nodes { title { romaji } year resourcesV2 { site externalId } } } }""",
+        {"apres": curseur, "n": taille},
     )  # les recents d'abord : ce qu'on cherche le plus
+    # 30/12/2026 : AnimeThemes a renomme ses champs, l'erreur passait pour « catalogue
+    # termine » et la tache est restee verte trois jours sans rien faire.
+    if not (d or {}).get("animeConnection"):
+        raise RuntimeError("AnimeThemes : page illisible (panne, ou API changee)")
+    p = d["animeConnection"]
     out = []
-    for a in ((d or {}).get("animePagination") or {}).get("data") or []:
+    for a in p.get("nodes") or []:
         anilist = next(
-            (r.get("externalId") for r in (a.get("resources") or {}).get("nodes") or []
+            (r.get("externalId") for r in a.get("resourcesV2") or []
              if r.get("site") == "ANILIST" and r.get("externalId")),
             None,
         )
         if anilist:
-            out.append({"name": (a.get("title") or {}).get("romaji"), "anilist_id": anilist,
+            out.append({"name": (a.get("title") or {}).get("romaji"), "anilist_id": int(anilist),
                         "year": a.get("year")})
-    return out
+    info = p.get("pageInfo") or {}
+    suite = info.get("endCursor") if info.get("hasNextPage") else None
+    if suite and suite == curseur:
+        raise RuntimeError("AnimeThemes : curseur bloque")
+    return out, suite
 
 
 def traiter(anime: dict, deja: set[str] | None = None) -> dict:
@@ -149,9 +161,17 @@ def main() -> int:
         #   - `deja` rattrape, au theme pres, un ED ajoute apres coup sur une
         #     serie deja traitee. Sans lui il resterait invisible pour toujours.
         animes_faits = {int(p.split("|")[0]) for p in deja if "|" in p}
+        # Ceux dont une recherche n'avait pas repondu (API_FAIL) : a reprendre, sans
+        # refaire leurs themes deja bons (ils restent dans `deja`).
+        refaire = os.path.splitext(args.skip_file)[0] + ".refaire.json"
+        if os.path.exists(refaire):
+            with open(refaire, encoding="utf-8") as fh:
+                a_refaire = {int(x) for x in json.load(fh)}
+            animes_faits -= a_refaire
+            print(f"{len(a_refaire)} anime(s) a reprendre (recherche restee sans reponse).")
         print(f"{len(deja)} theme(s) deja en base, sur {len(animes_faits)} anime(s).")
 
-    etat = charger_etat() if args.resume or args.stats else {"faits": [], "page": 1}
+    etat = charger_etat() if args.resume or args.stats else {"faits": [], "curseur": None}
     faits = set(etat["faits"])
 
     if args.stats:
@@ -163,19 +183,16 @@ def main() -> int:
             from collections import Counter
             print("verdicts :", dict(Counter(l["verdict"] for l in lignes)))
         print(f"{len(faits)} anime(s) traite(s), {n} theme(s) resolu(s)")
-        print(f"page courante : {etat['page']}")
         return 0
 
     total = {}
     traites = 0
-    page = etat["page"]
+    curseur = etat.get("curseur")
+    pannes = 0
 
     with open(SORTIE, "a", encoding="utf-8") as sortie:
         while traites < args.limit and time.time() < fin:
-            animes = page_animes(page)
-            if not animes:
-                print(f"\nCatalogue termine (page {page} vide).")
-                break
+            animes, suite = page_animes(curseur)
 
             for a in animes:
                 if traites >= args.limit:
@@ -195,26 +212,40 @@ def main() -> int:
                 sortie.writelines(lignes)
                 sortie.flush()          # un plantage ne doit pas coûter le lot entier
                 faits.add(a["anilist_id"])
-                traites += 1
+                # Un anime sans theme ne coute qu'un appel et n'entre pas en base : compte
+                # dans la tranche, il y revenait chaque nuit a la place d'un vrai.
+                traites += 1 if lignes else 0
+                if lignes:
+                    pannes = pannes + 1 if set(compte) == {"API_FAIL"} else 0
                 for k, v in compte.items():
                     total[k] = total.get(k, 0) + v
                 resume = " ".join(f"{k}:{v}" for k, v in sorted(compte.items())) or "aucun theme"
                 print(f"[{traites:4}/{args.limit}] {a['name'][:48]:48} {resume}")
 
                 etat["faits"] = sorted(faits)
-                etat["page"] = page
+                etat["curseur"] = curseur
                 sauver_etat(etat)
+                if pannes >= PANNES_MAX:
+                    break
                 time.sleep(PAUSE_ENTRE_ANIMES)
 
-            page += 1
-            etat["page"] = page
+            if pannes >= PANNES_MAX:
+                print(f"\n{pannes} animes de suite sans reponse : recherche en panne, arret.")
+                break
+            if traites >= args.limit or time.time() >= fin:
+                break
+            if not suite:
+                print("\nCatalogue termine.")
+                break
+            curseur = suite
+            etat["curseur"] = curseur
             sauver_etat(etat)
 
     print(f"\n{traites} anime(s) traite(s) — verdicts {total}")
     print(f"Total cumule : {len(faits)} anime(s)")
     print(f"\nImporter avec :\n  node --env-file=.env.local "
           f"tools/oped/import-oped-youtube.mjs --in={SORTIE}")
-    return 0
+    return 1 if total and set(total) == {"API_FAIL"} else 0
 
 
 if __name__ == "__main__":

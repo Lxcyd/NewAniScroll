@@ -184,7 +184,9 @@ def fetch_themes(anime_query: str) -> list[dict]:
     renvoyait une liste d'artistes VIDE sans lever d'erreur).
     """
     data = _graphql(_AT_QUERY, {"q": f"%{anime_query}%"})
-    animes = ((data or {}).get("animeConnection") or {}).get("nodes") or []
+    if data is None:
+        raise RuntimeError("AnimeThemes ne repond pas, ou a change son API")
+    animes = (data.get("animeConnection") or {}).get("nodes") or []
     out = []
     for anime in animes:
         # `resourcesV2` porte les identifiants externes : c'est par la que l'id

@@ -39,16 +39,23 @@ const client = createClient({ url, authToken: process.env.TURSO_AUTH_TOKEN });
 let rows = [];
 try {
   const rs = await client.execute(
-    "SELECT ani_id, slug FROM oped_youtube",
+    "SELECT ani_id, slug, verdict FROM oped_youtube",
   );
   rows = rs.rows;
 } catch (e) {
   console.warn(`[dump] lecture impossible (${e?.message}) — on repart de zero.`);
 }
 
-const paires = rows.map((r) => `${r.ani_id}|${r.slug}`);
+/* `api_fail` n'est pas un resultat : la recherche n'a pas repondu. Ces themes sortent de
+   la liste, et leurs animes vont dans <OUT>.refaire.json, que backfill.py lit a cote
+   (01/01/2027 : 30 a 100 themes par nuit etaient perdus ainsi). */
+const rates = rows.filter((r) => r.verdict === "api_fail");
+const paires = rows.filter((r) => r.verdict !== "api_fail").map((r) => `${r.ani_id}|${r.slug}`);
+const refaire = [...new Set(rates.map((r) => Number(r.ani_id)))];
+fs.writeFileSync(OUT.replace(/\.json$/, "") + ".refaire.json", JSON.stringify(refaire), "utf8");
 fs.writeFileSync(OUT, JSON.stringify(paires), "utf8");
 
 const animes = new Set(rows.map((r) => Number(r.ani_id)));
 console.log(`${paires.length} theme(s) deja traite(s), sur ${animes.size} anime(s).`);
+console.log(`${rates.length} theme(s) a reprendre (recherche sans reponse), sur ${refaire.length} anime(s).`);
 console.log(`Ecrit dans ${OUT}`);

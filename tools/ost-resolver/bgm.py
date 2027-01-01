@@ -253,6 +253,17 @@ def tracks_of(anime: dict, albums: list[dict]) -> list[dict]:
 
 # ------------------------------------------------------------------ YouTube
 
+class RechercheMuette(Exception):
+    """La recherche YouTube n'a pas repondu : on ne sait rien de cette piste."""
+
+
+def cherche(q: str) -> list[dict]:
+    r = yt_search(q)
+    if r is None:
+        raise RechercheMuette(q)
+    return r
+
+
 def resolve_track(tr: dict, anime: dict) -> dict | None:
     composers = [n for names in anime["composers"] for n in names]
 
@@ -265,7 +276,7 @@ def resolve_track(tr: dict, anime: dict) -> dict | None:
             return None
         return am, title_similarity(tr["t"], f["title"] or "")
 
-    first = yt_search(f"{tr['a']} {tr['t']}") or []
+    first = cherche(f"{tr['a']} {tr['t']}")
     cands = [(c, good(c)) for c in first[:6]]
     cands = [(c, g) for c, g in cands if g]
     # Chaine + duree a la seconde + titre : assez de signaux, pas de 2e requete.
@@ -276,13 +287,21 @@ def resolve_track(tr: dict, anime: dict) -> dict | None:
     if not cands:
         return None
     # Titre divergent (romaji / japonais) : il faut la corroboration.
-    other = yt_search(f"{tr['t']} {anime['title']}") or []
+    other = cherche(f"{tr['t']} {anime['title']}")
     ids = {flatten(c)["video_id"] for c in other}
     cross = [(c, g) for c, g in cands if flatten(c)["video_id"] in ids]
     return flatten(cross[0][0]) if cross else None
 
 
-def run_anime(anime: dict) -> dict:
+# Au-dela de cette part de pistes sans reponse, l'anime n'est pas ecrit : il revient au
+# prochain passage. Avant le 01/01/2027, une panne donnait « 0 BGM » pour de bon.
+MUETTES_MAX = 0.2
+# Autant d'animes muets de suite : la recherche est en panne, on s'arrete.
+PANNES_MAX = 3
+
+
+def run_anime(anime: dict) -> dict | None:
+    """None : la recherche n'a pas repondu, rien a ecrire."""
     row = {"ani_id": anime["id"], "algo": ALGO, "tracks": [], "cand": 0, "albums": []}
     if not anime["composers"]:
         return row
@@ -291,7 +310,16 @@ def run_anime(anime: dict) -> dict:
     tracks = tracks_of(anime, albums)
     row["cand"] = len(tracks)
     with ThreadPoolExecutor(max_workers=WORKERS) as ex:
-        hits = list(ex.map(lambda t: resolve_track(t, anime), tracks))
+        def essai(t):
+            try:
+                return resolve_track(t, anime)
+            except RechercheMuette:
+                return RechercheMuette
+        hits = list(ex.map(essai, tracks))
+    muettes = sum(h is RechercheMuette for h in hits)
+    if tracks and muettes > MUETTES_MAX * len(tracks):
+        return None
+    hits = [None if h is RechercheMuette else h for h in hits]
     seen = set()
     for tr, hit in zip(tracks, hits):
         # Une meme video sous deux titres (AoT : « Attack on Titan » et
@@ -351,18 +379,30 @@ def main() -> int:
         ap.error("--ids, --top ou --refresh-file")
     todo = first + todo
 
-    n_ok = 0
+    n_ok = ecrits = muets = pannes = 0
     with open(args.out, "a", encoding="utf-8") as fh:
         for a in todo:
             t0 = time.perf_counter()
             row = run_anime(a)
+            if row is None:
+                muets += 1
+                pannes += 1
+                print(f"{a['id']:>7} {a['title'][:40]:40} sans reponse, rien ecrit "
+                      f"({time.perf_counter() - t0:.0f} s)", flush=True)
+                if pannes >= PANNES_MAX:
+                    print("recherche en panne : arret, la suite au prochain passage")
+                    break
+                continue
+            if row["cand"]:
+                pannes = 0
+                ecrits += 1
             fh.write(json.dumps(row, ensure_ascii=False) + "\n")
             fh.flush()
             n_ok += len(row["tracks"])
             print(f"{a['id']:>7} {a['title'][:40]:40} {len(row['tracks']):>2}/{row['cand']:<2} "
                   f"({len(row['albums'])} album(s), {time.perf_counter() - t0:.0f} s)", flush=True)
-    print(f"\n{len(todo)} anime(s), {n_ok} BGM resolue(s) -> {args.out}")
-    return 0
+    print(f"\n{len(todo)} anime(s), {n_ok} BGM resolue(s), {muets} sans reponse -> {args.out}")
+    return 1 if muets and not ecrits else 0
 
 
 if __name__ == "__main__":
