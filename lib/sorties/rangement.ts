@@ -25,7 +25,8 @@ export function retient(page: HTMLElement): Avant {
   return a;
 }
 
-export function range(page: HTMLElement, avant: Avant, pastilles: boolean) {
+/** `sens` : d'un mois a l'autre (1 : le suivant), tout part d'un cote et arrive de l'autre. */
+export function range(page: HTMLElement, avant: Avant, pastilles: boolean, sens = 0) {
   page.querySelector(".as-so-depart")?.remove();
   const calme = matchMedia("(prefers-reduced-motion: reduce) and (hover: none) and (pointer: coarse)").matches;
   const l = cartes(page);
@@ -57,7 +58,7 @@ export function range(page: HTMLElement, avant: Avant, pastilles: boolean) {
       fond.append(c);
     }
     page.append(fond);
-    const fins = partent.map(([, c], i) => c.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(26px) scale(.86)" }], { duration: 300, delay: Math.min(i, 12) * 16, easing: "cubic-bezier(.4,0,.7,.2)", fill: "both" }).finished);
+    const fins = partent.map(([, c], i) => c.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: sens ? `translateX(${-sens * 120}px) scale(.94)` : "translateY(26px) scale(.86)" }], { duration: sens ? 200 : 300, delay: Math.min(i, 12) * (sens ? 6 : 16), easing: "cubic-bezier(.4,0,.7,.2)", fill: "both" }).finished);
     void Promise.allSettled(fins).then(() => fond.remove());
   }
 
@@ -75,7 +76,7 @@ export function range(page: HTMLElement, avant: Avant, pastilles: boolean) {
         // Au-dessus des autres le temps du trajet.
         joue(e, [{ zIndex: 2 }, { zIndex: 2 }], 820, retard, "linear");
       }
-    } else joue(e, [{ opacity: 0, transform: "translateY(110px) scale(.86)" }, { opacity: 1, transform: "none" }], 760, 190 + retard);
+    } else joue(e, [{ opacity: 0, transform: sens ? `translateX(${sens * 200}px) scale(.94)` : "translateY(110px) scale(.86)" }, { opacity: 1, transform: "none" }], sens ? 620 : 760, sens ? 170 + retard * 0.7 : 190 + retard);
     // La date laisse la place a la note, et inversement.
     const pastille = pastilles && e.querySelector(".as-so-quoi, .as-note");
     if (pastille) joue(pastille, [{ opacity: 0, transform: "translateY(90%) scale(.6)" }, { opacity: 1, transform: "none" }], 520, 330 + retard, "cubic-bezier(.34,1.56,.64,1)");

@@ -3715,6 +3715,13 @@
     "sansDate": "No date yet",
     "tri": { "date": "Release date", "note": "Score" },
     "noteSous": "They are not out yet: this is the score of the previous season.",
+    "moins": "Less known",
+    "avant": "Previous month",
+    "apres": "Next month",
+    "choisirMois": "Pick a month",
+    "montrer": "Show",
+    "moinsTitre_one": "{{count}} lesser-known anime",
+    "moinsTitre_other": "{{count}} lesser-known anime",
     "autres_one": "And one more, less known",
     "autres_other": "And {{count}} more, less known",
     "quoi": {

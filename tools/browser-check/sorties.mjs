@@ -8,7 +8,7 @@ import { join } from "node:path";
 const [site, larg = "1600", port = "9461", caps = "", lang = "fr"] = process.argv.slice(2);
 const W = +larg, tel = W < 1024, dors = (ms) => new Promise((r) => setTimeout(r, ms));
 const chrome = spawn("/usr/bin/google-chrome-stable", ["--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), "cdp-"))}`, "--no-first-run", "--mute-audio", `--lang=${lang}`, ...(tel ? [] : ["--force-prefers-reduced-motion"])], { stdio: "ignore" });
-setTimeout(() => (console.log("trop long"), chrome.kill(), process.exit(1)), 85_000);
+setTimeout(() => (console.log("trop long"), chrome.kill(), process.exit(1)), 110_000);
 let tab; for (let i = 0; i < 60 && !tab; i++) { await dors(250); tab = await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: "PUT" }).then((r) => r.json()).catch(() => null); }
 const ws = new WebSocket(tab.webSocketDebuggerUrl); await new Promise((r) => (ws.onopen = r));
 let n = 0, rates = 0; const wait = new Map(), errs = [];
@@ -42,11 +42,30 @@ dit("la boucle revient sans saut", await ev(`[...document.querySelectorAll(".as-
 dit("rien ne deborde", await ev(`document.documentElement.scrollWidth <= innerWidth`));
 await ev(`document.querySelector(".as-so-bandeau .as-bouton").click()`);
 }
-dit("le bouton mene a la page", await attend(`/releases$/.test(location.pathname) && document.querySelectorAll(".as-so-grille > li").length > 40`), await ev("location.pathname"));
-await dors(1800); await photo("page");
+const N = `document.querySelectorAll(".as-so-grille > li").length`, nom = `document.querySelector(".as-so-nom").innerText.trim()`, clique = (q) => ev(`document.querySelector(${JSON.stringify(q)}).click()`);
+dit("le bouton mene a la page", await attend(`/releases$/.test(location.pathname) && ${N} > 0`), await ev("location.pathname"));
+await dors(1500); await photo("page");
+const ceMois = new Date().toLocaleDateString(lang, { month: "long" });
+dit("la page s'ouvre sur le mois ou l'on est", (await ev(nom)).toLowerCase() === ceMois, await ev(nom));
 const ids = `[...document.querySelectorAll(".as-so-grille > li")].map((e) => e.dataset.id)`;
+const mois1 = await ev(ids);
+await clique('[data-pas="1"]'); await dors(170); await photo("mois-pendant"); await dors(1100);
+const nom2 = await ev(nom); dit("la fleche passe au mois suivant", nom2.toLowerCase() !== ceMois && JSON.stringify(await ev(ids)) !== JSON.stringify(mois1), nom2);
+// Au doigt : glisser vers la droite revient au mois d'avant. Trois pas, comme un vrai geste.
+if (tel) {
+  const glisse = async (x0, x1) => { const p = (x) => [{ x, y: 560 }]; await cdp("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: p(x0) }); for (let i = 1; i <= 8; i++) { await cdp("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: p(x0 + ((x1 - x0) * i) / 8) }); await dors(16); if (i === 6) await photo("mois-glisse"); } await cdp("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await dors(900); };
+  await ev("scrollTo(0, 0)"); await glisse(80, 330); dit("glisser a droite : le mois d'avant", (await ev(nom)).toLowerCase() === ceMois, await ev(nom));
+  await glisse(330, 80); dit("glisser a gauche : le mois d'apres", (await ev(nom)) === nom2, await ev(nom));
+}
+await clique(".as-so-nom"); await dors(700); await photo("mois-liste");
+console.log("     liste :", await ev(`[...document.querySelectorAll(".as-so-liste button")].map((b) => b.innerText.replace(/\\s+/g, " ")).join(", ")`));
+await clique('.as-so-liste [data-mois="4"]'); await dors(1300);
+dit("la liste mene droit au mois, et se ferme", /avril|april/i.test(await ev(nom)) && (await ev(`!document.querySelector(".as-so-menu, .as-sheet-root[data-state=open] .as-so-liste")`)), await ev(nom));
+await clique('[data-vue="moins"]'); await dors(1300); await photo("moins");
+dit("moins connus : des affiches, aucune banniere", (await ev(`${N} === 0 && document.querySelectorAll(".as-so-autres li").length > 100`)));
+await clique('[data-vue="tous"]'); await dors(1300); await photo("tous");
 const tous = await ev(ids);
-console.log("     bannieres", tous.length, "| mois", await ev(`[...document.querySelectorAll("[data-mois]")].map((b) => b.innerText).join(", ")`));
+dit("tous", tous.length > 40, tous.length);
 dit("pastilles dans la banniere, logos la", await ev(`[...document.querySelectorAll(".as-so-grille .as-so-ban")].every((e) => { const r = e.getBoundingClientRect(), q = e.querySelector(".as-so-quoi").getBoundingClientRect(); return q.right <= r.right && q.left >= r.left + r.width * 0.45 })`));
 // Ranger autrement : la pire image pendant le mouvement, rien ne reste apres, chaque carte finit a sa place.
 const PIRE = (x) => ev(`new Promise((ok) => { const l = []; let p = performance.now(); const t0 = p; const f = (t) => { l.push(t - p); p = t; t - t0 > 1500 ? ok(Math.round(Math.max(...l.slice(1)))) : requestAnimationFrame(f) }; requestAnimationFrame(f); ${x} })`);
@@ -60,11 +79,12 @@ dit("les moins connus suivent, avec leur affiche", nAutres > 100, nAutres);
 await ev(`document.querySelector(".as-so-autres").scrollIntoView()`); await dors(1800); await photo("page-autres"); await ev(`scrollTo(0, 0)`);
 const notes = await ev(`[...document.querySelectorAll(".as-so-grille .as-so-quoi")].map((e) => e.textContent).filter((x) => x[0] === "★").map((x) => +x.slice(2).replace(",", "."))`);
 dit("par note, de la meilleure a la moins bonne", notes.length > 40 && notes.every((v, i) => !i || v <= notes[i - 1]), notes.slice(0, 6).join(" "));
-await ev(`document.querySelector('[data-mois="1"]').click()`); await dors(900);
-const jan = await ev(ids); await ev(`document.querySelector('[data-tri="date"]').click()`); await dors(900); await photo("page-janvier");
-dit("un seul mois", jan.length > 5 && jan.length < tous.length, jan.length);
-await ev(`document.querySelector('[data-mois="tous"]').click()`); await dors(900);
-dit("tous reviennent, dans l'ordre des dates", JSON.stringify(await ev(ids)) === JSON.stringify(tous));
+await clique('[data-tri="date"]'); await dors(1100);
+dit("de nouveau dans l'ordre des dates", JSON.stringify(await ev(ids)) === JSON.stringify(tous));
+// On ouvre une fiche, on revient : la page comme on l'a laissee.
+await clique(".as-so-nom"); await dors(900); const avantFiche = await ev(nom);
+await clique(".as-so-grille > li a"); await dors(3500); await ev("history.back()"); await attend(`/releases$/.test(location.pathname) && !!document.querySelector(".as-so-nom")`); await dors(900);
+dit("revenir d'une fiche garde le mois", (await ev(nom)) === avantFiche, await ev(nom));
 dit("la page ne deborde pas", await ev(`document.documentElement.scrollWidth <= innerWidth`));
 dit("aucune erreur", !errs.length, errs.join("\n"));
 chrome.kill(); process.exit(rates ? 1 : 0);

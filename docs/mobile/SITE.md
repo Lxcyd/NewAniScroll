@@ -124,7 +124,7 @@ flowchart LR
 | [Vus récemment](../../pages/en/anime/recently-watched.js) | Accueil, titre de rangée | – | vide, rempli | vu |
 | [Toutes les playlists](../../pages/en/playlists.tsx) | Accueil | – | – | à revoir |
 | [Playlist](../../pages/en/playlist/%5Bslug%5D.tsx) | Tuile de l'accueil | – | tri | à revoir |
-| [Sorties de l'année](../../pages/en/releases.tsx) | Bandeau de l'accueil | – | un mois, par note | vu |
+| [Sorties de l'année](../../pages/en/releases.tsx) | Bandeau de l'accueil | – | un mois, tous, moins connus, par note | vu |
 | [Recherche](../../pages/en/search/%5B...param%5D.tsx) | Menu, genres et tags de la fiche | – | résultats, aucun résultat, filtres actifs, chargement | vu |
 | [Programme](../../pages/en/schedule/index.tsx) | Menu du profil | – | jour vide, chargement | vu |
 | [Découvrir](../../pages/en/discover.tsx) | Onglet Découvrir | – | chargement, paysage | vu |
@@ -188,6 +188,7 @@ flowchart LR
 | [Volume au survol](../../components/shared/HoverVolume.tsx) | PC seulement | sans objet : PC seulement |
 | [Aperçu au survol](../../components/shared/HoverPreview/HoverPreviewProvider.tsx) | PC ; appui long au doigt | à revoir |
 | [Carte d'aperçu](../../components/shared/HoverPreview/PreviewCard.tsx) | PC ; appui long au doigt | à revoir |
+| [Choix du mois](../../components/sorties/Mois.tsx) | sorties de l'année | vu |
 | [Retirer de l'historique](../../components/home/historyOptions.js) | accueil, vus récemment | vu |
 | [Filtres de recherche](../../components/search/TouchFilters.tsx) | recherche | vu |
 | [Pour toi](../../components/discover/ForYouPanel.tsx) | découvrir | vu, vide (sans compte) |

@@ -61,15 +61,44 @@
 .as-so-bandeau > a:focus-visible .as-bouton { outline: 3px solid #fff; outline-offset: 3px; }
 
 /* ── La page ── */
-.as-so-page { position: relative; min-height: 100vh; padding: calc(var(--as-nav-h) + 78px) var(--as-bord) 56px; background: var(--as-fond); }
+.as-so-page { position: relative; overflow-x: clip; min-height: 100vh; padding: calc(var(--as-nav-h) + 78px) var(--as-bord) 56px; background: var(--as-fond); }
 .as-so-page h1 { font: 700 34px/1.1 Outfit, sans-serif; color: #fff; }
 .as-so-page > p { margin-top: 12px; font: 16px/1.4 Karla, sans-serif; color: #b0b1bb; }
 .as-so-choix { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 20px; margin-top: 18px; }
 .as-so-choix .as-seg button { min-height: 44px; }
-/* Au telephone, les mois vont d'un bord a l'autre : on voit qu'il y en a d'autres. */
-@media (max-width: 1023px) {
-  .as-so-choix > .as-seg:first-child { margin-inline: calc(-1 * var(--as-bord)); width: 100vw; max-width: 100vw; border-radius: 0; padding: 0 var(--as-bord); gap: 6px; background: none; }
-  .as-so-choix > .as-seg:first-child button:not([aria-pressed="true"]) { background: #1c1e25; }
+/* « Tous », « Moins connus », et le mois entre ses deux fleches (components/sorties/Mois.tsx). */
+.as-so-choix { position: relative; z-index: 5; }
+.as-so-vues { isolation: isolate; overflow: visible; }
+.as-so-vues > button { position: relative; }
+.as-so-vues button[aria-pressed="true"] { background: none; }
+.as-so-mois { position: relative; display: flex; }
+.as-so-mois > button { display: grid; place-items: center; width: 44px; padding: 0; }
+.as-so-mois > .as-so-nom { display: flex; align-items: center; justify-content: center; gap: 6px; width: 136px; }
+.as-so-mois[data-actif] > button { color: #fff; }
+.as-so-mois > button:disabled { opacity: 0.35; cursor: default; }
+.as-so-nom > span { animation: as-so-nom 0.3s ease-out; }
+@keyframes as-so-nom { from { opacity: 0; transform: translateY(6px); } }
+.as-so-menu { position: absolute; right: 0; top: calc(100% + 10px); z-index: 10; width: 430px; border-radius: 14px; padding: 8px; background: #1c1e25; box-shadow: 0 18px 50px #000a; animation: as-so-menu 0.18s ease-out; }
+@keyframes as-so-menu { from { opacity: 0; transform: translateY(-8px); } }
+.as-so-liste { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.as-so-choix .as-so-liste button, .as-so-liste button { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; border-radius: 9px; padding: 0 14px; font: 700 16px/1.2 Karla, sans-serif; color: #cfd0d8; text-align: left; }
+.as-so-liste button[aria-pressed="true"] { background: var(--brand-primary, #e94560) !important; color: #fff; }
+.as-so-liste small { font: 400 14px/1 Karla, sans-serif; opacity: 0.8; }
+/* « Mois inconnu » : plus long, sur deux colonnes. */
+.as-so-liste button[data-mois="0"] { grid-column: span 2; }
+@media (hover: hover) {
+  .as-so-liste button:hover { background: #2a2c35; color: #fff; }
+}
+/* Panneau du bas : de grandes cases. */
+.as-sheet-root .as-so-liste { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.as-sheet-root .as-so-liste button { min-height: 54px; background: #24262f; }
+@media (max-width: 699px) {
+  .as-so-vues { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; padding: 0; border-radius: 0; background: none; }
+  .as-so-vues > button, .as-so-mois { border-radius: 10px; }
+  .as-so-vues > button::before, .as-so-mois::before { content: ""; position: absolute; inset: 0; z-index: -2; border-radius: inherit; background: #1c1e25; }
+  .as-so-mois { grid-column: 1 / 3; order: -1; }
+  .as-so-choix .as-so-mois > button { width: 64px; min-height: 52px; }
+  .as-so-choix .as-so-mois > .as-so-nom { flex: 1; font-size: 18px; }
 }
 /* Le tri : la case rose glisse d'un bouton a l'autre (`glisseCase`). */
 .as-so-tri { isolation: isolate; }
@@ -87,8 +116,10 @@
 .as-so-grille .as-so-ban { --u: 1cqw; }
 .as-so-grille a { display: block; border-radius: 12px; }
 .as-so-grille a:focus-visible { outline: 3px solid var(--brand-primary, #e94560); outline-offset: -3px; }
+.as-so-mois > .as-seg-rose { border-radius: 9px; }
 /* Les autres : une affiche chacun, comme dans une playlist ouverte. */
 .as-so-autres { margin-top: 44px; }
+.as-so-autres:first-child { margin-top: 24px; }
 .as-so-autres h2 { font: 600 23px/1.2 Outfit, sans-serif; color: #fff; }
 .as-so-autres > ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 18px 10px; margin-top: 18px; }
 :is(.as-so-autres, .as-so-depart) .as-poster { width: auto; }
@@ -101,7 +132,7 @@
 @media (min-width: 1024px) {
   .as-so-page { padding: calc(var(--as-nav-h) + 32px) var(--as-bord) 72px; }
   .as-so-page h1 { font-size: 46px; }
-  .as-so-autres { margin-top: 64px; }
+  .as-so-autres:not(:first-child) { margin-top: 64px; }
   .as-so-autres h2 { font-size: 28px; }
   .as-so-autres li { contain-intrinsic-size: auto 330px; }
   .as-so-autres > ul { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 28px 20px; }

@@ -3715,6 +3715,13 @@
     "sansDate": "Sans date",
     "tri": { "date": "Date de sortie", "note": "Note" },
     "noteSous": "Ils ne sont pas encore sortis : c'est la note de la saison d'avant.",
+    "moins": "Moins connus",
+    "avant": "Mois d'avant",
+    "apres": "Mois d'après",
+    "choisirMois": "Choisir un mois",
+    "montrer": "Montrer",
+    "moinsTitre_one": "{{count}} anime moins connu",
+    "moinsTitre_other": "{{count}} animes moins connus",
     "autres_one": "Et un autre, moins connu",
     "autres_other": "Et {{count}} autres, moins connus",
     "quoi": {
