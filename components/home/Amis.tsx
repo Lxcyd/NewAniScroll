@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import FriendAvatar from "@/components/profile/FriendAvatar";
 import { amisRegardent, regardentConnus, type Ami, type AmiRegarde } from "@/lib/friends/client";
@@ -9,6 +9,14 @@ import { Large } from "./Cartes";
 import FicheAmi, { type MaProgression } from "./FicheAmi";
 import { Defile, useMaintenant } from "./Rangee";
 
+/** Au telephone, un episode prend toute la largeur : pas de trou, donc pas de fiche, ni ses images. */
+const LARGE = "(min-width: 640px)";
+const ecoute = (f: () => void) => {
+  const q = matchMedia(LARGE);
+  q.addEventListener("change", f);
+  return () => q.removeEventListener("change", f);
+};
+
 /**
  * TES AMIS REGARDENT (docs/COMPOSANTS.md) : des episodes vus par tes amis, rien d'autre ; « Tous », ou un seul
  * ami. Un seul episode : la fiche de l'anime a cote. Personne n'a rien vu : pas de bloc. Demande quand la rangee approche, au plus toutes les 5 minutes.
@@ -16,6 +24,7 @@ import { Defile, useMaintenant } from "./Rangee";
 export default function Amis({ qui, moi }: { qui: string; moi: MaProgression }) {
   const { t, i18n } = useTranslation();
   const m = useMaintenant();
+  const large = useSyncExternalStore(ecoute, () => matchMedia(LARGE).matches, () => false);
   // Images d'episodes masquees sur cet appareil : la banniere de l'anime.
   const cache = useCacheSpoiler()(false);
   const [v, setV] = useState<AmiRegarde[] | null>(() => regardentConnus(qui));
@@ -59,7 +68,7 @@ export default function Amis({ qui, moi }: { qui: string; moi: MaProgression }) 
           sur={<em className="as-etiquette">{t("home.episodeNum", { num: a.ep })}</em>}
         />
       ))}
-      {l.length === 1 && <FicheAmi key={`fiche-${l[0].id}`} a={l[0]} moi={moi} />}
+      {large && l.length === 1 && <FicheAmi key={`fiche-${l[0].id}`} a={l[0]} moi={moi} />}
     </Defile>
   );
 

@@ -350,7 +350,8 @@ variante, on l'ajoute au composant.
   **Les cartes remplissent la largeur** : 2, 3 ou 4 à la fois sur PC, la suite en faisant défiler ; 2 sur tablette ; au téléphone elles se font glisser.
   **Un seul épisode : jamais étiré** (Luc, 01/01/2027, « très très gros »). Il garde la taille qu'il aurait à deux, et la
   [fiche de l'anime](../components/home/FicheAmi.tsx) prend la place du second : fond, affiche, vrai logo, note, résumé, puis « Lancer l'épisode 1 »
-  (ou « Reprendre l'épisode X », **le tien**, pas celui de l'ami) et « Plus d'infos ». Au doigt, elle passe dessous. Image de 400 px de haut au plus. C'est le seul bloc dont la hauteur change d'un onglet à l'autre.
+  (ou « Reprendre l'épisode X », **le tien**, pas celui de l'ami) et « Plus d'infos ». Le logo est **le titre seul, sans personnage**.
+  **Elle ne sert qu'à combler un trou** : rien au téléphone, où l'épisode remplit déjà la largeur ; sur tablette, à côté d'un épisode un peu plus petit. Image de 400 px de haut au plus. C'est le seul bloc dont la hauteur change d'un onglet à l'autre.
   Photo de 40 px, **jamais coupée** (le cadre dépasse de la photo), texte de 16 px.
 - **« Tes amis regardent » suit le profil** : profil privé, blocs « Vu récemment » et « Reprendre » retirés, ou blocage : rien
   ne sort (`check-amis`).

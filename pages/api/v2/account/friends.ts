@@ -2,7 +2,7 @@ import type { NextApiRequest, NextApiResponse } from "next";
 import { getSessionUser, requireUser } from "@/lib/auth/session";
 import { checkThrottle, memoryThrottle } from "@/lib/auth/throttle";
 import { getCachedAnimeMany } from "@/lib/db/anime";
-import { readBackdrops } from "@/lib/db/tmdbImagesCache";
+import { readImages } from "@/lib/db/tmdbImagesCache";
 import { readEpisodeStills } from "@/lib/db/tmdbStillsCache";
 import { waitUntil } from "@/lib/http/waitUntil";
 import { getTmdbAnimeImages } from "@/lib/tmdb/animeImages";
@@ -93,14 +93,14 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       const [fiches, images, fonds] = await Promise.all([
         getCachedAnimeMany(ids).catch(() => new Map()),
         readEpisodeStills(amis),
-        readBackdrops(ids),
+        readImages(ids),
       ]);
       /* Un fond jamais cherché l'est après la réponse, quelques-uns à la fois : il sera là à la visite suivante. */
       waitUntil(Promise.all(ids.filter((id) => !fonds.has(id)).slice(0, 6).map((id) => getTmdbAnimeImages(id))));
       return res.status(200).json({
         amis: amis.flatMap(({ titre, cover, ...a }) => {
           const m = carte(fiches.get(a.id)?.data);
-          return m ? [{ ...a, ...m, title: m.title ?? { romaji: titre }, cover: m.cover ?? cover, image: images.get(`${a.id}:${a.ep}`) ?? null, fond: fonds.get(a.id) ?? null }] : [];
+          return m ? [{ ...a, ...m, title: m.title ?? { romaji: titre }, cover: m.cover ?? cover, image: images.get(`${a.id}:${a.ep}`) ?? null, fond: fonds.get(a.id)?.backdrop ?? null, logo: fonds.get(a.id)?.logo ?? null }] : [];
         }),
       });
     }

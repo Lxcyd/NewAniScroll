@@ -31,16 +31,17 @@ function monEpisode(id: number, { liste, historique }: MaProgression, total: num
 }
 
 /**
- * A COTE D'UN EPISODE SEUL, dans « Tes amis regardent » (docs/COMPOSANTS.md ; Luc, 01/01/2027, idee n° 15 sur 20) :
- * la fiche de l'anime, avec son fond, son vrai logo et les deux boutons du site. Meme carte que « Pour toi ».
+ * A COTE D'UN EPISODE SEUL, dans « Tes amis regardent » (docs/COMPOSANTS.md ; Luc, 01/01/2027, idee n° 15 sur 20),
+ * pour combler la place vide, donc jamais au telephone : la fiche de l'anime, avec son fond, son vrai logo et les deux boutons du site. Meme carte que « Pour toi ».
  */
-export default function FicheAmi({ a, moi }: { a: Anime & { fond?: string | null }; moi: MaProgression }) {
+export default function FicheAmi({ a, moi }: { a: Anime & { fond?: string | null; logo?: string | null }; moi: MaProgression }) {
   const { t, i18n } = useTranslation();
   const images = useImages();
   const nom = pickTitle(a.title, useTitlePref());
   const p = useApercu(a.id, images);
   const resume = useTranslatedText(p?.description);
-  const logo = useFanartSrc(p?.titleImage?.url);
+  // Le titre seul : le « clearart » de la fiche a un personnage dessus (Luc, 01/01/2027).
+  const logo = useFanartSrc(a.logo || (p?.titleImage?.kind === "logo" ? p.titleImage.url : null));
   const [sans, setSans] = useState(false);
   const affiche = p?.coverImage ?? a.coverImage ?? a.cover;
   // Un vrai fond 16:9 plutot que la banniere, tres allongee, d'AniList.
@@ -50,8 +51,10 @@ export default function FicheAmi({ a, moi }: { a: Anime & { fond?: string | null
   return (
     <article className="as-reco as-fiche-ami" style={fondClip(`color-mix(in srgb, ${p?.coverImage?.color || couleur(a)} 24%, #0c0d10)`)}>
       {images && fond && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img className="as-reco-fond as-crossfade" src={fond} alt="" decoding="async" draggable={false} />
+        <span className="as-reco-cadre">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="as-reco-fond as-crossfade" src={fond} alt="" decoding="async" draggable={false} />
+        </span>
       )}
       <Link href={animeHref(a.id, "info")} prefetch={false} draggable={false} className="as-reco-affiche as-clip-bg" tabIndex={-1} aria-hidden style={fondClip(couleur(a))}>
         {images && affiche && (
@@ -60,7 +63,7 @@ export default function FicheAmi({ a, moi }: { a: Anime & { fond?: string | null
         )}
       </Link>
       <div className="as-reco-texte">
-        {/* Sans logo, le titre ecrit ; tant qu'on ne sait pas, sa place est gardee. */}
+        {/* Sans logo, le titre ecrit. */}
         <h3 className="as-fiche-titre">
           {logo && !sans ? (
             // eslint-disable-next-line @next/next/no-img-element

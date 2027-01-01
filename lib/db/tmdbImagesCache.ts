@@ -123,10 +123,10 @@ export async function getCachedTmdbImages(
   }
 }
 
-/** Les fonds deja choisis de plusieurs animes, en une lecture par cle. Absent de la carte : jamais demande
+/** Le fond et le logo (le titre seul, jamais de personnage) deja choisis de plusieurs animes, en une lecture par cle. Absent de la carte : jamais demande
     a TMDB. Une ligne perimee sert quand meme : ce n'est qu'une image. */
-export async function readBackdrops(ids: number[]): Promise<Map<number, string | null>> {
-  const r = new Map<number, string | null>();
+export async function readImages(ids: number[]): Promise<Map<number, Pick<TmdbImagesCacheValue, "backdrop" | "logo">>> {
+  const r = new Map<number, Pick<TmdbImagesCacheValue, "backdrop" | "logo">>();
   const db = getFanartsClient();
   if (!db || !ids.length) return r;
   await ensureTable();
@@ -138,7 +138,10 @@ export async function readBackdrops(ids: number[]): Promise<Map<number, string |
     const lignes = new Map(rows.map((x: any) => [String(x.cache_key), String(x.value)]));
     for (const id of ids) {
       const v = lignes.get(keyFor(id));
-      if (v) r.set(id, (JSON.parse(v) as TmdbImagesCacheValue).backdrop);
+      if (v) {
+        const { backdrop, logo } = JSON.parse(v) as TmdbImagesCacheValue;
+        r.set(id, { backdrop, logo });
+      }
     }
   } catch {
     /* sans fond : la banniere */
