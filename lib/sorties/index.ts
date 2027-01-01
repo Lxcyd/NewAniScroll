@@ -9,9 +9,8 @@ export type Sortie = {
   an: number | null;
   mois: number | null;
   jour: number | null;
+  /** Combien de personnes l'ont dans leur liste sur AniList. */
   pop: number;
-  /** Sa note ; pas encore sorti, celle de la saison d'avant ou de la serie. */
-  note: number | null;
   /** Largeur sur hauteur de son logo. */
   ratio: number;
   fond: string;
@@ -33,4 +32,4 @@ export const SORTIES = tout as Sortie[];
 /* Sans jour : apres les dates connues du mois. Sans mois, puis sans annee : a la fin. */
 const rang = (s: Sortie) => (s.an ? 0 : 10_000) + (s.mois ?? 13) * 100 + (s.jour ?? 40);
 export const parDate = (a: Sortie, b: Sortie) => rang(a) - rang(b) || b.pop - a.pop;
-export const parNote = (a: Sortie, b: Sortie) => (b.note ?? 0) - (a.note ?? 0) || b.pop - a.pop;
+export const parPop = (a: Sortie, b: Sortie) => b.pop - a.pop;

@@ -26,7 +26,7 @@ export function retient(page: HTMLElement): Avant {
 }
 
 /** `sens` : d'un mois a l'autre (1 : le suivant), tout part d'un cote et arrive de l'autre. */
-export function range(page: HTMLElement, avant: Avant, pastilles: boolean, sens = 0) {
+export function range(page: HTMLElement, avant: Avant, sens = 0) {
   page.querySelector(".as-so-depart")?.remove();
   const calme = matchMedia("(prefers-reduced-motion: reduce) and (hover: none) and (pointer: coarse)").matches;
   const l = cartes(page);
@@ -77,8 +77,5 @@ export function range(page: HTMLElement, avant: Avant, pastilles: boolean, sens 
         joue(e, [{ zIndex: 2 }, { zIndex: 2 }], 820, retard, "linear");
       }
     } else joue(e, [{ opacity: 0, transform: sens ? `translateX(${sens * 200}px) scale(.94)` : "translateY(110px) scale(.86)" }, { opacity: 1, transform: "none" }], sens ? 620 : 760, sens ? 170 + retard * 0.7 : 190 + retard);
-    // La date laisse la place a la note, et inversement.
-    const pastille = pastilles && e.querySelector(".as-so-quoi, .as-note");
-    if (pastille) joue(pastille, [{ opacity: 0, transform: "translateY(90%) scale(.6)" }, { opacity: 1, transform: "none" }], 520, 330 + retard, "cubic-bezier(.34,1.56,.64,1)");
   });
 }

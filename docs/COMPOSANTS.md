@@ -391,7 +391,8 @@ variante, on l'ajoute au composant.
   (`CONNU` dans [aJour.ts](../lib/sorties/aJour.ts), relu chaque jour). **Tous en bannière : sans bannière, un titre n'est pas affiché**,
   jamais d'affiche à la place ; un logo si possible, sinon le titre en toutes lettres. Avant de renoncer, chercher vraiment une image ; une belle affiche suffit, recadrée sur le visage.
   **Une petite recherche** dans la barre des choix (Luc, 01/01/2027) : elle regarde toute l'année, « Tous » s'allume ; choisir un mois l'efface.
-  **Une image trop courte est prolongée** par son reflet de plus en plus flou ([bande.py](../tools/sorties/bande.py)), jamais coupée par une couleur unie.
+  **Toutes les bannières suivent la même règle** (Luc, 01/01/2027 : « je ne comprends pas la logique ») : **l'image va d'un bord à l'autre**, les mêmes ombres à gauche sous le logo et à droite sous la date,
+  **jamais de flou ni de côté prolongé** ([bande.py](../tools/sorties/bande.py) agrandit un peu l'image et décale le visage). Si le visage est trop coupé, changer d'image.
   Une image refaite **change d'adresse** (`v`, posé par `fabrique.py`) : sinon le navigateur garde l'ancienne une semaine (JoJo, 01/01/2027).
   **Trois boutons, jamais une barre de mois** (Luc, 01/01/2027) : « Tous », « Mois inconnu » et [le mois](../components/sorties/Mois.tsx) entre deux flèches, en **une seule boîte
   avec une toute petite vague entre les deux compartiments** (4 px de creux, jamais plus) ; au doigt, l'un sous l'autre.
@@ -400,11 +401,11 @@ variante, on l'ajoute au composant.
   Un cran de molette = un mois ; à la souris on l'attrape et on la lance ; **sa barre est celle du site, toujours visible** ; **les douze mois se choisissent** ; les vides sont un peu plus pâles, et la page y écrit « Rien de prévu pour l'instant » (Luc, 01/01/2027).
   **Elle passe par-dessus le tri et les bannières, rien ne descend** (Luc, 01/01/2027) ; toucher le mois choisi ou à côté la referme. Au doigt, **glisser sur les bannières change de mois** (`useSwipeTabs`), elles partent d'un côté et arrivent de l'autre.
   **Deux bannières par ligne d'office**, trois ou une au [bouton de densité](../components/shared/Densite.tsx) (Luc, 01/01/2027) ; au téléphone, une ou deux.
-  **La page s'ouvre sur le mois où l'on est** ; en revenant d'une fiche, on la retrouve comme on l'a laissée. Tri par date ou
-  par note. Pas encore sorti : la note est **celle de la saison d'avant**, la page le dit ; sans note, à la fin.
+  **La page s'ouvre sur le mois où l'on est** ; en revenant d'une fiche, on la retrouve comme on l'a laissée. Deux tris : **Date de sortie** et
+  **Popularité** (combien de personnes l'attendent sur AniList), **jamais de note, et aucune ligne d'explication** (Luc, 01/01/2027).
   **Ranger autrement est une vraie animation** ([rangement.ts](../lib/sorties/rangement.ts) ; Luc : « une animation plus jolie ») : ce qui reste à l'écran se
-  soulève et plane en courbe vers sa place, ce qui part recule dans le noir, les nouvelles montent l'une après l'autre, la pastille change, la case rose glisse.
-  Une [bannière](../components/sorties/Banniere.tsx) : logo à gauche, personnage au centre, pastille et année à droite. Dates et notes relues sur AniList
+  soulève et plane en courbe vers sa place, ce qui part recule dans le noir, les nouvelles montent l'une après l'autre, la case rose glisse.
+  Une [bannière](../components/sorties/Banniere.tsx) : logo à gauche, personnage au centre, pastille et année à droite. Dates et popularité relues sur AniList
   une fois par jour ([aJour.ts](../lib/sorties/aJour.ts)). Image, visage et logo de chaque titre sont **choisis à la main** : `tools/sorties/fabrique.py`.
   Test : `tools/browser-check/sorties.mjs`.
 - **« Tes amis regardent » montre l'image de l'épisode**, déjà en cache (`readEpisodeStills`), sinon la bannière ; aussi quand

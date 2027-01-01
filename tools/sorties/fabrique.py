@@ -64,24 +64,13 @@ def titre(tx, nom, c):
     return i
 
 
-Q = """query($ids:[Int]){Page(perPage:50){media(id_in:$ids){id title{english romaji} averageScore popularity startDate{year month day}
-relations{edges{relationType node{type averageScore relations{edges{relationType node{type averageScore}}}}}}}}}"""
+Q = """query($ids:[Int]){Page(perPage:50){media(id_in:$ids){id title{english romaji} popularity startDate{year month day}}}}"""
 
 
 def anilist(ids):
     b = json.dumps({"query": Q, "variables": {"ids": ids}}).encode()
     r = urllib.request.Request("https://graphql.anilist.co", b, {"Content-Type": "application/json", "User-Agent": "Mozilla/5.0"})
     return json.load(urllib.request.urlopen(r, timeout=30))["data"]["Page"]["media"]
-
-
-def avant(m):
-    """La note de la saison d'avant, sinon de celle encore avant, sinon de la serie."""
-    for sorte in ("PREQUEL", "PARENT"):
-        l = [e["node"] for e in m["relations"]["edges"] if e["relationType"] == sorte and e["node"]["type"] == "ANIME"]
-        for n in l:
-            if n["averageScore"]: return n["averageScore"]
-        for n in l:
-            if "relations" in n and (x := avant(n)): return x
 
 
 ids = [r["id"] for r in R]
@@ -104,8 +93,8 @@ for r in R:
         p.paste(g, (round(480 * 0.18 - w / 2), round((145 - g.height) / 2)), g)
         p.save(f"public/sorties/m/{i}.webp", quality=74, method=6)
     d = m["startDate"]
-    S.append(dict(id=i, title=m["title"], quoi=cle(r["q"]), an=d["year"], mois=d["month"], jour=d["day"], pop=m["popularity"], note=m["averageScore"] or avant(m), ratio=round(k, 3), fond=r["f"], couleur=r["c"], v=hashlib.md5(b"".join(open(f"public/sorties/{x}/{i}.webp", "rb").read() for x in "bl")).hexdigest()[:6]))  # v : une image refaite change d'adresse
+    S.append(dict(id=i, title=m["title"], quoi=cle(r["q"]), an=d["year"], mois=d["month"], jour=d["day"], pop=m["popularity"], ratio=round(k, 3), fond=r["f"], couleur=r["c"], v=hashlib.md5(b"".join(open(f"public/sorties/{x}/{i}.webp", "rb").read() for x in "bl")).hexdigest()[:6]))  # v : une image refaite change d'adresse
 S = [s for s in json.load(open(F)) if s["id"] not in M] + S
 open(F, "w").write("[\n" + ",\n".join(json.dumps(s, ensure_ascii=False) for s in S) + "\n]\n")
-print(len(S), "titres ; sans note :", [s["title"]["romaji"][:30] for s in S if not s["note"]])
+print(len(S), "titres")
 print({d: sum(os.path.getsize(f"public/sorties/{d}/{f}") for f in os.listdir(f"public/sorties/{d}")) // 1024 for d in "blm"}, "Ko")

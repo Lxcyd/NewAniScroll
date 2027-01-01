@@ -1,22 +1,35 @@
-# Le montage d'une banniere. Une image trop courte est prolongee : son reflet, de plus en plus flou, jamais une couleur unie.
+# Le montage d'une banniere. UNE SEULE REGLE (Luc, 01/01/2027) : l'image va d'un bord a l'autre, les memes ombres a gauche et a droite, jamais de flou.
 import numpy as np
-from PIL import Image,ImageFilter
-W,H=960,290
-def monte(im,fx,fy,fh,fond,cx=.485,kmax=9):
-  w,h=im.size;k=max(min(.86*H/(fh*h),kmax),H/h);im=im.resize((round(w*k),round(h*k)),Image.LANCZOS);w,h=im.size
-  x=round(W*cx-fx*w);y=min(0,max(H-h,round(H*.5-fy*h)))
-  g=max(0,x);d=max(0,W-(x+w));a=np.asarray(im.crop((max(0,-x),-y,min(w,W-x),H-y)).convert('RGB'))
-  while g or d:
-    n=a.shape[1]-1;gg,dd=min(g,n),min(d,n);a=np.pad(a,((0,0),(gg,dd),(0,0)),'reflect');g-=gg;d-=dd
-  g=max(0,x);d=max(0,W-(x+w));o=a.astype(float);X=np.arange(W,dtype=float)
-  s=lambda a,b:(lambda u:u*u*(3-2*u))(np.clip((X-a)/(b-a),0,1))
-  if g>8 or d>8:
-    nets=Image.fromarray(a)
-    for r,t in((6,0),(18,26),(40,70)):
-      f=np.asarray(nets.filter(ImageFilter.GaussianBlur(r)),float);m=np.zeros(W)
-      if d>8:m=np.maximum(m,s(W-d-40+t,W-d+10+t))
-      if g>8:m=np.maximum(m,1-s(g-10-t,g+40-t))
-      o=o*(1-m[None,:,None])+f*m[None,:,None]
-  al=(.20+.80*s(W*.20,W*.40))*(.24+.76*(1-s(W*.62,W*.84)))
-  F=np.zeros((H,W,3));F[:]=np.array(fond)*255;al=al[None,:,None]
-  return Image.fromarray((o*al+F*(1-al)).clip(0,255).astype('uint8'))
+from PIL import Image
+
+W, H = 960, 290
+
+
+def place(w, h, fx, fy, fh):
+    """(agrandissement, ou poser le visage dans la largeur) : au plus pres du milieu, et l'image couvre tout sans trop grossir.
+    `fx`, `fy` : le visage dans l'image ; `fh` : sa hauteur, en part de celle de l'image."""
+    k0 = max(0.86 * H / (fh * h), H / h)
+
+    def mieux(bouts):
+        cx = np.arange(0.40, bouts + 0.001, 0.005)
+        k = np.maximum(np.maximum(cx * W / (fx * w), (1 - cx) * W / ((1 - fx) * w)), k0)
+        i = np.lexsort((np.abs(cx - 0.485), k.round(4)))[0]
+        return float(k[i]), float(cx[i])
+
+    k, cx = mieux(0.58)
+    # Un visage contre le bord de son image : il se pose un peu plus a droite plutot que de trop grossir.
+    return (k, cx) if k * fh * h / H <= 1.45 else mieux(0.64)
+
+
+def monte(im, fx, fy, fh, fond):
+    w, h = im.size
+    k, cx = place(w, h, fx, fy, fh)
+    im = im.convert("RGB").resize((max(round(w * k), W), max(round(h * k), H)), Image.LANCZOS)
+    w, h = im.size
+    x, y = min(0, max(W - w, round(W * cx - fx * w))), min(0, max(H - h, round(H * 0.5 - fy * h)))
+    o = np.asarray(im.crop((-x, -y, W - x, H - y)), float)
+    X = np.arange(W, dtype=float)
+    s = lambda a, b: (lambda u: u * u * (3 - 2 * u))(np.clip((X - a) / (b - a), 0, 1))
+    # Plus sombre sous le logo et sous la date.
+    al = ((0.20 + 0.80 * s(W * 0.20, W * 0.40)) * (0.24 + 0.76 * (1 - s(W * 0.62, W * 0.84))))[None, :, None]
+    return Image.fromarray((o * al + np.array(fond) * 255 * (1 - al)).clip(0, 255).astype("uint8"))

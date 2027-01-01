@@ -3743,9 +3743,8 @@
     "sansDate": "No date yet",
     "tri": {
       "date": "Release date",
-      "note": "Score"
+      "pop": "Popularity"
     },
-    "noteSous": "They are not out yet: this is the score of the previous season.",
     "avant": "Previous month",
     "apres": "Next month",
     "choisirMois": "Pick a month",

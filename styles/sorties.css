@@ -63,7 +63,6 @@
 /* ── La page ── */
 .as-so-page { position: relative; overflow-x: clip; min-height: 100vh; padding: calc(var(--as-nav-h) + 78px) var(--as-bord) 56px; background: var(--as-fond); }
 .as-so-page h1 { font: 700 34px/1.1 Outfit, sans-serif; color: #fff; }
-.as-so-page > p { margin-top: 12px; font: 16px/1.4 Karla, sans-serif; color: #b0b1bb; }
 .as-so-choix { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 20px; margin-top: 18px; }
 .as-so-choix .as-seg button { min-height: 44px; }
 /* « Tous » et « Mois inconnu », puis le mois entre ses deux fleches (components/sorties/Mois.tsx) : deux blocs de

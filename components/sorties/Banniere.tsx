@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { fondClip } from "@/components/home/Cartes";
 import { ANNEE, image, type Sortie } from "@/lib/sorties";
@@ -16,7 +16,7 @@ export function useQuand() {
 }
 
 /** Le logo et le fond en une seule petite image (`petite`, bandeau de l'accueil), ou les deux en grand. */
-export default function Banniere({ s, petite, sur }: { s: Sortie; petite?: boolean; sur?: ReactNode }) {
+export default function Banniere({ s, petite }: { s: Sortie; petite?: boolean }) {
   const { t } = useTranslation();
   const quand = useQuand();
   return (
@@ -28,7 +28,7 @@ export default function Banniere({ s, petite, sur }: { s: Sortie; petite?: boole
         <img className="as-so-logo" src={image(s, "l")} alt="" loading="lazy" decoding="async" draggable={false} />
       )}
       <span className="as-so-date">
-        <span className="as-so-quoi">{sur ?? quand(s)}</span>
+        <span className="as-so-quoi">{quand(s)}</span>
         <span className="as-so-an" data-sans={!s.an || undefined}>
           {s.an ?? t("sorties.sansDate")}
         </span>

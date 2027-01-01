@@ -12,7 +12,7 @@ import Banniere, { useQuand } from "@/components/sorties/Banniere";
 import Mois from "@/components/sorties/Mois";
 import { LES_MOIS } from "@/components/sorties/Roulette";
 import { glisseCase } from "@/lib/home/passage";
-import { ANNEE, image, parDate, parNote, type Sortie } from "@/lib/sorties";
+import { ANNEE, image, parDate, parPop, type Sortie } from "@/lib/sorties";
 import { range, retient, type Avant } from "@/lib/sorties/rangement";
 import { nu } from "@/lib/utils/nu";
 import { useSwipeTabs } from "@/lib/mobile/useSwipeTabs";
@@ -25,14 +25,14 @@ const charge = (l: Sortie[]) => {
 };
 const useAvantPeinture = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
-/* Dates et notes relues sur AniList une fois par jour, jamais a la visite. En panne : celles du depot. */
+/* Dates et popularite relues sur AniList une fois par jour, jamais a la visite. En panne : celles du depot. */
 export const getStaticProps: GetStaticProps = async () => {
   const { aJour } = await import("@/lib/sorties/aJour");
   const { l, frais } = await aJour();
   return { props: { sorties: l, ceMois: new Date().getMonth() + 1 }, revalidate: frais ? 86_400 : 3_600 };
 };
 
-type Tri = "date" | "note";
+type Tri = "date" | "pop";
 /** Un mois (1 a 12), tout, ou ce qui n'a pas encore de mois (`mois` nul). */
 type Vue = "tous" | "inconnu" | "mois";
 /** Retrouve en revenant d'une fiche (`cle` : l'entree de l'historique). Ouverte a neuf, la page montre le mois ou l'on est. */
@@ -60,7 +60,7 @@ export default function Releases({ sorties, ceMois }: { sorties: Sortie[]; ceMoi
     const noms = (s: Sortie) => [s.title.english, s.title.romaji].map((n) => nu(n ?? ""));
     const garde = (s: Sortie) =>
       mots ? noms(s).some((n) => mots.split(" ").every((m) => n.includes(m)) || n.replace(/ /g, "").includes(mots.replace(/ /g, ""))) : vue === "tous" || (s.mois ?? 0) === (vue === "mois" ? mois : 0);
-    return sorties.filter(garde).sort(tri === "date" ? parDate : parNote);
+    return sorties.filter(garde).sort(tri === "date" ? parDate : parPop);
   }, [sorties, vue, mois, tri, mots]);
   const nomMois = (m: number) => {
     const n = new Date(Date.UTC(ANNEE, m - 1, 1)).toLocaleDateString(i18n.language, { timeZone: "UTC", month: "long" });
@@ -103,7 +103,7 @@ export default function Releases({ sorties, ceMois }: { sorties: Sortie[]; ceMoi
   /* La souris ou le doigt s'approche d'un tri : les bannieres du haut se chargent, elles arriveront entieres. */
   const prepare = (x: Tri) => {
     if (x === tri) return;
-    charge([...l].sort(x === "date" ? parDate : parNote).slice(0, 12));
+    charge([...l].sort(x === "date" ? parDate : parPop).slice(0, 12));
   };
   useAvantPeinture(() => {
     const a = avant.current;
@@ -121,14 +121,14 @@ export default function Releases({ sorties, ceMois }: { sorties: Sortie[]; ceMoi
       if (r) glisseCase(e, new DOMRect(r.x, r.y + a.y - scrollY, r.width, r.height));
     });
     const sens = vue === "mois" && a.etat.vue === "mois" ? Math.sign(mois - a.etat.mois) : 0;
-    range(p, a.cartes, a.etat.tri !== tri, sens);
+    range(p, a.cartes, sens);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [l, tri]);
   /* Les mois voisins se chargent quand la page est calme : ils arrivent entiers. */
   useEffect(() => {
     if (vue !== "mois") return;
     const t = setTimeout(() => {
-      for (const m of [mois + 1, mois - 1]) charge(sorties.filter((s) => s.mois === m).sort(tri === "date" ? parDate : parNote).slice(0, 4));
+      for (const m of [mois + 1, mois - 1]) charge(sorties.filter((s) => s.mois === m).sort(tri === "date" ? parDate : parPop).slice(0, 4));
     }, 900);
     return () => clearTimeout(t);
   }, [vue, mois, tri, sorties]);
@@ -140,7 +140,7 @@ export default function Releases({ sorties, ceMois }: { sorties: Sortie[]; ceMoi
         return (
           <li key={s.id} data-id={s.id} data-sortie={s.id}>
             <Link href={animeHref(s.id, cible)} title={nom} aria-label={`${nom}, ${quand(s)}`} prefetch={false} draggable={false}>
-              <Banniere s={s} sur={tri === "note" && s.note ? `★ ${(s.note / 10).toLocaleString(i18n.language, { minimumFractionDigits: 1 })}` : undefined} />
+              <Banniere s={s} />
             </Link>
           </li>
         );
@@ -173,7 +173,7 @@ export default function Releases({ sorties, ceMois }: { sorties: Sortie[]; ceMoi
           <div className="as-so-droite">
           <ChampRecherche value={q} onChange={(v) => choisit({ q: v })} label={t("sorties.chercher")} className="as-so-cherche" />
           <div className="as-seg as-so-tri" role="group" aria-label={t("playlists.trier")}>
-            {(["date", "note"] as const).map((x) => (
+            {(["date", "pop"] as const).map((x) => (
               <button key={x} type="button" data-tri={x} aria-pressed={tri === x} onPointerEnter={() => prepare(x)} onClick={() => choisit({ tri: x })}>
                 {tri === x && <span className="as-seg-rose" aria-hidden />}
                 {t(`sorties.tri.${x}`)}
@@ -183,7 +183,6 @@ export default function Releases({ sorties, ceMois }: { sorties: Sortie[]; ceMoi
           <BoutonDensite d={densite} max={etroit ? 2 : 3} onChange={change} label={t(`densite.${densite}`)} className="h-12 w-12" />
           </div>
         </div>
-        {tri === "note" && <p>{t("sorties.noteSous")}</p>}
         <div ref={corps} className="as-so-corps">
           {!l.length && (
             <div key={mots ? "q" : mois} data-sortie={mots ? "vide" : `vide${mois}`} className="as-so-vide">
