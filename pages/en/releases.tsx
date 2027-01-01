@@ -2,8 +2,10 @@ import type { GetStaticProps } from "next";
 import Head from "next/head";
 import Link from "next/link";
 import { useLayoutEffect, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { Navbar } from "@/components/shared/NavBar";
+import BoutonDensite, { useDensite, type Densite } from "@/components/shared/Densite";
 import Footer from "@/components/shared/footer";
 import Banniere, { useQuand } from "@/components/sorties/Banniere";
 import Mois from "@/components/sorties/Mois";
@@ -12,6 +14,7 @@ import { glisseCase } from "@/lib/home/passage";
 import { ANNEE, parDate, parNote, type Sortie } from "@/lib/sorties";
 import { range, retient, type Avant } from "@/lib/sorties/rangement";
 import { useSwipeTabs } from "@/lib/mobile/useSwipeTabs";
+import { regrille } from "@/lib/ui/regrille";
 import { animeHref, useClickTarget } from "@/lib/prefs/clickTarget";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
 
@@ -62,6 +65,18 @@ export default function Releases({ sorties, ceMois }: { sorties: Sortie[]; ceMoi
     setEtat((e) => (la && la === cle && vu.mois ? vu : { ...e, mois: new Date().getMonth() + 1 }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  /* Deux par rangee d'office, trois ou une au bouton (Luc, 01/01/2027). Au telephone : une, ou deux ; trois ne se liraient plus. */
+  const [choisie, setDensite] = useDensite("sorties");
+  const [etroit, setEtroit] = useState(false);
+  useAvantPeinture(() => {
+    const mq = window.matchMedia("(max-width: 699px)");
+    const lit = () => setEtroit(mq.matches);
+    lit();
+    mq.addEventListener("change", lit);
+    return () => mq.removeEventListener("change", lit);
+  }, []);
+  const densite = (etroit ? Math.min(choisie ?? 1, 2) : (choisie ?? 2)) as Densite;
+  const change = (d: Densite) => regrille(() => [...page.current!.querySelectorAll<HTMLElement>(".as-so-grille > li")], () => flushSync(() => setDensite(d)));
   const pose = (x: Partial<typeof etat>) => {
     const neuf = { ...etat, ...x };
     Object.assign(memoire, neuf, { cle: window.history.state?.key ?? "" });
@@ -130,7 +145,7 @@ export default function Releases({ sorties, ceMois }: { sorties: Sortie[]; ceMoi
         <title>{`${titre} • AniScroll`}</title>
       </Head>
       <Navbar />
-      <main ref={page} className="as-so-page">
+      <main ref={page} className="as-so-page" data-densite={choisie || etroit ? densite : undefined}>
         <h1>{titre}</h1>
         <div className="as-so-choix">
           {/* Deux compartiments, une toute petite vague entre les deux. */}
@@ -146,6 +161,7 @@ export default function Releases({ sorties, ceMois }: { sorties: Sortie[]; ceMoi
             <i className="as-so-joint" aria-hidden />
             <Mois vides={vides} m={mois} actif={vue === "mois"} nom={nomMois} choisit={(m) => choisit({ vue: "mois", mois: m })} />
           </div>
+          <div className="as-so-droite">
           <div className="as-seg as-so-tri" role="group" aria-label={t("playlists.trier")}>
             {(["date", "note"] as const).map((x) => (
               <button key={x} type="button" data-tri={x} aria-pressed={tri === x} onPointerEnter={() => prepare(x)} onClick={() => choisit({ tri: x })}>
@@ -153,6 +169,8 @@ export default function Releases({ sorties, ceMois }: { sorties: Sortie[]; ceMoi
                 {t(`sorties.tri.${x}`)}
               </button>
             ))}
+          </div>
+          <BoutonDensite d={densite} max={etroit ? 2 : 3} onChange={change} label={t(`densite.${densite}`)} className="h-12 w-12" />
           </div>
         </div>
         {tri === "note" && <p>{t("sorties.noteSous")}</p>}

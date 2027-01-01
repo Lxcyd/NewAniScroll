@@ -126,6 +126,9 @@
   .as-so-choix .as-so-mois > button { width: 64px; }
   .as-so-choix .as-so-mois > .as-so-nom { font-size: 18px; }
 }
+/* Le tri et la densite (components/shared/Densite.tsx). */
+.as-so-droite { display: flex; gap: 8px; }
+@media (max-width: 699px) { .as-so-droite { width: 100%; justify-content: space-between; } }
 /* Le tri : la case rose glisse d'un bouton a l'autre (`glisseCase`). */
 .as-so-tri { isolation: isolate; }
 .as-so-tri button { position: relative; }
@@ -154,7 +157,10 @@
   .as-so-grille a:hover .as-so-fond { transform: scale(1.04); }
 }
 @media (min-width: 700px) {
-  .as-so-grille { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .as-so-grille { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  /* Une par rangee : l'image fait 960 px, plus large elle serait floue. */
+  [data-densite="1"] .as-so-grille { grid-template-columns: minmax(0, 1240px); justify-content: center; }
+  [data-densite="3"] .as-so-grille { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 }
 @media (min-width: 1024px) {
   .as-so-page { padding: calc(var(--as-nav-h) + 32px) var(--as-bord) 72px; }
@@ -163,6 +169,10 @@
   .as-so-autres h2 { font-size: 28px; }
   .as-so-choix .as-seg button { min-height: 40px; }
 }
-@media (min-width: 1180px) {
-  .as-so-grille { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+/* Au telephone, deux par rangee : le logo, le personnage, et la date en petit dans le coin. */
+@media (max-width: 699px) {
+  [data-densite="2"] .as-so-grille { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  [data-densite="2"] .as-so-grille .as-so-an { display: none; }
+  [data-densite="2"] .as-so-grille .as-so-date { top: auto; bottom: 4px; right: 4px; width: auto; transform: none; }
+  [data-densite="2"] .as-so-grille .as-so-quoi { font-size: 11px; }
 }

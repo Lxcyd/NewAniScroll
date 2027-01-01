@@ -212,7 +212,12 @@
 .as-pl-toutes { min-height: 100vh; padding: calc(var(--as-nav-h) + 78px) var(--as-bord) 0; background: var(--as-fond); }
 .as-pl-entete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; }
 .as-pl-toutes h1 { font: 700 38px/1.1 Outfit, sans-serif; color: #fff; }
-.as-pl-cherche { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; border-radius: 12px; padding-left: 14px; color: #b0b1bb; background: #1c1e25; box-shadow: inset 0 0 0 1px #ffffff1a; transition: box-shadow 0.15s ease-out; }
+/* La recherche et la densite (`useOutils`, playlists.tsx) : leur place reste dans l'en-tete quand elles partent a gauche. */
+.as-pl-place { width: 100%; height: 48px; }
+.as-pl-outils { display: flex; gap: 8px; }
+.as-pl-densite { width: 48px; height: 48px; }
+.as-pl-densite svg { width: 18px; height: 18px; }
+.as-pl-cherche { display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; min-height: 48px; border-radius: 12px; padding-left: 14px; color: #b0b1bb; background: #1c1e25; box-shadow: inset 0 0 0 1px #ffffff1a; transition: box-shadow 0.15s ease-out; }
 .as-pl-cherche:focus-within { box-shadow: inset 0 0 0 2px var(--brand-primary, #e94560); }
 .as-pl-cherche > svg { flex: none; }
 .as-pl-cherche input { flex: 1; min-width: 0; height: 48px; border: 0; padding: 0; font: 16px/1.2 Karla, sans-serif; color: #fff; background: none; outline: none; box-shadow: none; -webkit-appearance: none; appearance: none; }
@@ -243,6 +248,10 @@ html[data-dock-moyen] body:has(.as-pl-puces) { overflow-x: clip; overflow-y: vis
 .as-pl-puces[data-colle] { box-shadow: 0 calc(-1 * var(--as-nav-h)) 0 var(--as-fond), 0 1px 0 #ffffff1a; }
 .as-pl-puces.hidden { display: none; }
 .as-pl-puces button { min-height: 44px; font-size: 15px; }
+/* Collees a gauche de la barre, les puces passent dessous. */
+.as-pl-puces-outils { position: sticky; left: calc(-1 * var(--as-bord)); z-index: 1; display: flex; flex: none; gap: 6px; margin: -8px 0 -8px calc(-1 * var(--as-bord)); padding: 8px 8px 8px var(--as-bord); background: var(--as-fond); animation: as-pl-outils 0.25s ease-out; }
+.as-pl-puces-outils button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; color: #fff; background: #1c1e25; }
+@keyframes as-pl-outils { from { opacity: 0; } }
 /* La banniere en bandes penchees. Elles commencent apres le nom : jamais d'image dessous. */
 .as-pl-ban { position: relative; display: block; width: 100%; height: 210px; margin-bottom: 16px; overflow: hidden; border-radius: 16px; text-align: left; }
 .as-pl-bandes { position: absolute; inset: 0 0 62px; overflow: hidden; border-radius: 16px; }
@@ -267,13 +276,12 @@ html[data-dock-moyen] body:has(.as-pl-puces) { overflow-x: clip; overflow-y: vis
 /* Sur les images, le rose ne se verrait pas toujours : au clavier, le bouton passe au blanc. */
 .as-pl-ban:focus-visible { outline: none; }
 .as-pl-ban:focus-visible > .as-pl-ban-action { background: #fff; color: #0c0d10; }
-.as-pl-toutes .as-tuiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.as-pl-toutes .as-tuiles { grid-template-columns: repeat(var(--col), minmax(0, 1fr)); gap: var(--trou); }
 /* Reduite : plus aucune tuile (Luc, 01/01/2027). */
 .as-pl-toutes [data-pliee]:not([data-replie]) > .as-tuiles { display: none; }
 .as-pl-rien { padding: 72px 10px; text-align: center; font: 17px/1.4 Karla, sans-serif; color: #b0b1bb; }
 @media (min-width: 640px) {
-  .as-pl-toutes .as-tuiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-  .as-pl-cherche { width: 340px; }
+  .as-pl-place { width: 396px; }
   /* Le nom a gauche, au milieu ; les bandes prennent toute la place qui reste, jusqu'au bord de la banniere. */
   .as-pl-ban { display: flex; align-items: center; height: 230px; }
   .as-pl-ban-nom { position: static; flex: none; padding-bottom: 0.08em; font-size: 88px; }
@@ -297,7 +305,7 @@ html[data-dock-moyen] body:has(.as-pl-puces) { overflow-x: clip; overflow-y: vis
 @media (min-width: 1024px) {
   .as-pl-toutes { padding: calc(var(--as-nav-h) + 32px) var(--as-bord) 0; }
   .as-pl-toutes h1 { font-size: 46px; }
-  .as-pl-cherche { width: 400px; }
+  .as-pl-place { width: 456px; }
   .as-pl-bloc { scroll-margin-top: calc(var(--as-nav-h) + 82px); }
   .as-pl-bloc + .as-pl-bloc { margin-top: 200px; }
   .as-pl-bloc[data-pliee] + .as-pl-bloc { margin-top: 32px; }
@@ -309,7 +317,6 @@ html[data-dock-moyen] body:has(.as-pl-puces) { overflow-x: clip; overflow-y: vis
   .as-pl-bandes > span > span:nth-child(n) { display: grid; }
   .as-pl-corps > section:first-of-type { margin-top: 20px; }
   .as-pl-cat-nom { font-size: 42px; }
-  .as-pl-toutes .as-tuiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
 }
 
 @media (min-width: 1280px) {
@@ -318,6 +325,14 @@ html[data-dock-moyen] body:has(.as-pl-puces) { overflow-x: clip; overflow-y: vis
   html:not([data-dock-moyen]) .as-pl-toutes { padding-inline: calc(2.5vw + 208px) calc(2.5vw + 20px); padding-inline: round(calc(2.5vw + 208px), 1px) round(calc(2.5vw + 20px), 1px); }
   html:not([data-dock-moyen]) .as-pl-rail { display: flex; left: calc(2.5vw + 4px); top: calc(var(--as-nav-h) + 32px); width: 176px; }
   .as-pl-rail button { font-size: 17px; line-height: 24px; }
+  /* En descendant, la recherche et la densite se posent au-dessus du sommaire, qui leur fait de la place. */
+  .as-pl-rail { transition: padding-top 0.46s cubic-bezier(0.22, 1, 0.36, 1); }
+  html:not([data-dock-moyen]) [data-ranges] .as-pl-rail { padding-top: 60px; }
+  html:not([data-dock-moyen]) [data-ranges] .as-pl-outils { position: fixed; left: calc(2.5vw + 4px); top: calc(var(--as-nav-h) + 32px); z-index: 31; width: 184px; gap: 6px; translate: 0 var(--pousse, 0); }
+  html:not([data-dock-moyen]) [data-ranges] .as-pl-densite { width: 44px; height: 44px; }
+  html:not([data-dock-moyen]) [data-ranges] .as-pl-cherche { min-height: 44px; gap: 6px; padding-left: 10px; }
+  html:not([data-dock-moyen]) [data-ranges] .as-pl-cherche input { height: 44px; }
+  html:not([data-dock-moyen]) [data-ranges] .as-pl-cherche button { width: 32px; height: 44px; }
   html:not([data-dock-moyen]) .as-pl-puces { display: none; }
   html:not([data-dock-moyen]) .as-pl-bloc { scroll-margin-top: calc(var(--as-nav-h) + 24px); }
   html:not([data-dock-moyen]) .as-pl-corps > section:first-of-type { margin-top: 28px; }
@@ -326,13 +341,17 @@ html[data-dock-moyen] body:has(.as-pl-puces) { overflow-x: clip; overflow-y: vis
 /* ── PIXELS ENTIERS (Luc, 01/01/2027 : « a la toute fin, l'image se repositionne d'un pixel ») ──
    Une tuile posee entre deux pixels y glisse pendant une animation, puis le navigateur la recale : image et titre sautaient.
    Largeur, hauteur et place d'une tuile sont donc des nombres entiers de pixels. */
+/* Le bouton de densite : peu, d'office, beaucoup (Luc, 01/01/2027 ; d'office 4 sur PC). Telephone 1, 2, 3 ; tablette 2, 3, 5 ; PC 2, 4, 6. */
 .as-pl-toutes .as-tuiles { --col: 2; --trou: 10px; }
+.as-pl-toutes[data-densite="1"] .as-tuiles { --col: 1; }
+.as-pl-toutes[data-densite="3"] .as-tuiles { --col: 3; --trou: 8px; }
 .as-pl-toutes h1 { line-height: 44px; }
 .as-pl-cat-nom { line-height: 40px; }
 @supports (width: round(down, 1px, 1px)) {
   :root { --as-tuile-h: round(calc(var(--as-tuile-l) / 1.95), 1px); }
   .as-rg-defile > .as-tuile { height: var(--as-tuile-h); aspect-ratio: auto; }
-  .as-pl-corps { container-type: inline-size; }
+  /* Sur les sections, pas sur `.as-pl-corps` : un conteneur retiendrait la recherche, qui est `fixed` dedans. */
+  .as-pl-corps > section { container-type: inline-size; }
   .as-pl-toutes .as-tuiles {
     --l: round(down, calc((100cqw - (var(--col) - 1) * var(--trou)) / var(--col)), 1px);
     grid-template-columns: repeat(var(--col), var(--l));
@@ -340,9 +359,14 @@ html[data-dock-moyen] body:has(.as-pl-puces) { overflow-x: clip; overflow-y: vis
   }
   .as-pl-toutes .as-tuile { aspect-ratio: auto; }
 }
-@media (min-width: 640px) { .as-pl-toutes .as-tuiles { --col: 3; --trou: 14px; } }
+@media (min-width: 640px) {
+  .as-pl-toutes .as-tuiles { --col: 3; --trou: 14px; }
+  .as-pl-toutes[data-densite="1"] .as-tuiles { --col: 2; }
+  .as-pl-toutes[data-densite="3"] .as-tuiles { --col: 5; --trou: 10px; }
+}
 @media (min-width: 1024px) {
   .as-pl-toutes .as-tuiles { --col: 4; --trou: 18px; }
+  .as-pl-toutes[data-densite="3"] .as-tuiles { --col: 6; --trou: 12px; }
   .as-pl-toutes h1 { line-height: 52px; }
   .as-pl-cat-nom { line-height: 48px; }
 }

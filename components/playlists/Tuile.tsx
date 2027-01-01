@@ -28,12 +28,13 @@ export function TitrePlaylist({ p, className = "", ref_ = "100%", tard }: { p: P
  * LA TUILE D'UNE PLAYLIST (docs/COMPOSANTS.md) : image, voile, titre centre a l'oeil. Un clic la fait
  * grandir jusqu'a la page (lib/playlists/envol.ts).
  */
-export default function Tuile({ p, className = "", attend = false }: { p: Playlist; className?: string; attend?: boolean }) {
+export default function Tuile({ p, className = "", attend = false, densite }: { p: Playlist; className?: string; attend?: boolean; densite?: number }) {
   const { i18n } = useTranslation();
   const ref = useRef<HTMLAnchorElement>(null);
   // Vue une seconde : sa grande image arrive d'avance, le clic ne l'attend pas.
   useEffect(() => {
-    if (attend) return;
+    // Trois fois plus de petites tuiles a l'ecran : la grande image attend le survol.
+    if (attend || densite === 3) return;
     let timer = 0;
     const o = new IntersectionObserver(
       ([e]) => {
@@ -44,7 +45,7 @@ export default function Tuile({ p, className = "", attend = false }: { p: Playli
     );
     o.observe(ref.current!);
     return () => (window.clearTimeout(timer), o.disconnect());
-  }, [attend, p.cle]);
+  }, [attend, densite, p.cle]);
   return (
     <Link
       ref={ref}
@@ -67,6 +68,11 @@ export default function Tuile({ p, className = "", attend = false }: { p: Playli
       {!attend && (
         // eslint-disable-next-line @next/next/no-img-element
         <img className="as-tuile-image" src={image(p.cle, "t")} alt="" loading="lazy" decoding="async" draggable={false} style={{ objectPosition: `${p.cadre[0]}% ${p.cadre[1]}%` }} />
+      )}
+      {/* Deux par rangee sur PC : 640 px ne suffisent plus. La grande se pose sur la petite, sans trou en attendant. */}
+      {!attend && densite === 1 && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img className="as-tuile-image max-lg:hidden" src={image(p.cle, "g")} alt="" loading="lazy" decoding="async" draggable={false} style={{ objectPosition: `${p.cadre[0]}% ${p.cadre[1]}%` }} />
       )}
       {/* `tard` : 220 titres et logos pesaient 6 Mo et passaient avant les images qu'on voit (01/01/2027). */}
       <TitrePlaylist p={p} tard />

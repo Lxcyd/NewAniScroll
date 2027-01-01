@@ -1,6 +1,7 @@
 import { anisongsUrl } from "@/lib/music/anisongsUrl";
 import { WIDGETS_SAVE_EVENT } from "@/lib/profile/widgetBridge";
 import { Curseur } from "@/components/shared/Curseur";
+import BoutonDensite, { type Densite } from "@/components/shared/Densite";
 import Image from "next/image";
 import { audioFirst } from "@/lib/animethemes/audioUrl";
 import { useScrollMemory } from "@/lib/profile/scrollMemory";
@@ -831,7 +832,6 @@ function writeMusicStore(store: MusicStore) {
 /* LA DENSITÉ DE LA GRILLE D'ILLUSTRATIONS (Image, Bannière) : une image par
    rangée pour bien voir, deux ou trois pour comparer, beaucoup pour balayer.
    Retenue par navigateur, comme le dernier onglet. */
-type Densite = 1 | 2 | 3;
 const DENSITE_KEY = "aniscroll:studioDensite";
 function readDensite(): Densite {
   try {
@@ -849,26 +849,6 @@ function writeDensite(d: Densite) {
     /* stockage refusé : rien à retenir */
   }
 }
-/** L'icône d'une densité : la grille qu'elle produit, en d×d carrés. */
-function DensiteIcon({ d, className }: { d: Densite; className?: string }) {
-  const gap = 1.6;
-  const c = (16 - gap * (d - 1)) / d;
-  return (
-    <svg viewBox="0 0 16 16" fill="currentColor" className={className} aria-hidden>
-      {Array.from({ length: d * d }, (_, i) => (
-        <rect
-          key={i}
-          x={(i % d) * (c + gap)}
-          y={Math.floor(i / d) * (c + gap)}
-          width={c}
-          height={c}
-          rx={d === 1 ? 2.5 : 1.2}
-        />
-      ))}
-    </svg>
-  );
-}
-
 /* LA TAILLE DES LIGNES du choix des animés du mur : petite pour balayer 685
    titres, grande pour reconnaître les affiches. Retenue par navigateur, comme
    la densité de la grille. */
@@ -3485,22 +3465,7 @@ export default function BannerStudio({
                       {/* La disposition, tout à droite : le bouton de densité de
                           la galerie d'illustrations — un bouton, trois crans
                           (1, 3, 5 par ligne), la grille de l'icône dit le cran. */}
-                      <button
-                        type="button"
-                        onClick={() => setBadgeDens((d) => ((d % 3) + 1) as Densite)}
-                        title={t(`profile.studioDensite_${badgeDens}`)}
-                        aria-label={t(`profile.studioDensite_${badgeDens}`)}
-                        className="group ml-auto grid h-[2.35rem] w-[2.35rem] shrink-0 place-items-center rounded-xl bg-white/[0.04] text-white/60 ring-1 ring-white/[0.06] transition-colors hover:bg-white/[0.08] hover:text-white"
-                      >
-                        <span className="grid place-items-center transition-transform duration-150 group-active:scale-90">
-                          <span
-                            className="grid place-items-center transition-transform duration-300 ease-[cubic-bezier(.3,.7,.2,1)]"
-                            style={{ transform: `rotate(${(badgeDens - 1) * 90}deg)` }}
-                          >
-                            <DensiteIcon d={badgeDens} className="h-4 w-4" />
-                          </span>
-                        </span>
-                      </button>
+                      <BoutonDensite d={badgeDens} onChange={setBadgeDens} label={t(`profile.studioDensite_${badgeDens}`)} className="ml-auto h-[2.35rem] w-[2.35rem]" />
                     </div>
                     {owned.length ? null : (
                       <p className="px-2 py-6 text-center font-karla text-sm text-white/45">
@@ -6337,11 +6302,10 @@ export default function BannerStudio({
                           : "pointer-events-none -ml-2 w-0 scale-75 opacity-0"
                       }`}
                     >
-                    <button
+                    <BoutonDensite
+                      d={densite}
                       tabIndex={densiteVisible ? 0 : -1}
-                      type="button"
-                      onClick={() => {
-                        const d = (densite === 3 ? 1 : densite + 1) as Densite;
+                      onChange={(d) => {
                         /* LE REGARD RESTE SUR LA MÊME IMAGE (15/10/2026). La
                            grille se réorganise, et la galerie déroulée se
                            repliait : on perdait l'image qu'on regardait. On
@@ -6360,21 +6324,8 @@ export default function BannerStudio({
                         setDensite(d);
                         writeDensite(d);
                       }}
-                      title={t(`profile.studioDensite_${densite}`)}
-                      aria-label={t(`profile.studioDensite_${densite}`)}
-                      className="grid h-[2.35rem] w-[2.35rem] shrink-0 place-items-center rounded-xl bg-white/[0.04] text-white/60 ring-1 ring-white/[0.06] transition-colors hover:bg-white/[0.08] hover:text-white group"
-                    >
-                      {/* Ce qui bouge au clic est DEDANS : un bouton qui rétrécit
-                          sous le pointeur perd le clic relâché sur son bord. */}
-                      <span className="grid place-items-center transition-transform duration-150 group-active:scale-90">
-                        <span
-                          className="grid place-items-center transition-transform duration-300 ease-[cubic-bezier(.3,.7,.2,1)]"
-                          style={{ transform: `rotate(${(densite - 1) * 90}deg)` }}
-                        >
-                          <DensiteIcon d={densite} className="h-4 w-4" />
-                        </span>
-                      </span>
-                    </button>
+                      label={t(`profile.studioDensite_${densite}`)}
+                    />
                     </span>
                   ) : null}
                 </div>

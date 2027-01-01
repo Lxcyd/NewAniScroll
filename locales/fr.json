@@ -3741,7 +3741,13 @@
       "autre": "Suite"
     }
   },
+  "densite": {
+    "1": "Grandes images",
+    "2": "Images moyennes",
+    "3": "Petites images"
+  },
   "playlists": {
+    "chercher": "Rechercher",
     "titre": "Playlists",
     "toutes": "Toutes les playlists",
     "voisines": "Dans la même famille",

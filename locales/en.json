@@ -3741,7 +3741,13 @@
       "autre": "Sequel"
     }
   },
+  "densite": {
+    "1": "Large images",
+    "2": "Medium images",
+    "3": "Small images"
+  },
   "playlists": {
+    "chercher": "Search",
     "titre": "Playlists",
     "toutes": "All playlists",
     "voisines": "In the same family",
