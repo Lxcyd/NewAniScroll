@@ -424,6 +424,7 @@ variante, on l'ajoute au composant.
   Une [bannière](../components/sorties/Banniere.tsx) : logo à gauche, personnage au centre, pastille et année à droite. Dates et popularité relues sur AniList
   une fois par jour ([aJour.ts](../lib/sorties/aJour.ts)). Image, visage et logo de chaque titre sont **choisis à la main** : `tools/sorties/fabrique.py`.
   Test : `tools/browser-check/sorties.mjs`.
+- **Un épisode n'ouvre jamais la pop-up de la bande-annonce** (Luc, 02/01/2027) : « Vu récemment » et « Tes amis regardent » (`Large` dans [Cartes](../components/home/Cartes.tsx)), à la souris comme au doigt. Les affiches la gardent.
 - **« Tes amis regardent » montre l'image de l'épisode**, déjà en cache (`readEpisodeStills`), sinon la bannière ; aussi quand
   l'appareil masque les images d'épisodes.
 - **« Tes amis regardent » ne montre que des épisodes vus par tes amis** (Luc, 01/01/2027) : jamais de note, de favori ni d'« aimé par ».

@@ -49,7 +49,7 @@ function Carte({ a, sous, sur, sans, pied, titre = true, vite, href, className =
   const images = useImages();
   const cover = a.coverImage ?? a.cover;
   return (
-    <div className={`${large ? "as-large" : "as-poster"} ${className}`} style={style} {...previewAnchor(a.id)}>
+    <div className={`${large ? "as-large" : "as-poster"} ${className}`} style={style} {...(large ? {} : previewAnchor(a.id))}>
       <Link href={href ?? animeHref(a.id, cible)} title={nom} draggable={false}>
         <span className="as-carte-image as-clip-bg" style={fondClip(couleur(a))}>
           {images && (
@@ -77,7 +77,8 @@ function Carte({ a, sous, sur, sans, pied, titre = true, vite, href, className =
 
 /** L'affiche en hauteur, titre dessous (docs/COMPOSANTS.md). */
 export const Affiche = (p: Props) => <Carte {...p} />;
-/** La meme en image large : un episode, donc sans les infos d'affiche (Luc, 01/01/2027). */
+/** La meme en image large : un episode, donc sans les infos d'affiche (Luc, 01/01/2027) ni la pop-up
+    de bande-annonce (Luc, 02/01/2027) : on y vient pour regarder. */
 export const Large = (p: Props) => <Carte {...p} large />;
 
 /** Le titre dans la langue choisie. */
