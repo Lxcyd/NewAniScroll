@@ -99,14 +99,14 @@ const HERO_SLOTS = 8;
    thisSeason and movies are gone.
    v5 → v6 (2026-12-30): `larges` for the nine best of the season, `logos`.
    v6 → v7 (2026-12-30): `trailer` in `heroPool`.
-   v7 → v8 (2027-01-01): `heroPool` drops titles under 1000 AniList users. */
-const HOME_KEY = "index_server_v8";
+   v7 → v9 (2027-01-01): `heroPool` drops titles under 2000 AniList users (v8: 1000). */
+const HOME_KEY = "index_server_v9";
 const HOME_TTL = 60 * 60 * 2;
 
 /* The same payload built WITHOUT AniList (Turso fallback: no heroPool, no
    season, no movies). Separate key so it can never overwrite a healthy blob,
    short TTL so it can never outlive the outage by more than two minutes. */
-const HOME_KEY_DEGRADED = "index_server_v8:degraded";
+const HOME_KEY_DEGRADED = "index_server_v9:degraded";
 const HOME_TTL_DEGRADED = 120;
 
 /** Les genres populaires, une rangee chacun, tout en bas (Luc, 31/12/2026). */
