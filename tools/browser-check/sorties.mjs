@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 const [site, larg = "1600", port = "9461", caps = "", lang = "fr"] = process.argv.slice(2);
 const W = +larg, tel = W < 1024, dors = (ms) => new Promise((r) => setTimeout(r, ms));
-const chrome = spawn("/usr/bin/google-chrome-stable", ["--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), "cdp-"))}`, "--no-first-run", "--mute-audio", `--lang=${lang}`, ...(tel ? [] : ["--force-prefers-reduced-motion"])], { stdio: "ignore" });
+const chrome = spawn("/usr/bin/google-chrome-stable", ["--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), "cdp-"))}`, "--no-first-run", "--mute-audio", `--lang=${lang}`, ...(tel ? [] : ["--force-prefers-reduced-motion", "--blink-settings=primaryPointerType=4,availablePointerTypes=4,primaryHoverType=2,availableHoverTypes=2"])], { stdio: "ignore" });
 setTimeout(() => (console.log("trop long"), chrome.kill(), process.exit(1)), 115_000);
 let tab; for (let i = 0; i < 60 && !tab; i++) { await dors(250); tab = await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: "PUT" }).then((r) => r.json()).catch(() => null); }
 const ws = new WebSocket(tab.webSocketDebuggerUrl); await new Promise((r) => (ws.onopen = r));
@@ -57,8 +57,11 @@ if (tel) {
   await ev("scrollTo(0, 0)"); await glisse(80, 330); dit("glisser a droite : le mois d'avant", (await ev(nom)).toLowerCase() === ceMois, await ev(nom));
   await glisse(330, 80); dit("glisser a gauche : le mois d'apres", (await ev(nom)) === nom2, await ev(nom));
 }
-await clique(".as-so-nom"); await dors(700); await photo("mois-liste");
-const milieu = `(() => { const e = document.querySelector(".as-so-rouleau > div"); return e.querySelectorAll("button")[Math.round(e.scrollTop / 44)].textContent })()`;
+const NOM = `document.querySelector(".as-so-nom").click()`;
+console.log("     pire image a l'ouverture", await ev(`new Promise((ok) => { const l = []; let p = performance.now(); const t0 = p; const f = (t) => { l.push(t - p); p = t; t - t0 > 900 ? ok(Math.round(Math.max(...l.slice(1)))) : requestAnimationFrame(f) }; requestAnimationFrame(f); ${NOM} })`), "ms");
+await ev(NOM); await dors(500); await ev(NOM); await dors(120); await photo("roue-ouvre"); await dors(900);
+const milieu = `(() => { const e = document.querySelector(".as-so-rouleau > [role=listbox]"); return e.querySelectorAll("button")[Math.round(e.scrollTop / 44)].textContent })()`;
+const PIRE = (x, ms = 1500) => ev(`new Promise((ok) => { const l = []; let p = performance.now(); const t0 = p; const f = (t) => { l.push(t - p); p = t; t - t0 > ${ms} ? ok(Math.round(Math.max(...l.slice(1)))) : requestAnimationFrame(f) }; requestAnimationFrame(f); ${x} })`);
 const roue = async () => { const [a, b] = [await ev(milieu), await ev(nom)]; return [a === b, `${a} / ${b}`]; };
 dit("la roulette s'ouvre sur le mois choisi", (await ev(`document.querySelector(".as-so-roue").offsetHeight > 190`)) && (await roue())[0], (await roue())[1]);
 await clique('.as-so-roue [data-mois="4"]'); await dors(140); await photo("roue-pendant"); await dors(1300);
@@ -71,6 +74,12 @@ if (tel) {
   const [ok, d] = await roue(); dit("le doigt la fait tourner", ok && !/avril|april/i.test(d), d);
 } else {
   const cran = async (d) => { await cdp("Input.dispatchMouseEvent", { type: "mouseWheel", x: rb[0], y: rb[1], deltaX: 0, deltaY: d }); await dors(1300); return ev(nom); };
+  const souris = (type, x, y, b = 1) => cdp("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: b, clickCount: 1 });
+  const tire = async (x, y0, y1) => { await souris("mousePressed", x, y0); for (let i = 1; i <= 8; i++) { await souris("mouseMoved", x, y0 + ((y1 - y0) * i) / 8); await dors(16); if (i === 6) await photo("roue-tire"); } await dors(120); await souris("mouseReleased", x, y1, 0); await dors(1500); return ev(nom); };
+  const tenu = await tire(rb[0] - 8, rb[1] + 40, rb[1] - 52); dit("attrapee a la souris, deux mois plus loin", /juin|june/i.test(tenu) && (await roue())[0], (await roue())[1]);
+  const pouce = await ev(`(() => { const r = document.querySelector(".as-so-rouleau .as-page-thumb").getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.height] })()`);
+  const barre = await tire(pouce[0], pouce[1], pouce[1] - 150); dit("tiree par sa barre jusqu'en haut", pouce[2] > 20 && /janvier|january/i.test(barre) && (await roue())[0], barre);
+  await clique('.as-so-roue [data-mois="4"]'); await dors(1400);
   const l = []; for (let i = 0; i < 5; i++) l.push(await cran(100));
   dit("un cran de molette = un mois, les vides sautes", l.length === 5 && /octobre|october/i.test(l[4]) && (await roue())[0] && (await ev("scrollY")) === 0, l.join(" "));
 }
@@ -84,7 +93,6 @@ const tous = await ev(ids);
 dit("tous", tous.length > 40, tous.length);
 dit("pastilles dans la banniere, logos la", await ev(`[...document.querySelectorAll(".as-so-grille .as-so-ban")].every((e) => { const r = e.getBoundingClientRect(), q = e.querySelector(".as-so-quoi").getBoundingClientRect(); return q.right <= r.right && q.left >= r.left + r.width * 0.45 })`));
 // Ranger autrement : la pire image pendant le mouvement, rien ne reste apres, chaque carte finit a sa place.
-const PIRE = (x) => ev(`new Promise((ok) => { const l = []; let p = performance.now(); const t0 = p; const f = (t) => { l.push(t - p); p = t; t - t0 > 1500 ? ok(Math.round(Math.max(...l.slice(1)))) : requestAnimationFrame(f) }; requestAnimationFrame(f); ${x} })`);
 const clic = `document.querySelector('[data-tri="note"]').click()`;
 console.log("     pire image du tri", await PIRE(clic), "ms, puis", await PIRE(clic.replace("note", "date")), "ms");
 await ev(clic); for (const ms of [140, 340, 620]) { await dors(ms === 140 ? 140 : ms === 340 ? 200 : 280); await photo(`page-tri-${ms}`); }

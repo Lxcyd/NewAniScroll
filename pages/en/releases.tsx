@@ -139,7 +139,7 @@ export default function Releases({ sorties, ceMois }: { sorties: Sortie[]; ceMoi
       <main ref={page} className="as-so-page">
         <h1>{titre}</h1>
         <div className="as-so-choix">
-          {/* Deux blocs pareils, encore attaches par un joint plus fin. */}
+          {/* Deux compartiments, une toute petite vague entre les deux. */}
           <div className="as-so-vues" role="group" aria-label={t("sorties.montrer")}>
             <div className="as-seg">
               {(["tous", "inconnu"] as const).map((v) => (

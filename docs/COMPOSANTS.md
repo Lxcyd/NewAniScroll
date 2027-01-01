@@ -366,10 +366,12 @@ variante, on l'ajoute au composant.
   D'abord les plus attendus, puis les moins connus (`moins`, [autres.json](../lib/sorties/autres.json)), **tous en bannière : sans bannière, un titre n'est pas affiché**
   (Luc, 01/01/2027), jamais d'affiche à la place. Avant de renoncer, chercher vraiment une image ; une belle affiche suffit, recadrée sur le visage.
   **Une image trop courte est prolongée** par son reflet de plus en plus flou ([bande.py](../tools/sorties/bande.py)), jamais coupée par une couleur unie.
-  **Trois boutons, jamais une barre de mois** (Luc, 01/01/2027) : « Tous », « Mois inconnu » et [le mois](../components/sorties/Mois.tsx) entre deux flèches, en **deux blocs pareils
-  encore attachés par un joint plus fin**, comme deux bulles qui se séparent, mais rectangulaires, **discrètement** : à peine écartés, le joint presque aussi haut qu'eux ; au doigt, l'un sous l'autre.
-  Toucher le mois ouvre **[la roulette](../components/sorties/Roulette.tsx)** (Luc, 01/01/2027, n° 3 sur 20 ; **plus de menu déroulant**) : les douze mois tournent, celui du milieu est choisi,
-  un cran de molette = un mois, ceux où rien ne sort sont grisés et sautés. Elle pousse les bannières, ne couvre rien, et reste ouverte jusqu'à ce qu'on touche le mois choisi. Au doigt, **glisser sur les bannières change de mois** (`useSwipeTabs`), elles partent d'un côté et arrivent de l'autre.
+  **Trois boutons, jamais une barre de mois** (Luc, 01/01/2027) : « Tous », « Mois inconnu » et [le mois](../components/sorties/Mois.tsx) entre deux flèches, en **une seule boîte
+  avec une toute petite vague entre les deux compartiments** (4 px de creux, jamais plus) ; au doigt, l'un sous l'autre.
+  Toucher le mois ouvre **[la roulette](../components/sorties/Roulette.tsx)** (Luc, 01/01/2027, n° 3 sur 20 ; **plus de menu déroulant**) : un tambour en relief des douze mois,
+  celui du milieu est choisi, et le bouton suit en direct. Un ressort garde l'élan et se pose avec un léger rebond ; la case rose se resserre tant que ça tourne.
+  Un cran de molette = un mois ; à la souris on l'attrape et on la lance ; **sa barre est celle du site, toujours visible** ; les mois vides sont grisés et sautés.
+  Elle pousse les bannières, ne couvre rien, et reste ouverte jusqu'à ce qu'on touche le mois choisi. Au doigt, **glisser sur les bannières change de mois** (`useSwipeTabs`), elles partent d'un côté et arrivent de l'autre.
   **La page s'ouvre sur le mois où l'on est** ; en revenant d'une fiche, on la retrouve comme on l'a laissée. Tri par date ou
   par note. Pas encore sorti : la note est **celle de la saison d'avant**, la page le dit ; sans note, à la fin.
   **Ranger autrement est une vraie animation** ([rangement.ts](../lib/sorties/rangement.ts) ; Luc : « une animation plus jolie ») : ce qui reste à l'écran se

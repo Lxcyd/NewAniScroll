@@ -1,4 +1,4 @@
-import { useEffect, useState, type KeyboardEvent } from "react";
+import { useEffect, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/24/outline";
 import Roulette from "./Roulette";
@@ -21,6 +21,11 @@ export default function Mois({ mois, m, actif, nom, choisit }: Props) {
   const { t } = useTranslation();
   const [ouvert, setOuvert] = useState(false);
   const rang = mois.indexOf(m);
+  /** Le mois ecrit : celui qui passe au milieu de la roulette pendant qu'elle tourne. `sens` : d'ou il arrive. */
+  const [vu, setVu] = useState({ x: m, sens: 0 });
+  const passe = (x: number) => setVu((v) => (v.x === x ? v : { x, sens: Math.sign(x - v.x) }));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => passe(m), [m]);
 
   useEffect(() => {
     if (!actif) return setOuvert(false);
@@ -49,13 +54,13 @@ export default function Mois({ mois, m, actif, nom, choisit }: Props) {
               {fleche(-1)}
               {/* Depuis « Tous » : un premier clic revient au mois ; ensuite, il ouvre la roulette. */}
               <button type="button" className="as-so-nom" aria-haspopup={actif ? "listbox" : undefined} aria-expanded={actif ? ouvert : undefined} onClick={() => (actif ? setOuvert((o) => !o) : choisit(m))}>
-                <span key={m}>{nom(m)}</span>
+                <span key={vu.x} style={{ "--sens": vu.sens } as CSSProperties}>{nom(vu.x)}</span>
                 {actif && <ChevronDownIcon className="h-4 w-4" data-ouvert={ouvert || undefined} strokeWidth={2.8} />}
               </button>
               {fleche(1)}
         </div>
       </div>
-      <Roulette ouverte={ouvert && actif} mois={mois} m={m} nom={nom} choisit={choisit} ferme={() => setOuvert(false)} />
+      <Roulette ouverte={ouvert && actif} mois={mois} m={m} nom={nom} choisit={choisit} passe={passe} ferme={() => setOuvert(false)} />
     </>
   );
 }
