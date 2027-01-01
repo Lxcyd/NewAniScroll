@@ -405,7 +405,7 @@ html[data-dock-moyen] body:has(.as-pl-puces) { overflow-x: clip; overflow-y: vis
 .as-rg-tete { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; padding-inline: var(--as-bord); }
 .as-rg-titre { font: 600 21px/1.2 Outfit, sans-serif; color: #fff; }
 .as-rg-tete > p { order: 3; width: 100%; font: 15px/1.35 Karla, sans-serif; color: #b0b1bb; }
-/* « Affiches / Bannieres » d'En cours : chaque mot avec la forme de ses cartes. Au telephone, sous le titre. */
+/* « Bannieres / Affiches » d'En cours : chaque mot avec la forme de ses cartes. Au telephone, sous le titre. */
 .as-formes { order: 3; }
 .as-formes button { display: flex; align-items: center; gap: 9px; min-height: 44px; }
 .as-formes i { flex: none; width: 14px; height: 20px; border-radius: 3px; background: currentColor; }

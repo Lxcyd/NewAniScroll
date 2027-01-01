@@ -358,11 +358,11 @@ variante, on l'ajoute au composant.
   un anime déjà montré plus haut ne revient pas dans les genres. Ni « Incontournables », ni « Un film ce soir », ni genre de la semaine.
 - **« Vu récemment » sert à reprendre** : pas de grande carte « Reprendre » à côté, c'était deux fois la même chose. Épisode entamé :
   il reprend là ; fini : la carte mène au suivant.
-- **Épisodes = cartes larges, séries = affiches.** « Tes amis regardent » montre des épisodes, « En cours » des affiches.
+- **Épisodes = cartes larges, séries = affiches.** « Tes amis regardent » montre des épisodes, « En cours » des bannières ou des affiches, au choix.
 - **« En cours » : seulement ce que la personne regarde** (Luc, 01/01/2027) : toute sa liste « En cours », que la série sorte encore (One Piece)
   ou soit finie, **le dernier regardé d'abord**. Jamais complétée par des animés populaires. Un épisode sorti et pas vu garde son point rose, à sa place.
   **Jusqu'à six animés : des bannières** ([FicheCours](../components/home/FicheCours.tsx) ; Luc, 01/01/2027, n° 2 sur 20) : affiche, logo, avancement,
-  « Épisode 127 » et « Plus d'infos », rien d'autre ; chaque ligne est pleine. **Dès sept : les affiches**, et le choix **« Affiches / Bannières »**
+  « Épisode 127 » et « Plus d'infos », rien d'autre ; chaque ligne est pleine. **Dès sept : encore des bannières d'office** (Luc, 02/01/2027), et le choix **« Bannières / Affiches »**, dans cet ordre
   (`.as-seg.as-formes`, chaque mot avec la forme de ses cartes ; Luc, 01/01/2027, n° 5 sur 20) à côté du titre, dessous au téléphone. Bannières : une ligne qui défile ; choix retenu sur l'appareil. Au téléphone, une seule bannière, le bouton dès deux.
   À jour : pas de bouton d'épisode, la date du prochain.
 - **La grande carte « Pour toi »** ([PourToi](../components/home/PourToi.tsx), choix : [propositions.ts](../lib/home/propositions.ts)) propose

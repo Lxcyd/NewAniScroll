@@ -20,7 +20,7 @@ import Rangee, { useDesTablette, useMaintenant } from "./Rangee";
 /* Construit dans le navigateur seulement : son menu ne pese pas sur le premier chargement. */
 const HistoryOptions = dynamic(() => import("./historyOptions"), { ssr: false });
 
-/** Jusque-la, « En cours » est en bannieres : sept affiches remplissent la ligne (Luc, 01/01/2027). */
+/** Jusque-la, pas de choix de forme : sept affiches remplissent la ligne (Luc, 01/01/2027). */
 const BANNIERES = 6;
 
 /* L'etiquette le dit deja. */
@@ -92,8 +92,8 @@ export function Vus({ historique, user, change }: { historique: any[]; user: any
 
 /**
  * EN COURS : tout ce que tu regardes, et rien d'autre ; le dernier regarde d'abord (Luc, 01/01/2027).
- * Peu d'animes : des bannieres (FicheCours), qui remplissent la largeur. Beaucoup : des affiches, et le choix
- * « Affiches / Bannieres » a cote du titre (bannieres : une seule ligne qui defile). Au telephone, des la deuxieme.
+ * D'office des bannieres (FicheCours) : peu d'animes, elles remplissent la largeur ; beaucoup, une seule ligne qui
+ * defile, et le choix « Bannieres / Affiches » a cote du titre (Luc, 02/01/2027). Au telephone, des la deuxieme.
  */
 export function EnCours({ liste, historique, user }: { liste: MaListe; historique: any[]; user: any }) {
   const { t, i18n } = useTranslation();
@@ -103,7 +103,7 @@ export function EnCours({ liste, historique, user }: { liste: MaListe; historiqu
   const l = parVisionnage(suivis, historique);
   const beaucoup = l.length > (tablette ? BANNIERES : 1);
   const [choix, setChoix] = useDensite("encours");
-  const bannieres = !beaucoup || choix === 1;
+  const bannieres = !beaucoup || choix !== 2;
   const fiche = { liste, historique, maintenant: m };
   const neufs = new Map((m ? dernieresSorties(suivis, m) : []).filter((x) => !x.vu).map((x) => [x.a.id, x]));
   return (
@@ -116,7 +116,7 @@ export function EnCours({ liste, historique, user }: { liste: MaListe; historiqu
       action={
         beaucoup && (
           <div className="as-seg as-formes" role="group" aria-label={t("home.affichage")}>
-            {([2, 1] as const).map((d) => {
+            {([1, 2] as const).map((d) => {
               const choisi = bannieres === (d === 1);
               return (
                 <button key={d} type="button" aria-pressed={choisi} onClick={() => setChoix(d)}>
