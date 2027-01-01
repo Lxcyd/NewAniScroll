@@ -6,6 +6,22 @@ crons de rafraichissement, usage-monitor, analytics, et les releases
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 2027-01-01 (2) — Audit des taches GitHub : « pas de reponse » n'est pas « rien »
+
+- Tout part a l'heure, presque tout est vert, mais trois taches vertes ecrivaient une panne comme un resultat :
+  - `sync-aniplaylist` : muet vers le 150e titre, chaque nuit (8 passages sur 8) ; une centaine d'animes
+    notes « 0 musique », ancienne liste ecrasee. Sans reponse : rien d'ecrit, pause de 5 min, reprise ;
+  - `resolve-oped-youtube` : AnimeThemes a renomme `animePagination`, `backfill.py` oublie le 30/12,
+    erreur affichee « Catalogue termine ». Curseur `animeConnection`, et une erreur rend la tache rouge ;
+  - meme tache : `API_FAIL` (recherche muette) compte comme « deja fait » ; BGM : « 0 BGM » pour de bon.
+- Rattrapage sans ecriture en base : les lignes douteuses d'avant le 01/01/2027 14:00 UTC sont relues une
+  fois (`DOUTEUX_AVANT`), et `dump-resolved-ids.mjs` sort `<out>.refaire.json`.
+- **Alarme « ne tourne plus » du panneau** : elle ne comptait que les passages `schedule`, disparus le
+  16/12. Creneaux lus dans `dues()` du Worker (`tools/stats/horaires.mjs`, `check-horaires.mjs`), 3 h de
+  delai, ticket `horloger`. Limite : si le Worker entier s'arrete, c'est `horloger-filet` qui le dit.
+- Turso : au-dessus du seuil, `stats-site` ecrit dans son journal 7 jours d'usage et les requetes les plus lues.
+- 7 taches d'essai sans fichier desactivees (`gh workflow enable` pour revenir).
+
 ## 2027-01-01 — CPU de dev apres la cure, et voir-anime verifie sur sa copie
 
 - **CPU** : 31/12, 5,1 min pour 20 deploiements (la moitie encore avec l'ancien prechauffage) ; 30/12, 16,8 min pour 54.

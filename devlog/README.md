@@ -93,6 +93,7 @@ construit depuis `git log --since=<derniere release>`.
 - 2026-12-31 (3) — **Salon : l'etat se lisait vide** (`hgetall` a plat) : mauvais episode, mauvaise minute, verrou sans effet ; `check-salon.ts`
 - 2026-12-31 — **Audit de securite des routes publiques** : resume injecte en HTML, limiteur contournable, lecteurs declares absents par n'importe qui, duree de connexion ; `check-securite.ts`
 - 2026-12-31 (2) — **Le CPU de dev partait dans nos propres outils** : prechauffage reduit, verification de nuit hors de Vercel, faux « absent » quand AniList refuse
+- 2027-01-01 (2) — **Audit des taches GitHub** : trois taches vertes ecrivaient une panne comme « rien trouve » ; alarme « ne tourne plus » reparee ; `check-horaires.mjs`
 - 2026-12-26 — **Paramètres, retouches** : 10 sections, `useTri`, sortie d’un épisode et sa VF, « À voir » en VF → [site](site.md)
 - 2026-12-26 — **Paramètres : 8 sections, une seule logique** (`components/settings/Lignes.tsx`), curseurs identiques → [site](site.md)
 - 2026-12-26 — **Lecteurs préférés et interdits** (`aniscroll:lecteurs`) : langue, puis ordre choisi, puis vitesse → [player](player.md)
