@@ -27,6 +27,8 @@ export type PreviewData = {
   bannerImage: string | null;
   /** v3 : le premier logo-titre de la fiche (`first` = l'URL que le Hero peint). */
   titleImage?: { url: string; kind: "clearart" | "logo"; first: string } | null;
+  /** Le logo du titre, jamais un « clearart » (bannieres « En cours » ; absent d'une reponse gardee au bord avant lui). */
+  logo?: string | null;
   description: string | null;
   format: string | null;
   status: string | null;

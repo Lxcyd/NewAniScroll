@@ -6,7 +6,7 @@ import { getTmdbAnimeImages } from "@/lib/tmdb/animeImages";
 import { resolveHeroBanner } from "@/lib/images/heroBanner";
 import { youtubeTrailerId } from "@/lib/preview/trailerId";
 import { loadFanarts } from "@/lib/db/fanarts";
-import { pickTitleImage } from "@/components/anime/v2/helpers";
+import { pickHeroLogo, pickTitleImage, tmdbTitleImage } from "@/components/anime/v2/helpers";
 
 /**
  * GET /api/v2/preview/[id]
@@ -148,6 +148,8 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     bannerImage,
     // Le premier logo seulement : la fiche apporte la file du cycle.
     titleImage: titleImage ? { url: titleImage.url, kind: titleImage.kind, first: titleImage.queue?.[0] ?? titleImage.url } : null,
+    // Le titre seul, sans personnage : TMDB d'abord, comme le bandeau de l'accueil.
+    logo: (tmdbTitleImage(tmdb.logo) ?? pickHeroLogo(fanarts as any))?.url ?? null,
     description: plainText(media.description),
     format: media.format ?? null,
     status: media.status ?? null,

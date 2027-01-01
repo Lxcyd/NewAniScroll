@@ -25,7 +25,7 @@ export default function FicheCours({ a, liste, historique, maintenant }: { a: Su
   const nom = pickTitle(a.title, useTitlePref());
   const p = useApercu(a.id, images);
   // Le titre seul : le « clearart » de la fiche a un personnage dessus (Luc, 01/01/2027).
-  const logo = useFanartSrc(p?.titleImage?.kind === "logo" ? p.titleImage.url : null);
+  const logo = useFanartSrc(p?.logo ?? (p?.titleImage?.kind === "logo" ? p.titleImage.url : null));
   const [sans, setSans] = useState(false);
   const affiche = p?.coverImage ?? a.coverImage ?? a.cover;
   const fond = p && (p.bannerImage || a.large || p.coverImage?.extraLarge);

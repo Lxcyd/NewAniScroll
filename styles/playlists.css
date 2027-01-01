@@ -539,7 +539,7 @@ html[data-dock-moyen] body:has(.as-pl-puces) { overflow-x: clip; overflow-y: vis
 .as-rg-cours > .as-cours { width: calc((100% - (var(--par) - 1) * var(--trou)) / var(--par)); }
 .as-rg-cours[class*="as-par-"] { flex-wrap: wrap; }
 .as-cours.as-reco { min-height: 0; align-content: center; border-radius: 12px; }
-.as-cours.as-reco::before { border-radius: 9px; background: linear-gradient(90deg, #0c0d10f0, #0c0d10b8 50%, #0c0d1026 90%); }
+.as-cours.as-reco::before { border-radius: 9px; background: linear-gradient(0deg, #0c0d10b3, #0c0d1000 70%), linear-gradient(90deg, #0c0d10f0, #0c0d10b8 50%, #0c0d1026 90%); }
 .as-cours h3.as-fiche-titre { display: flex; align-items: center; height: 72px; font-size: 26px; }
 .as-cours .as-fiche-titre > img { max-width: min(240px, 100%); }
 .as-cours-ou { display: grid; grid-column: 1 / -1; gap: 8px; width: 100%; max-width: 310px; font: 700 15px/1.4 Karla, sans-serif; color: #fff; }
@@ -548,6 +548,8 @@ html[data-dock-moyen] body:has(.as-pl-puces) { overflow-x: clip; overflow-y: vis
 .as-cours-ou > i > i { display: block; height: 100%; border-radius: inherit; background: #0ea5e9; }
 .as-cours .as-boutons { flex-wrap: nowrap; margin-top: 4px; }
 .as-cours .as-bouton { min-height: 44px; padding-inline: 16px; }
+/* Sombre et non blanc transparent : il se lit sur une image claire. */
+.as-cours .as-bouton-doux { background: #14161ccc; box-shadow: inset 0 0 0 1px #ffffff40; }
 @media (min-width: 640px) {
   .as-rg-cours { --par: 2; }
   /* Nombre impair : la derniere regardee a toute une ligne. */
@@ -617,6 +619,7 @@ html[data-dock-moyen] body:has(.as-pl-puces) { overflow-x: clip; overflow-y: vis
   .as-rappel:not([aria-pressed="true"]):hover { background: #33353f; }
   .as-bouton:not(.as-bouton-doux):hover { transform: scale(1.03); }
   .as-bouton-doux:hover { background: #ffffff38; }
+  .as-cours .as-bouton-doux:hover { background: #2b2f38e6; }
   .as-ms-liste button:hover .as-ms-bande img { filter: none; }
   .as-ms-liste button:hover .as-ms-bande::after { opacity: 0.72; }
   /* Les fleches : a la souris, sur les bords de la rangee, seulement s'il reste quelque chose. */
