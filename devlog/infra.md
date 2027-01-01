@@ -6,6 +6,19 @@ crons de rafraichissement, usage-monitor, analytics, et les releases
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 01/01/2027 (3) - Playlists : les classements calcules la nuit
+
+Avant : chaque clic sur Tendances, Mieux notes ou Nouveautes demandait a AniList (265 a 594 ms sur PC, puis les affiches ;
+1 a 5 demandes sur les 30 par minute du visiteur, car AniList compte chaque etiquette). Maintenant :
+
+- `tools/playlists/rangs.ts`, job `playlists` de refresh-cache.yml : 372 lignes dans `playlist_rangs` (base cache), une par
+  playlist et par ordre. Meme regle que le site (`remplis` de lib/playlists/suite.ts). ~50 min a 20 demandes par minute.
+- `lib/db/playlistRangs.ts` : les 24 premiers dans la page (ISR d'un jour, 4 lignes lues), le reste par
+  `/api/v2/playlist-rangs` (un jour au bord). Une ligne de plus de 10 jours est ignoree : retour au chemin d'avant.
+- Une ligne EST un `Curseur` : « Voir plus » reprend exactement la ou elle s'arrete.
+- Piege : le Worker lance refresh-cache.yml depuis `main`. Tant que dev n'y est pas, le job ne part pas seul :
+  `gh workflow run refresh-cache.yml --ref dev -f playlists_seul=true`.
+
 ## 01/01/2027 - AniList dit stop : une pause, et notre base
 
 Luc : « on arrive aux limites, pas de fallback sur notre DB ». Mesure (compte simule, gestes rapides, ~1 000 requetes par
