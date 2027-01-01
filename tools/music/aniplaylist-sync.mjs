@@ -60,6 +60,15 @@ const CHROME =
   (process.platform === "win32" ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "/usr/bin/google-chrome");
 const PORT = Number(process.env.CDP_PORT || 9368);
 const PAUSE_MS = 1500; /* entre deux animes : un visiteur pressé, pas plus */
+/* PAS DE REPONSE N'EST PAS « AUCUNE MUSIQUE » (01/01/2027). Vers le 150e titre, AniPlaylist
+   cesse de repondre pendant ~15 min : chaque nuit, une centaine d'animes etaient notes a 0
+   et perdaient leur liste. Sans reponse, on n'ecrit plus rien : trois de suite, une pause,
+   puis le meme titre. */
+const MUETS_MAX = 3;
+const PAUSE_MUET_MS = 5 * 60_000;
+const PAUSES_MAX = 3;
+/* Les « 0 musique » ecrits avant ce correctif sont douteux : a revoir une fois. */
+const DOUTEUX_AVANT = Date.UTC(2027, 0, 1, 14) / 1000;
 const MAX_SCROLLS = 25; /* 16 morceaux par page : 400 au plus */
 
 const DAY = 86400;
@@ -109,13 +118,18 @@ async function openChrome() {
   const urls = new Map();
   /** Les réponses Algolia reçues depuis la dernière navigation. */
   let got = [];
+  let refus = null; /* dernier code HTTP d'erreur d'Algolia depuis la navigation */
   ws.addEventListener("message", (e) => {
     const m = JSON.parse(e.data);
     if (m.id && wait.has(m.id)) {
       wait.get(m.id)(m.result ?? null);
       wait.delete(m.id);
     }
-    if (m.method === "Network.responseReceived") urls.set(m.params.requestId, m.params.response.url);
+    if (m.method === "Network.responseReceived") {
+      const { url: u, status } = m.params.response;
+      urls.set(m.params.requestId, u);
+      if (status >= 400 && /\.algolia(net)?\.(net|com)\/1\/indexes|^https:\/\/aniplaylist\.com\//.test(u)) refus = status;
+    }
     if (m.method === "Network.loadingFinished" && /-dsn\.algolia\.net\/1\/indexes/.test(urls.get(m.params.requestId) || "")) {
       send("Network.getResponseBody", { requestId: m.params.requestId }).then((b) => {
         try {
@@ -135,8 +149,10 @@ async function openChrome() {
   return {
     send,
     take: () => got,
+    refus: () => refus,
     reset: () => {
       got = [];
+      refus = null;
     },
     close: () => {
       try {
@@ -151,7 +167,8 @@ async function openChrome() {
 }
 
 /** Toutes les réponses de la recherche `q` : on fait défiler jusqu'à ce que
-    le compte annoncé (`nbHits`) soit atteint ou que plus rien n'arrive. */
+    le compte annoncé (`nbHits`) soit atteint ou que plus rien n'arrive.
+    `null` = pas de réponse, ou liste coupée par un refus : on ne sait pas. */
 async function search(chrome, q) {
   chrome.reset();
   await chrome.send("Page.navigate", { url: `https://aniplaylist.com/${encodeURIComponent(q)}` });
@@ -174,6 +191,7 @@ async function search(chrome, q) {
     else still = 0;
     if (still >= 3) break;
   }
+  if (total == null || (chrome.refus() && hits.size < total)) return null;
   return [...hits.values()];
 }
 
@@ -275,10 +293,10 @@ async function main() {
                  json_extract(a.data, '$.endDate') AS ed
             FROM anime a
             LEFT JOIN aniplaylist_songs p ON p.ani_id = a.id
-           WHERE ${ONLY_IDS.length ? `a.id IN (${ONLY_IDS.map(() => "?").join(",")})` : `(a.type IS NULL OR a.type = 'ANIME') AND a.is_adult = 0 AND (p.ani_id IS NULL OR p.expires_at < ?)`}
+           WHERE ${ONLY_IDS.length ? `a.id IN (${ONLY_IDS.map(() => "?").join(",")})` : `(a.type IS NULL OR a.type = 'ANIME') AND a.is_adult = 0 AND (p.ani_id IS NULL OR p.expires_at < ? OR (p.n = 0 AND p.checked_at < ? AND a.status != 'NOT_YET_RELEASED'))`}
            ORDER BY (a.status = 'RELEASING') DESC, a.popularity DESC NULLS LAST
            LIMIT 3000`,
-    args: ONLY_IDS.length ? ONLY_IDS : [now],
+    args: ONLY_IDS.length ? ONLY_IDS : [now, DOUTEUX_AVANT],
   });
   const queue = r.rows.map((row) => {
     const t = row.title ? JSON.parse(String(row.title)) : {};
@@ -307,8 +325,12 @@ async function main() {
   let done = 0;
   let songs = 0;
   let withSongs = 0;
+  let muets = 0;
+  let sansReponse = 0;
+  let pauses = 0;
   try {
-    for (const a of queue) {
+    for (let i = 0; i < queue.length; i++) {
+      const a = queue[i];
       if (Date.now() > deadline) {
         console.log(`│  ↳ ${MAX_MINUTES} min écoulées — la suite au prochain passage`);
         break;
@@ -316,10 +338,31 @@ async function main() {
       let kept = [];
       for (const q of a.queries) {
         const hits = await search(chrome, q);
+        if (!hits) {
+          kept = null;
+          break;
+        }
         kept = hits.filter((h) => matches(h, a)).map(compact).filter(Boolean);
         if (kept.length) break;
         await dors(PAUSE_MS);
       }
+      if (!kept) {
+        sansReponse++;
+        if (++muets >= MUETS_MAX) {
+          if (pauses >= PAUSES_MAX || Date.now() + PAUSE_MUET_MS > deadline) {
+            console.log("│  ↳ AniPlaylist ne répond plus : arrêt, la suite au prochain passage");
+            break;
+          }
+          pauses++;
+          console.log(`│  ↳ ${muets} sans réponse (HTTP ${chrome.refus() ?? "aucun"}) après ${done} relevés : pause ${PAUSE_MUET_MS / 60_000} min (${pauses}/${PAUSES_MAX})`);
+          await dors(PAUSE_MUET_MS);
+          muets = 0;
+          i -= MUETS_MAX; /* les titres restés sans réponse repassent */
+        }
+        await dors(PAUSE_MS);
+        continue;
+      }
+      muets = 0;
       /* Doublons possibles (le même morceau sous deux fiches) : un par titre et type. */
       const seen = new Set();
       kept = kept.filter((x) => {
@@ -344,7 +387,8 @@ async function main() {
     chrome.close();
   }
   const dt = Math.round((Date.now() - t0) / 1000);
-  console.log(`└─ ${done} relevés, ${withSongs} avec musiques, ${songs} morceaux en ${Math.floor(dt / 60)}m${dt % 60}s`);
+  console.log(`└─ ${done} relevés, ${withSongs} avec musiques, ${songs} morceaux en ${Math.floor(dt / 60)}m${dt % 60}s, ${sansReponse} sans réponse (rien écrit)`);
+  if (queue.length && !done) throw new Error("AniPlaylist n'a répondu à aucune recherche");
 }
 
 main().catch((e) => {
