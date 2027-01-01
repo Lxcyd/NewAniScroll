@@ -6,13 +6,14 @@ import { useCacheSpoiler } from "@/lib/prefs/spoilerPrefs";
 import { ilYA } from "@/lib/home/temps";
 import Bloc from "./Bloc";
 import { Large } from "./Cartes";
+import FicheAmi, { type MaProgression } from "./FicheAmi";
 import { Defile, useMaintenant } from "./Rangee";
 
 /**
  * TES AMIS REGARDENT (docs/COMPOSANTS.md) : des episodes vus par tes amis, rien d'autre ; « Tous », ou un seul
- * ami. Personne n'a rien vu : pas de bloc. Demande quand la rangee approche, au plus toutes les 5 minutes.
+ * ami. Un seul episode : la fiche de l'anime a cote. Personne n'a rien vu : pas de bloc. Demande quand la rangee approche, au plus toutes les 5 minutes.
  */
-export default function Amis({ qui }: { qui: string }) {
+export default function Amis({ qui, moi }: { qui: string; moi: MaProgression }) {
   const { t, i18n } = useTranslation();
   const m = useMaintenant();
   // Images d'episodes masquees sur cet appareil : la banniere de l'anime.
@@ -39,7 +40,7 @@ export default function Amis({ qui }: { qui: string }) {
   const vus = (m && v) || [];
   const gens = [...new Map<string, Ami>(vus.map((a) => [a.tag, a])).values()];
 
-  // Peu de cartes : elles s'agrandissent pour remplir la largeur (`as-par-1` a `as-par-4`, styles/playlists.css).
+  // Peu de cartes : elles s'agrandissent pour remplir la largeur ; seule, elle partage avec la fiche (`as-par-1` a `as-par-4`, styles/playlists.css).
   const rangee = (id: string, l: AmiRegarde[]) => (
     <Defile id={`amis-${id}`} n={l.length} className={`as-rg-amis as-par-${Math.min(l.length, 4)}`}>
       {l.map((a) => (
@@ -58,6 +59,7 @@ export default function Amis({ qui }: { qui: string }) {
           sur={<em className="as-etiquette">{t("home.episodeNum", { num: a.ep })}</em>}
         />
       ))}
+      {l.length === 1 && <FicheAmi key={`fiche-${l[0].id}`} a={l[0]} moi={moi} />}
     </Defile>
   );
 

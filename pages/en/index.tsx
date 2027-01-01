@@ -1366,7 +1366,7 @@ export default function Home(pageProps: HomeProps) {
             <BlocPlaylists />
             <EnCeMoment tendances={detail?.data ?? []} aVenir={aVenir} finies={finies} />
             <MeilleursSaison saison={saison} />
-            {userSession?.uid && <Amis qui={userSession.uid} />}
+            {userSession?.uid && <Amis qui={userSession.uid} moi={{ liste: maListe, historique: vus }} />}
             <Affiches id="populaires" titre={t("home.popularAnime")} lien="/en/anime/popular" l={plusVus} />
             <Affiches id="films" titre={t("home.popularMovies")} lien="/en/search/anime?format=movie&sort=popularity_desc" l={films} />
             {genres.map((g) => (

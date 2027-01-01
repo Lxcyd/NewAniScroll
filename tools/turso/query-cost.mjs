@@ -102,6 +102,15 @@ const CASES = [
     max: 130,
   },
   {
+    /* 24 animes au plus : 24 cles primaires. */
+    name: "fonds des animes vus par mes amis (accueil)",
+    db: "fanarts",
+    source: ["lib/db/tmdbImagesCache.ts", "SELECT cache_key, value FROM tmdb_images_cache WHERE cache_key IN ("],
+    sql: `SELECT cache_key, value FROM tmdb_images_cache WHERE cache_key IN (${ph(24)})`,
+    args: top.slice(0, 24).map((id) => `tmdbImages:v3:${id}`),
+    max: 60,
+  },
+  {
     name: "galerie fanart.tv d'un anime (loadFanarts)",
     db: "fanarts",
     source: ["lib/db/fanarts.ts", "AND +nsfw_label IN (${placeholders})"],

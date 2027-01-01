@@ -2,7 +2,10 @@ import type { NextApiRequest, NextApiResponse } from "next";
 import { getSessionUser, requireUser } from "@/lib/auth/session";
 import { checkThrottle, memoryThrottle } from "@/lib/auth/throttle";
 import { getCachedAnimeMany } from "@/lib/db/anime";
+import { readBackdrops } from "@/lib/db/tmdbImagesCache";
 import { readEpisodeStills } from "@/lib/db/tmdbStillsCache";
+import { waitUntil } from "@/lib/http/waitUntil";
+import { getTmdbAnimeImages } from "@/lib/tmdb/animeImages";
 import {
   act,
   amisOntVu,
@@ -86,14 +89,18 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       if (!memoryThrottle(`friend-watching:${me.id}`, 20, 600_000).ok) return res.status(429).json({ error: "throttled" });
       const amis = await amisRegardent(me.id);
       /* Titres, images et contenu adulte viennent de la fiche en cache ; sans elle, de l'historique. */
-      const [fiches, images] = await Promise.all([
-        getCachedAnimeMany([...new Set(amis.map((a) => a.id))]).catch(() => new Map()),
+      const ids = [...new Set(amis.map((a) => a.id))];
+      const [fiches, images, fonds] = await Promise.all([
+        getCachedAnimeMany(ids).catch(() => new Map()),
         readEpisodeStills(amis),
+        readBackdrops(ids),
       ]);
+      /* Un fond jamais cherché l'est après la réponse, quelques-uns à la fois : il sera là à la visite suivante. */
+      waitUntil(Promise.all(ids.filter((id) => !fonds.has(id)).slice(0, 6).map((id) => getTmdbAnimeImages(id))));
       return res.status(200).json({
         amis: amis.flatMap(({ titre, cover, ...a }) => {
           const m = carte(fiches.get(a.id)?.data);
-          return m ? [{ ...a, ...m, title: m.title ?? { romaji: titre }, cover: m.cover ?? cover, image: images.get(`${a.id}:${a.ep}`) ?? null }] : [];
+          return m ? [{ ...a, ...m, title: m.title ?? { romaji: titre }, cover: m.cover ?? cover, image: images.get(`${a.id}:${a.ep}`) ?? null, fond: fonds.get(a.id) ?? null }] : [];
         }),
       });
     }

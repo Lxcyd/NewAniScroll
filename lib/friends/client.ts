@@ -111,7 +111,7 @@ export function friendTastes(owner?: string): Promise<FriendTaste[] | null> {
 
 /** « Tes amis regardent » : les derniers episodes vus par mes amis, gardes cinq minutes dans la page. */
 export type Ami = Omit<FriendCard, "since">;
-type Fiche = { id: number; title: { romaji?: string | null; english?: string | null }; cover: string | null; large: string | null; /** L'episode regarde. */ image?: string | null };
+type Fiche = { id: number; title: { romaji?: string | null; english?: string | null }; cover: string | null; large: string | null; /** L'episode regarde. */ image?: string | null; /** Le grand fond de l'anime. */ fond?: string | null };
 export type AmiRegarde = Ami & Fiche & { ep: number; at: number; direct: boolean };
 let regardent: { qui: string; le: number; v: AmiRegarde[] } | null = null;
 export const regardentConnus = (qui: string) => (regardent?.qui === qui ? regardent.v : null);

@@ -283,18 +283,23 @@
 /* Qui regarde : la photo entiere, cadre compris (`small` coupe ce qui depasse), et assez grande pour la reconnaitre. */
 .as-accueil .as-large.as-carte-ami small { overflow: visible; margin-top: 8px; }
 .as-rg-amis { padding-bottom: 14px; }
-/* Les cartes se partagent la largeur : 4 a la fois sur PC, 2 sur tablette ; au telephone, une seule remplit l'ecran. */
-.as-rg-amis.as-par-1 > .as-large { width: 100%; }
+/* Les cartes se partagent la largeur : 4 a la fois sur PC, 2 sur tablette. Une seule : la fiche de l'anime prend la place
+   de la deuxieme (FicheAmi.tsx), a cote sur PC, dessous au doigt. */
+.as-rg-amis.as-par-1 { flex-direction: column; gap: 16px; }
+.as-rg-amis.as-par-1 > * { width: 100%; }
+@media (min-width: 640px) and (max-width: 1023px) {
+  .as-rg-amis:not(.as-par-1) > .as-large { width: calc((100% - 12px) / 2); }
+}
 @media (min-width: 640px) {
-  .as-rg-amis > .as-large { width: calc((100% - 12px) / 2); }
   .as-rg-amis .as-carte-image { width: 100%; max-height: 400px; }
   .as-rg-amis .as-carte-image > img { object-position: 50% 30%; }
 }
 @media (min-width: 1024px) {
   .as-rg-amis { --par: 4; }
-  .as-rg-amis.as-par-2 { --par: 2; }
+  .as-rg-amis.as-par-1 { flex-direction: row; gap: 18px; }
+  .as-rg-amis:is(.as-par-1, .as-par-2) { --par: 2; }
   .as-rg-amis.as-par-3 { --par: 3; }
-  .as-rg-amis:not(.as-par-1) > .as-large { width: calc((100% - (var(--par) - 1) * 18px) / var(--par)); }
+  .as-rg-amis > :is(.as-large, .as-fiche-ami) { width: calc((100% - (var(--par) - 1) * 18px) / var(--par)); }
 }
 .as-ami { display: flex; align-items: center; gap: 11px; font-size: 16px; color: #d5d5dc; }
 .as-ami > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -354,6 +359,41 @@
 /* La place du resume est gardee : le titre ne saute pas quand il arrive. */
 .as-reco .as-resume { min-height: 2.7em; }
 .as-reco-texte p { font: 16px/1.35 Karla, sans-serif; color: #f4f4f6; }
+
+/* ── La fiche a cote d'un episode seul (FicheAmi.tsx) : la carte « Pour toi », a la hauteur de l'image de l'episode ── */
+.as-fiche-ami.as-reco { min-height: 0; padding-top: 72px; }
+.as-fiche-ami.as-reco::before { background: linear-gradient(0deg, #0c0d10f7 30%, #0c0d10c7 62%, #0c0d1033); }
+.as-fiche-ami h3.as-fiche-titre { display: flex; align-items: center; height: 72px; font-size: 26px; }
+.as-fiche-titre > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.as-fiche-titre > img { width: auto; max-width: min(300px, 100%); height: 100%; object-fit: contain; object-position: 0 50%; filter: drop-shadow(0 2px 14px #000c); }
+.as-fiche-ami .as-infos { align-items: center; }
+@media (max-width: 479px) {
+  .as-fiche-ami .as-bouton { flex: 1 1 auto; padding-inline: 14px; }
+}
+@media (min-width: 1024px) {
+  .as-fiche-ami.as-reco { grid-template-columns: minmax(0, 1fr); align-self: flex-start; aspect-ratio: 16 / 9; max-height: 400px; gap: 24px; border-radius: 8px; padding: 16px 20px; }
+  .as-fiche-ami.as-reco::before { background: linear-gradient(90deg, #0c0d10f2, #0c0d10d1 45%, #0c0d1059 80%, #0c0d1026); }
+  .as-reco.as-fiche-ami .as-reco-affiche { display: none; }
+  .as-reco.as-fiche-ami .as-reco-texte { grid-template-columns: minmax(0, 1fr); gap: 9px; max-width: 520px; }
+  .as-fiche-ami .as-bouton { min-height: 44px; padding-inline: 16px; }
+  .as-fiche-ami h3.as-fiche-titre { height: 56px; }
+  .as-reco.as-fiche-ami .as-resume { min-height: 2.7em; -webkit-line-clamp: 2; }
+  .as-fiche-ami .as-infos { flex-wrap: nowrap; max-width: 100%; white-space: nowrap; }
+  .as-fiche-ami .as-infos > :last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (min-width: 1536px) {
+  .as-fiche-ami.as-reco { grid-template-columns: 190px minmax(0, 1fr); padding: 24px; }
+  .as-reco.as-fiche-ami .as-reco-affiche { display: block; }
+  .as-reco.as-fiche-ami .as-reco-texte { gap: 12px; }
+  .as-fiche-ami h3.as-fiche-titre { height: 84px; font-size: 32px; }
+  .as-reco.as-fiche-ami .as-resume { min-height: 4.05em; -webkit-line-clamp: 3; }
+}
+@media (min-width: 1800px) {
+  .as-fiche-ami.as-reco { grid-template-columns: 228px minmax(0, 1fr); gap: 28px; padding: 30px; }
+  .as-fiche-ami h3.as-fiche-titre { height: 104px; }
+  .as-reco.as-fiche-ami .as-resume { min-height: 5.4em; -webkit-line-clamp: 4; }
+  .as-fiche-ami .as-bouton { padding-inline: 24px; }
+}
 
 /* ── Les meilleurs de la saison : l'image d'un bord a l'autre de l'ecran, le titre dedans, une banniere par rang ── */
 .as-ms { position: relative; isolation: isolate; display: grid; gap: 14px; padding: 14px; overflow: hidden; scroll-margin-top: calc(var(--as-nav-h) + 12px); background: #0c0d10; }

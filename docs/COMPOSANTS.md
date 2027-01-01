@@ -343,8 +343,10 @@ variante, on l'ajoute au composant.
   l'appareil masque les images d'épisodes.
 - **« Tes amis regardent » ne montre que des épisodes vus par tes amis** (Luc, 01/01/2027) : jamais de note, de favori ni d'« aimé par ».
   Le dernier épisode de chaque anime, sur 30 jours. En haut, « Tous », puis seulement les amis qui ont une carte ; aucun épisode : pas de bloc.
-  **Les cartes remplissent la largeur** : 1, 2, 3 ou 4 à la fois sur PC, la suite en faisant défiler ; 2 sur tablette ; au téléphone une seule carte
-  prend toute la largeur, plusieurs se font glisser. Image de 400 px de haut au plus. C'est le seul bloc dont la hauteur change d'un onglet à l'autre.
+  **Les cartes remplissent la largeur** : 2, 3 ou 4 à la fois sur PC, la suite en faisant défiler ; 2 sur tablette ; au téléphone elles se font glisser.
+  **Un seul épisode : jamais étiré** (Luc, 01/01/2027, « très très gros »). Il garde la taille qu'il aurait à deux, et la
+  [fiche de l'anime](../components/home/FicheAmi.tsx) prend la place du second : fond, affiche, vrai logo, note, résumé, puis « Lancer l'épisode 1 »
+  (ou « Reprendre l'épisode X », **le tien**, pas celui de l'ami) et « Plus d'infos ». Au doigt, elle passe dessous. Image de 400 px de haut au plus. C'est le seul bloc dont la hauteur change d'un onglet à l'autre.
   Photo de 40 px, **jamais coupée** (le cadre dépasse de la photo), texte de 16 px.
 - **« Tes amis regardent » suit le profil** : profil privé, blocs « Vu récemment » et « Reprendre » retirés, ou blocage : rien
   ne sort (`check-amis`).
