@@ -3813,7 +3813,6 @@
     "min": "{{m}} min",
     "h": "{{h}} h",
     "hMin": "{{h}} h {{m}}",
-    "regarde": "{{temps}} watched",
     "reste": "{{temps}} left",
     "de": "Episodes {{de}} to {{a}}",
     "vus_one": "{{count}} episode watched",

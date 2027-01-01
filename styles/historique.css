@@ -1,5 +1,5 @@
 /* L'historique de visionnage (pages/en/history.tsx ; docs/COMPOSANTS.md ; Luc, 02/01/2027). */
-.as-hi { min-height: 100vh; padding: calc(var(--as-nav-h) + 24px) var(--as-bord) 72px; background: var(--as-fond); font: 16px/1.4 Karla, sans-serif; color: #fff; }
+.as-hi { min-height: 100vh; padding: calc(var(--as-nav-h) + 78px) var(--as-bord) 72px; background: var(--as-fond); font: 16px/1.4 Karla, sans-serif; color: #fff; }
 .as-hi h1 { font: 700 32px/1.1 Outfit, sans-serif; }
 .as-hi-chiffres { display: flex; flex-wrap: wrap; gap: 14px 30px; margin-top: 18px; }
 .as-hi-chiffres > div { display: flex; flex-direction: column-reverse; }
@@ -17,7 +17,8 @@
 .as-hi-panneau .as-seg button { min-height: 44px; }
 .as-hi section { margin-top: 34px; }
 .as-hi section > h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin-bottom: 6px; font: 700 22px/1.25 Outfit, sans-serif; }
-.as-hi section > h2::first-letter { text-transform: uppercase; }
+.as-hi section > h2 > span::first-letter { text-transform: uppercase; }
+.as-hi section > h2 > span { display: inline-block; }
 .as-hi section > h2 small { font: 15px/1.3 Karla, sans-serif; color: #b0b1bb; }
 .as-hi-ligne { display: grid; grid-template-columns: 128px minmax(0, 1fr) 44px; align-items: center; gap: 0 14px; padding: 10px 0; }
 .as-hi-image { position: relative; display: block; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: #1c1e25; }
@@ -46,7 +47,6 @@
   .as-hi-croix { grid-column: 4; }
   .as-hi-nom { font-size: 19px; }
 }
-@media (min-width: 1024px) { .as-hi { padding-top: calc(var(--as-nav-h) + 78px); } }
 @media (hover: hover) and (pointer: fine) {
   .as-hi-image:hover .as-jouer { opacity: 1; }
   .as-hi-nom:hover { color: var(--brand-primary, #e94560); }

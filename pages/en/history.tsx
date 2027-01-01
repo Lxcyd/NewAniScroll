@@ -193,7 +193,7 @@ export default function Historique() {
           return (
             <section key={j.cle} data-jour={j.cle}>
               <h2>
-                {jour(j.at)}
+                <span>{jour(j.at)}</span>
                 <small>{t("home.nbEpisodes", { count: j.episodes })} · {temps(j.sec)}</small>
               </h2>
               <ul>{ici.map(ligne)}</ul>

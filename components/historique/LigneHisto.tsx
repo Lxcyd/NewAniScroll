@@ -52,7 +52,7 @@ export default function LigneHisto({ l, o, resume, quand, retire }: { l: Ligne; 
         <p className="as-hi-quoi">{quoi}</p>
         <p className="as-hi-detail">
           <span>{quand}</span>
-          <span>{t("history.regarde", { temps: temps(l.sec) })}</span>
+          <span>{temps(l.sec)}</span>
           {!resume && (ici.fini ? <span className="as-hi-fini">{t("home.completed")}</span> : ici.reste > 0 && <span>{t("history.reste", { temps: temps(ici.reste) })}</span>)}
         </p>
       </div>
