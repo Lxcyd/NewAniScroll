@@ -34,6 +34,8 @@ export default function Affiches() {
     // L'affiche passe dans un etat ou l'info allumee se voit. « Nouveau » cache la pastille verte.
     if (!on) return;
     if (k === "nouveau") setEtat("enCours");
+    if (k === "dates" && etat === "termine") setEtat("enCours");
+    if (k === "episodes") setEtat("termine");
     if (k === "pastille" && (etat === "termine" || (etat === "enCours" && prefs.nouveau))) setEtat("aVenir");
   };
   return (

@@ -712,8 +712,10 @@
       "noteDesc": "The average score, out of 10.",
       "nouveau": "New",
       "nouveauDesc": "An episode came out less than 48 hours ago. Replaces the dot.",
-      "moment": "Date or episodes",
-      "momentDesc": "Upcoming: the release date. Airing: the next episode. Finished: the episode count.",
+      "dates": "Dates",
+      "datesDesc": "The release date, then the next episode's.",
+      "episodes": "Episode count",
+      "episodesDesc": "Once the anime has finished.",
       "vf": "French dub available",
       "vfDesc": "When a French version exists.",
       "remettre": "Reset to default"

@@ -9,12 +9,12 @@ import { useSyncExternalStore } from "react";
 const CLE = "aniscroll:affiche:infos";
 export const AFFICHE_PREFS_EVENT = "aniscroll:affiche:infos:change";
 
-/** L'ordre des parametres. `moment` : date de sortie, prochain episode ou nombre d'episodes, selon ou en est l'anime. */
-export const INFOS = ["pastille", "note", "nouveau", "moment", "vf"] as const;
+/** L'ordre des parametres. `dates` : la sortie, puis le prochain episode ; `episodes` : leur nombre, une fois termine. */
+export const INFOS = ["pastille", "note", "nouveau", "dates", "episodes", "vf"] as const;
 export type Info = (typeof INFOS)[number];
 export type InfosAllumees = Readonly<Record<Info, boolean>>;
 
-export const INFOS_OFFICE: InfosAllumees = { pastille: true, note: true, nouveau: false, moment: false, vf: false };
+export const INFOS_OFFICE: InfosAllumees = { pastille: true, note: true, nouveau: true, dates: false, episodes: false, vf: false };
 
 /* Lu une fois, pas une fois par affiche : la page en montre cent. */
 let lu: InfosAllumees | null = null;
@@ -28,6 +28,8 @@ export function getInfosAffiche(): InfosAllumees {
   } catch {
     /* illisible : les reglages d'office */
   }
+  // Un seul interrupteur pour les deux, le 01/01/2027 pendant une heure.
+  if (ecarts.moment === true) ecarts = { dates: true, episodes: true, ...ecarts };
   return (lu = Object.fromEntries(INFOS.map((k) => [k, typeof ecarts[k] === "boolean" ? ecarts[k] : INFOS_OFFICE[k]])) as InfosAllumees);
 }
 

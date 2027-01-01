@@ -712,8 +712,10 @@
       "noteDesc": "La note moyenne, sur 10.",
       "nouveau": "Nouveau",
       "nouveauDesc": "Un épisode est sorti il y a moins de 48 h. Remplace la pastille.",
-      "moment": "Date ou épisodes",
-      "momentDesc": "À venir : la date de sortie. En cours : le prochain épisode. Terminé : le nombre d'épisodes.",
+      "dates": "Dates",
+      "datesDesc": "La date de sortie, puis celle du prochain épisode.",
+      "episodes": "Nombre d'épisodes",
+      "episodesDesc": "Quand l'anime est terminé.",
       "vf": "VF disponible",
       "vfDesc": "Quand une version française existe.",
       "remettre": "Remettre comme au début"

@@ -122,20 +122,23 @@ export default function InfosAffiche({ id: brut, a = RIEN, sans, exemple }: Prop
     p === undefined &&
     ((on("pastille") && !sien) ||
       (on("note") && noteSue === undefined) ||
-      (on("moment") && (!sien || (sien === "NOT_YET_RELEASED" ? !a.startDate : sien === "RELEASING" ? !a.nextAiringEpisode?.airingAt : epsSus === undefined))) ||
-      on("nouveau") ||
+      ((on("dates") || on("episodes")) && !sien) ||
+      (on("dates") && ((sien === "NOT_YET_RELEASED" && !a.startDate) || (sien === "RELEASING" && !a.nextAiringEpisode?.airingAt))) ||
+      (on("episodes") && sien !== "NOT_YET_RELEASED" && sien !== "RELEASING" && epsSus === undefined) ||
+      // Allume d'office : ne pas demander un apercu pour chaque anime termine ou a venir.
+      (on("nouveau") && (!sien || (sien === "RELEASING" && !a.nextAiringEpisode?.airingAt))) ||
       on("vf"));
 
   /* « Nouveau » prend la place de la pastille pendant 48 h (Luc, 01/01/2027). */
   const nouveau = on("nouveau") && !!m && estNouveau(status, suivant, debut, fin, m);
 
-  /* Une seule de ces trois infos, selon ou en est l'anime (Luc, 01/01/2027). */
+  /* Jamais deux de ces infos : chacune a son moment dans la vie de l'anime (Luc, 01/01/2027). */
   let moment: string | null = null;
-  if (on("moment") && m && status) {
-    if (status === "NOT_YET_RELEASED") moment = dateSortie(debut, l, m);
+  if (m && status) {
+    if (status === "NOT_YET_RELEASED") moment = on("dates") ? dateSortie(debut, l, m) : null;
     else if (status === "RELEASING") {
-      if (suivant?.episode && suivant.airingAt && suivant.airingAt * 1000 > m) moment = t("affiche.prochain", { ep: suivant.episode, temps: dans(suivant.airingAt * 1000 - m, l) });
-    } else if (episodes) moment = episodes === 1 && (a.format ?? p?.format) === "MOVIE" ? t("affiche.film") : t("home.nbEpisodes", { count: episodes });
+      if (on("dates") && suivant?.episode && suivant.airingAt && suivant.airingAt * 1000 > m) moment = t("affiche.prochain", { ep: suivant.episode, temps: dans(suivant.airingAt * 1000 - m, l) });
+    } else if (on("episodes") && episodes) moment = episodes === 1 && (a.format ?? p?.format) === "MOVIE" ? t("affiche.film") : t("home.nbEpisodes", { count: episodes });
   }
 
   return (

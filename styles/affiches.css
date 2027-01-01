@@ -53,6 +53,12 @@ html[data-tire-barre] .as-diffusion::after { animation-play-state: paused; }
 @container (max-width: 150px) {
   .as-info { padding: 1px 5px; font-size: 12.5px; }
 }
+/* Trois par rangee au telephone : « Nouveau » et la note tiennent cote a cote. */
+@container (max-width: 126px) {
+  .as-info { padding: 1px 4px; font-size: 11.5px; }
+  .as-infos-hg { left: 4px; top: 4px; }
+  .as-infos-hd { right: 4px; top: 4px; }
+}
 
 /* CE QUE LA RANGEE A DEJA POSE GARDE SA PLACE. */
 .as-etiquette ~ .as-infos > .as-infos-bas { bottom: 36px; }
