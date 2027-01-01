@@ -4,6 +4,7 @@ import { MediaRecommendation } from "@/lib/types/info/AnilistInfoTypes";
 import { useTranslation } from "react-i18next";
 import { animeHref, useClickTarget } from "@/lib/prefs/clickTarget";
 import { cardSrcSet, coverUrl } from "@/lib/images/cover";
+import InfosAffiche from "@/components/shared/InfosAffiche";
 import { previewAnchor } from "@/lib/preview/anchor";
 import { useDragScroll } from "@/lib/ui/dragScroll";
 import { useEdgeFade } from "@/lib/ui/edgeFade";
@@ -92,7 +93,7 @@ export default function Recommendations({ items, forTitle }: Props) {
             {...previewAnchor(r.id)}
             style={{ ...rStyles.cardLink } as CSSProperties}
           >
-            <div style={rStyles.cover}>
+            <div className="as-reco" style={rStyles.cover}>
               {coverUrl(r.coverImage, "card") && (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
@@ -115,22 +116,12 @@ export default function Recommendations({ items, forTitle }: Props) {
                   <polygon points="5 3 19 12 5 21" />
                 </svg>
               </div>
+              <InfosAffiche id={r.id} a={r} />
             </div>
             <div style={rStyles.body}>
               <div style={rStyles.title}>{r.title?.english || r.title?.romaji}</div>
               <div style={rStyles.meta}>
                 {r.seasonYear && <span>{r.seasonYear}</span>}
-                {r.seasonYear && r.averageScore != null && (
-                  <span style={rStyles.dot} />
-                )}
-                {r.averageScore != null && (
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>
-                    <svg width="9" height="9" viewBox="0 0 24 24" fill="var(--gold, #f6c544)">
-                      <polygon points="12 2 15 9 22 9 17 14 19 21 12 17 5 21 7 14 2 9 9 9" />
-                    </svg>
-                    {(r.averageScore / 10).toFixed(1)}
-                  </span>
-                )}
               </div>
             </div>
           </Link>

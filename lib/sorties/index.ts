@@ -18,7 +18,7 @@ export type Sortie = {
   couleur: string;
   /** Change avec ses images : elles restent une semaine dans le navigateur, une image refaite doit arriver tout de suite. */
   v: string;
-  /** Peu attendu : sur la page, apres les autres ; jamais a l'accueil. */
+  /** Peu attendu : sur la page, parmi les autres ; jamais a l'accueil. */
   moins?: true;
 };
 

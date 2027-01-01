@@ -2,6 +2,7 @@ import { genreLabel } from "@/lib/i18n/genreLabel";
 import { seasonLabel as saison } from "@/lib/i18n/mediaLabel";
 import { memo } from "react";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
+import PastilleDiffusion from "@/components/shared/PastilleDiffusion";
 import FondDoux from "./FondDoux";
 import { useTranslation } from "react-i18next";
 import { ArrowUturnLeftIcon, InformationCircleIcon, PlayIcon } from "@heroicons/react/24/solid";
@@ -217,12 +218,7 @@ function ScrollCard({
 
           {seasonLabel && (
             <div className={styles.seasonInfo}>
-              {anime.status === "RELEASING" && (
-                <span className={`${styles.statusDot} ${styles.releasing}`} />
-              )}
-              {anime.status === "NOT_YET_RELEASED" && (
-                <span className={`${styles.statusDot} ${styles.upcoming}`} />
-              )}
+              <PastilleDiffusion status={anime.status} className="ml-0.5" />
               <span>{seasonLabel}</span>
             </div>
           )}

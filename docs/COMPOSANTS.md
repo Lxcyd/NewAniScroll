@@ -49,6 +49,9 @@ variante, on l'ajoute au composant.
 | Affiche, image large (accueil et playlists) | `Affiche` et `Large` dans [Cartes](../components/home/Cartes.tsx) | |
 | Sommaire d'une longue page : où l'on est, un clic pour aller ailleurs (paramètres, Toutes les playlists) | [Sommaire.tsx](../components/shared/Sommaire.tsx) : `useSommaire`, `ColonneSommaire` à gauche dès 1280 px, `PucesSommaire` en barre ailleurs. La section en cours est en rose (Luc, 01/01/2027) | |
 | Choix en ligne (onglets d'un bloc, tri d'une playlist, Personnages ou Voix d'une fiche) | `.as-seg` dans [playlists.css](../styles/playlists.css), au doigt aussi : **le choisi est une case rose**, texte blanc, comme dans les paramètres (Luc, 30/12/2026). **Elle glisse toujours vers la case suivante**, d'une ligne à l'autre aussi, jamais un saut (Luc, 01/01/2027) : poser [CaseRose](../components/shared/CaseRose.tsx) dans le bouton choisi, **jamais un fond rose sur le bouton**. Vaut pour toutes les cases roses du site, hors `.as-seg` aussi (paramètres, studio, signalement). Test : `tools/browser-check/case-rose.mjs` | |
+| Infos sur l'affiche (note, prochain épisode, VF…) | [InfosAffiche](../components/shared/InfosAffiche.tsx), style : [affiches.css](../styles/affiches.css), choix : [affichePrefs](../lib/prefs/affichePrefs.ts), réglage : [Affiches](../components/settings/Affiches.tsx) | `infos-affiches.mjs` |
+| Pastille de diffusion (verte ou rouge, qui brille) | [PastilleDiffusion](../components/shared/PastilleDiffusion.tsx) | |
+| Petite barre de recherche d'une page (playlists, sorties) | [ChampRecherche](../components/shared/ChampRecherche.tsx) | |
 | Bouton de densité (combien d'images par rangée : 1, 2, 3, en boucle) | [Densite](../components/shared/Densite.tsx), né au studio du profil ; aussi sur Toutes les playlists et les sorties. Retenu par appareil (`useDensite`). Ce qu'on regarde reste à sa hauteur et les images glissent vers leur place ([regrille.ts](../lib/ui/regrille.ts)) (Luc, 01/01/2027) | |
 | Fenêtre d'un personnage ou d'une voix (clic sur une carte de l'onglet Personnages) | [FenetrePerso](../components/anime/v2/FenetrePerso.tsx), données : [notre base](../lib/db/distribution.ts), refaite chaque nuit, sinon [AniList](../lib/anilist/distribution.ts). **En haut, toujours la même bannière, avec les deux ; à gauche, celui de la section d'où l'on vient** (Personnages : le personnage ; Voix : le comédien). Bas de bannière en dégradé vers la fenêtre, mais **bord des photos net** (dégradé essayé et refusé) ; derrière, `as-voile-flou` (Luc, 30/12/2026). Dessous, ses animés, ou les autres personnages du comédien (un personnage = une carte). La carte de l'onglet ne se retourne pas : essayé et refusé (Luc, 30/12/2026) | |
 | Protection d'un élément global (fenêtre, bandeau, aperçu posé dans `_app`) | [Isole](../components/shared/Isole.tsx) : s'il plante, il disparaît et la page reste. Une page qui plante : [_error](../pages/_error.tsx), qui recharge une fois | |
@@ -76,6 +79,21 @@ variante, on l'ajoute au composant.
   dans [doigt.ts](../lib/mobile/doigt.ts).
 - Rien d'autre n'habille une barre. Ailleurs, seul le **cacher** est permis (`scrollbar-width: none`).
 - Piège : dans Chrome, `scrollbar-width: thin` éteint tout le reste. Ne jamais l'écrire.
+
+## Infos sur l'affiche
+
+- **Sur toutes les affiches qui jouent la bande-annonce au survol** (`previewAnchor`), jamais sur le poster d'une fiche (Luc, 01/01/2027).
+  Chacun choisit dans Paramètres, Affiches. D'office : la note et la pastille. Au choix : Nouveau (moins de 48 h), prochain épisode, date de sortie, nombre d'épisodes, VF.
+- `InfosAffiche` est **le seul à les dessiner**. Pastille en haut à gauche, « Nouveau » dessous ; note en haut à droite ; le reste en bas, **deux à gauche au plus**, VF à droite.
+- Ce que la rangée pose déjà (étiquette, bouton, ruban) garde sa place : les infos se décalent (affiches.css). Ce qu'elle dit déjà ne se répète pas (`sans`).
+- Il se pose **après** ce qui est déjà sur l'image. La carte passe ce qu'elle sait ; le reste vient de l'aperçu, demandé seulement si une info allumée en manque.
+- Images larges (épisodes) : pastille et note seulement. Programme, 50 px : la pastille seule. Bandes du profil : ta note remplace la note générale.
+
+## Pastille de diffusion
+
+- **Verte qui brille : en cours. Rouge qui brille : pas encore sorti. Terminé : rien.** Couleurs du premier AniScroll : `rgb(0,230,0)` et `rgb(230,0,0)`.
+- **Seule la diffusion brille. La pastille d'une liste est fixe, sans lueur** (Luc, 01/01/2027).
+- La lueur respire par son opacité, jamais par `box-shadow`, et joue aussi en animations réduites.
 
 ## Curseur
 
@@ -310,7 +328,7 @@ variante, on l'ajoute au composant.
   de vrais logos sur leurs couleurs pour Plateformes. 7 bandes sur PC, 5 sur tablette, 4 au téléphone (logos : 5, 3, 4, toujours entiers). **Tout est déplié à l'arrivée**, 4 grandes tuiles par ligne (3 sur tablette, 2 au téléphone) ;
   « Tout voir / Réduire » **dans la bannière, en bas à droite** (toute la bannière se clique), **toujours animé** ([repli.ts](../lib/ui/repli.ts)), rien sous les tuiles. **« Réduire » cache toutes les tuiles** (Luc, 01/01/2027 : « on ne doit pas avoir 4 playlists restantes ») : il reste la bannière et son nom, et les sections se rapprochent.
   En tête : titre, recherche et **bouton de densité** (Luc, 01/01/2027 : 4 par ligne d'office, puis 6, puis 2 ; tablette 3, 5, 2 ; téléphone 2, 3, 1), puis les sections. Pendant une recherche, le sommaire s'efface.
-  **En descendant, la recherche et ce bouton glissent à gauche, au-dessus du sommaire** (`useOutils`) ; sous 1280 px, ils deviennent deux boutons au début des puces.
+  **En descendant, la recherche et ce bouton s'éteignent, puis réapparaissent à gauche, sous « Époques »** (`useOutils`) : un fondu, jamais un glissement (Luc, 01/01/2027) ; sous 1280 px, ils deviennent deux boutons au début des puces.
   Recherche ([recherche.ts](../lib/playlists/recherche.ts)) par nom, catégorie et phrase, sans accents. Ce qui est réduit et cherché est retenu
   au retour, sinon l'image ne retrouve pas sa tuile.
 - Test ciblé : `tools/browser-check/playlists.mjs` (`RETOUR=croix|echap|retour`, `DEFILE=1`, `ARRIVEE=/fr/schedule`,
@@ -364,9 +382,11 @@ variante, on l'ajoute au composant.
 - **Le bandeau des sorties** ([Sorties](../components/home/Sorties.tsx) ; Luc, 01/01/2027, n° 18 sur 20) : l'année en très grand, **un gros bouton**
   « Voir les sorties », et derrière **les mêmes bannières que la page** (les 50 plus attendus), en lignes penchées qui défilent sans fin, une sur deux dans l'autre sens.
   Elles avancent aussi quand l'ordinateur annonce des animations réduites (celui de Luc), s'arrêtent hors de l'écran, et ne se chargent qu'en approchant.
-- **« Les sorties de 2027 »** ([releases.tsx](../pages/en/releases.tsx)) : **tout ce qu'AniList annonce pour l'année** (Luc, 01/01/2027 : « il en manque beaucoup »).
-  D'abord les plus attendus, puis les moins connus (`moins`, [autres.json](../lib/sorties/autres.json)), **tous en bannière : sans bannière, un titre n'est pas affiché**
-  (Luc, 01/01/2027), jamais d'affiche à la place. Avant de renoncer, chercher vraiment une image ; une belle affiche suffit, recadrée sur le visage.
+- **« Les sorties de 2027 »** ([releases.tsx](../pages/en/releases.tsx)) : **ce qu'AniList annonce pour l'année**, tous ensemble, **sans section « moins connus »**.
+  **Les vrais inconnus n'y sont pas** (Luc, 01/01/2027, à propos de « Fanren Xiu Xian Zhuan Movie ») : il faut être dans la liste d'au moins 500 personnes sur AniList
+  (`CONNU` dans [aJour.ts](../lib/sorties/aJour.ts), relu chaque jour). **Tous en bannière : sans bannière, un titre n'est pas affiché**,
+  jamais d'affiche à la place ; un logo si possible, sinon le titre en toutes lettres. Avant de renoncer, chercher vraiment une image ; une belle affiche suffit, recadrée sur le visage.
+  **Une petite recherche** dans la barre des choix (Luc, 01/01/2027) : elle regarde toute l'année, « Tous » s'allume ; choisir un mois l'efface.
   **Une image trop courte est prolongée** par son reflet de plus en plus flou ([bande.py](../tools/sorties/bande.py)), jamais coupée par une couleur unie.
   Une image refaite **change d'adresse** (`v`, posé par `fabrique.py`) : sinon le navigateur garde l'ancienne une semaine (JoJo, 01/01/2027).
   **Trois boutons, jamais une barre de mois** (Luc, 01/01/2027) : « Tous », « Mois inconnu » et [le mois](../components/sorties/Mois.tsx) entre deux flèches, en **une seule boîte

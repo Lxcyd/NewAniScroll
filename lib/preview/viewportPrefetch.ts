@@ -45,8 +45,15 @@ function shouldSkip(): boolean {
   return conn.saveData === true || /(^|-)2g$/.test(String(conn.effectiveType ?? ""));
 }
 
-/** Begins prefetching. Returns a teardown; safe to call on the server (no-op). */
-export function startViewportPrefetch(): () => void {
+/** Une affiche a qui il manque de quoi dessiner ses infos (components/shared/InfosAffiche). */
+const MANQUE = "data-infos-manque";
+
+/**
+ * Begins prefetching. Returns a teardown; safe to call on the server (no-op).
+ * `tout` : chaque affiche a l'ecran, pour l'apercu au survol. Sinon (telephone, apercu eteint),
+ * seulement celles dont une info allumee manque.
+ */
+export function startViewportPrefetch(tout = true): () => void {
   if (typeof window === "undefined" || typeof IntersectionObserver === "undefined") {
     return () => {};
   }
@@ -82,7 +89,7 @@ export function startViewportPrefetch(): () => void {
         // (30/12/2026 : 9 apercus et 6 fiches pour rien). Le survol, lui, charge toujours.
         if (!entry.isIntersecting || surLecture()) continue;
         io.unobserve(entry.target);
-        const id = Number(entry.target.getAttribute(PREVIEW_ATTR));
+        const id = Number(entry.target.getAttribute(PREVIEW_ATTR) ?? entry.target.getAttribute(MANQUE));
         if (Number.isFinite(id) && id > 0) queue.push(id);
       }
       schedule();
@@ -90,8 +97,9 @@ export function startViewportPrefetch(): () => void {
     { rootMargin: ROOT_MARGIN },
   );
 
+  const cible = tout ? `[${PREVIEW_ATTR}], [${MANQUE}]` : `[${MANQUE}]`;
   const observeAll = (root: ParentNode) => {
-    root.querySelectorAll(`[${PREVIEW_ATTR}]`).forEach((el) => io.observe(el));
+    root.querySelectorAll(cible).forEach((el) => io.observe(el));
   };
 
   /* Seulement une fois la page chargee : ces bannieres (3 Mo sur l'accueil,
@@ -105,14 +113,19 @@ export function startViewportPrefetch(): () => void {
 
   const mo = new MutationObserver((records) => {
     for (const record of records) {
+      // Une info vient d'etre allumee : l'affiche etait deja la.
+      if (record.type === "attributes") {
+        if ((record.target as Element).hasAttribute(MANQUE)) io.observe(record.target as Element);
+        continue;
+      }
       record.addedNodes.forEach((node) => {
         if (!(node instanceof Element)) return;
-        if (node.hasAttribute(PREVIEW_ATTR)) io.observe(node);
+        if (node.matches(cible)) io.observe(node);
         observeAll(node);
       });
     }
   });
-  mo.observe(document.body, { childList: true, subtree: true });
+  mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: [MANQUE] });
 
   return () => {
     stopped = true;

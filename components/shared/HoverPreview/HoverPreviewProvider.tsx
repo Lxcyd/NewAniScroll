@@ -165,8 +165,8 @@ export default function HoverPreviewProvider() {
   // Payloads and banners for the cards already on screen, so a hover finds the
   // artwork in cache instead of starting its download. See viewportPrefetch.
   useEffect(() => {
-    if (!enabled) return;
-    return startViewportPrefetch();
+    // Apercu eteint ou ecran tactile : seulement ce qu'il faut aux infos des affiches.
+    return startViewportPrefetch(enabled);
   }, [enabled]);
 
   useEffect(() => {

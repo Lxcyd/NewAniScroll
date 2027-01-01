@@ -5,6 +5,7 @@ import {
   CircleStackIcon,
   CursorArrowRaysIcon,
   ListBulletIcon,
+  PhotoIcon,
   PlayCircleIcon,
   LanguageIcon,
   SwatchIcon,
@@ -20,6 +21,7 @@ import BoutonPlein from "@/components/notifications/BoutonPlein";
 import BarreListe from "@/components/shared/BarreListe";
 import { ColonneSommaire, PucesSommaire, useSommaire, type SectionSommaire } from "@/components/shared/Sommaire";
 import { recordFlag } from "@/lib/badges/facts";
+import Affiches from "./Affiches";
 import AniList from "./AniList";
 import Apparence from "./Apparence";
 import Badges from "./Badges";
@@ -57,6 +59,7 @@ const SECTIONS: SectionDef[] = [
   { id: "sync", labelKey: "settings.sync.title", Icon: LogoAniList },
   { id: "language", labelKey: "language.label", Icon: LanguageIcon },
   { id: "appearance", labelKey: "settings.appearance.title", Icon: SwatchIcon },
+  { id: "posters", labelKey: "settings.affiches.title", Icon: PhotoIcon },
   { id: "browsing", labelKey: "settings.browsing.title", Icon: CursorArrowRaysIcon },
   { id: "player", labelKey: "settings.player.title", Icon: PlayCircleIcon },
   { id: "notifications", labelKey: "settings.notif.title", Icon: BellIcon },
@@ -137,6 +140,7 @@ export default function Reglages({ panneau, onClose }: { panneau?: boolean; onCl
       <AniList />
       <Langue />
       <Apparence panneau={panneau} />
+      <Affiches />
       <Navigation />
       <Lecture />
       <Notifications />

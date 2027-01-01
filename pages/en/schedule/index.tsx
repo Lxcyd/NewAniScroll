@@ -20,6 +20,8 @@ import { useColle } from "@/lib/mobile/useColle";
 import { scheduleQuery } from "@/lib/graphql/query";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
 import { animeHref, useClickTarget } from "@/lib/prefs/clickTarget";
+import PastilleDiffusion from "@/components/shared/PastilleDiffusion";
+import { useInfosAffiche } from "@/lib/prefs/affichePrefs";
 import { previewAnchor } from "@/lib/preview/anchor";
 import { estCourt, useSansCourts } from "@/lib/prefs/programmePrefs";
 import { useTranslation } from "react-i18next";
@@ -79,6 +81,7 @@ function slimSchedule(byDay: Record<string, any[]>): Record<string, any[]> {
           ? {
               id: m.id ?? null,
               type: m.type ?? null,
+              status: m.status ?? null,
               format: m.format ?? null,
               duration: m.duration ?? null,
               title: m.title
@@ -273,6 +276,7 @@ export default function Schedule({ schedule: toute }: any) {
   );
   const titlePref = useTitlePref();
   const clickTarget = useClickTarget();
+  const infos = useInfosAffiche();
   const { t, i18n } = useTranslation();
   const dayLabel = (d: string) => (DAY_KEY[d] ? t(DAY_KEY[d]) : d);
   const [filterDay, setFilterDay] = useState("All");
@@ -517,7 +521,7 @@ export default function Schedule({ schedule: toute }: any) {
                                     ? animeHref(m.id, clickTarget)
                                     : `/en/${mediaType}/${m.id}`
                                 }
-                                className={`flex as-clip-bg [--clip-bg:#212127] rounded group cursor-pointer overflow-hidden ml-4`}
+                                className={`relative flex as-clip-bg [--clip-bg:#212127] rounded group cursor-pointer overflow-hidden ml-4`}
                               >
                                 <Image
                                   src={cover}
@@ -526,6 +530,7 @@ export default function Schedule({ schedule: toute }: any) {
                                   height={300}
                                   className="w-[50px] h-[65px] object-cover shrink-0"
                                 />
+                                {infos.pastille && <PastilleDiffusion status={m.status} className="as-programme-pastille" />}
                                 <div className="flex flex-col justify-center font-karla p-2">
                                   <h1 className="font-semibold line-clamp-1 text-sm group-hover:text-action transition-[color] duration-200 ease-out">
                                     {pickTitle(m.title, titlePref)}
@@ -642,6 +647,7 @@ export default function Schedule({ schedule: toute }: any) {
                             height={200}
                             className="w-[50px] h-[65px] object-cover shrink-0 rounded-l"
                           />
+                          {infos.pastille && <PastilleDiffusion status={m.status} className="as-programme-pastille" />}
                           <div className="flex flex-col justify-center font-karla p-2">
                             <h1 className="font-semibold line-clamp-1 text-sm group-hover:text-action transition-[color] duration-200 ease-out">
                               {pickTitle(m.title, titlePref)}

@@ -337,6 +337,7 @@ const D_APPAREIL = new Set<string>([
   "aniscroll:preview:volume",
   "aniscroll:preview:muted",
   "aniscroll:badges:fx",
+  "aniscroll:affiche:infos",
 ]);
 export function reglagesAPart(): boolean {
   try {
@@ -1047,6 +1048,7 @@ export function start(): () => void {
   window.addEventListener("aniscroll:clickTarget:change", onPrefs);
   window.addEventListener("aniscroll:preview:prefs:change", onPrefs);
   window.addEventListener("aniscroll:langPref:change", onPrefs);
+  window.addEventListener("aniscroll:affiche:infos:change", onPrefs);
   // La disposition des widgets du profil : une clé aniscroll:* de plus, donc
   // déjà comprise dans la catégorie `prefs` par isPrefsKey — seul l'événement
   // manquait pour que le changement soit poussé.
@@ -1078,6 +1080,7 @@ export function start(): () => void {
     window.removeEventListener("aniscroll:clickTarget:change", onPrefs);
     window.removeEventListener("aniscroll:preview:prefs:change", onPrefs);
     window.removeEventListener("aniscroll:langPref:change", onPrefs);
+    window.removeEventListener("aniscroll:affiche:infos:change", onPrefs);
     window.removeEventListener("aniscroll:profileLayout:change", onPrefs);
     window.removeEventListener("pagehide", onLeave);
     document.removeEventListener("visibilitychange", onVisible);

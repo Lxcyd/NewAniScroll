@@ -796,8 +796,8 @@ export function progressText(e: ProfileEntry, t: TFunction) {
 }
 
 /* Une option des menus Statut / Listes, comme `.lf-dd-option` de la référence
-   (08/11, Luc) : pastille LUMINEUSE (halo qui PULSE, `pulse-green` de la
-   référence), coche à droite pour
+   (08/11, Luc) : pastille fixe (une pastille qui brille veut dire
+   « diffusion », Luc, 01/01/2027), coche à droite pour
    la sélection, pas de compteur. */
 function MenuItem({
   on,

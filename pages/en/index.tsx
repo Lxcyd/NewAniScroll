@@ -46,6 +46,7 @@ import {
 } from "@/components/anime/v2/helpers";
 import { getTmdbAnimeImages } from "@/lib/tmdb/animeImages";
 import { fanartSrcNow, useFanartSrc, onFanartError } from "@/lib/images/fanartFallback";
+import InfosAffiche, { type Connu } from "@/components/shared/InfosAffiche";
 import { previewAnchor } from "@/lib/preview/anchor";
 import { watchHref } from "@/lib/prefs/clickTarget";
 import { useSheetCovering, useUnderAsleep } from "@/lib/fiche/popupLinks";
@@ -1077,7 +1078,7 @@ function HeroBanner({
                       onClick={() => go(realIdx, k === 0 ? 0 : 1)}
                       /* Sous 1280 px, cinq affiches passaient sur « Plus d'infos » et
                          le resume (iPad couche, petite fenetre) : deux y tiennent. */
-                      className={`${k > 1 ? "as-vignette-bis max-xl:hidden " : ""}group relative h-[180px] w-[126px] shrink-0 overflow-hidden rounded-xl shadow-xl outline-none focus:outline-none transition-transform duration-300 hover:scale-[1.06]`}
+                      className={`as-vignette ${k > 1 ? "as-vignette-bis max-xl:hidden " : ""}group relative h-[180px] w-[126px] shrink-0 overflow-hidden rounded-xl shadow-xl outline-none focus:outline-none transition-transform duration-300 hover:scale-[1.06]`}
                     >
                       {/* `opacity` : image et degrade sont reunis avant d'etre arrondis, sinon le bord reste clair. */}
                       <div className="absolute inset-0 opacity-[0.999]">
@@ -1106,6 +1107,7 @@ function HeroBanner({
                           {e.title?.english || e.title?.romaji || ""}
                         </span>
                       </div>
+                      <InfosAffiche id={e.id} a={e as Connu} />
                       </div>
                       {/* Le contour rose, pose SUR l'image ; les autres n'en ont pas : un filet blanc
                           se voyait dans les coins (Luc, 01/01/2027). */}

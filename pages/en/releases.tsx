@@ -6,6 +6,7 @@ import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { Navbar } from "@/components/shared/NavBar";
 import BoutonDensite, { useDensite, type Densite } from "@/components/shared/Densite";
+import ChampRecherche from "@/components/shared/ChampRecherche";
 import Footer from "@/components/shared/footer";
 import Banniere, { useQuand } from "@/components/sorties/Banniere";
 import Mois from "@/components/sorties/Mois";
@@ -13,6 +14,7 @@ import { LES_MOIS } from "@/components/sorties/Roulette";
 import { glisseCase } from "@/lib/home/passage";
 import { ANNEE, image, parDate, parNote, type Sortie } from "@/lib/sorties";
 import { range, retient, type Avant } from "@/lib/sorties/rangement";
+import { nu } from "@/lib/utils/nu";
 import { useSwipeTabs } from "@/lib/mobile/useSwipeTabs";
 import { regrille } from "@/lib/ui/regrille";
 import { animeHref, useClickTarget } from "@/lib/prefs/clickTarget";
@@ -34,15 +36,18 @@ type Tri = "date" | "note";
 /** Un mois (1 a 12), tout, ou ce qui n'a pas encore de mois (`mois` nul). */
 type Vue = "tous" | "inconnu" | "mois";
 /** Retrouve en revenant d'une fiche (`cle` : l'entree de l'historique). Ouverte a neuf, la page montre le mois ou l'on est. */
-const memoire = { cle: "", tri: "date" as Tri, vue: "mois" as Vue, mois: 0 };
+const memoire = { cle: "", tri: "date" as Tri, vue: "mois" as Vue, mois: 0, q: "" };
 
-/** TOUTES LES SORTIES DE L'ANNEE (docs/COMPOSANTS.md) : les plus attendus, puis les moins connus, tous en banniere ; un mois a la fois, tous, ou ceux dont le mois est inconnu. */
+/** TOUTES LES SORTIES DE L'ANNEE (docs/COMPOSANTS.md) : tous en banniere ; un mois a la fois, tous, ou ceux dont le mois est inconnu. La recherche
+    regarde toute l'annee : « Tous » s'allume, et choisir un mois l'efface. */
 export default function Releases({ sorties, ceMois }: { sorties: Sortie[]; ceMois: number }) {
   const { t, i18n } = useTranslation();
   /** Rien d'annonce ces mois-la : on y va quand meme, la page le dit. */
   const vides = useMemo(() => LES_MOIS.filter((m) => !sorties.some((s) => s.mois === m)), [sorties]);
-  const [etat, setEtat] = useState(() => ({ tri: "date" as Tri, vue: "mois" as Vue, mois: ceMois }));
-  const { tri, vue, mois } = etat;
+  const [etat, setEtat] = useState(() => ({ tri: "date" as Tri, vue: "mois" as Vue, mois: ceMois, q: "" }));
+  const { tri, mois, q } = etat;
+  const mots = nu(q);
+  const vue: Vue = mots ? "tous" : etat.vue;
   const pref = useTitlePref();
   const cible = useClickTarget();
   const quand = useQuand();
@@ -51,10 +56,12 @@ export default function Releases({ sorties, ceMois }: { sorties: Sortie[]; ceMoi
   const corps = useRef<HTMLDivElement>(null);
   const vuAvant = useRef("");
 
-  const [l, suite] = useMemo(() => {
-    const x = sorties.filter((s) => vue === "tous" || (s.mois ?? 0) === (vue === "mois" ? mois : 0)).sort(tri === "date" ? parDate : parNote);
-    return [x.filter((s) => !s.moins), x.filter((s) => s.moins)];
-  }, [sorties, vue, mois, tri]);
+  const l = useMemo(() => {
+    const noms = (s: Sortie) => [s.title.english, s.title.romaji].map((n) => nu(n ?? ""));
+    const garde = (s: Sortie) =>
+      mots ? noms(s).some((n) => mots.split(" ").every((m) => n.includes(m)) || n.replace(/ /g, "").includes(mots.replace(/ /g, ""))) : vue === "tous" || (s.mois ?? 0) === (vue === "mois" ? mois : 0);
+    return sorties.filter(garde).sort(tri === "date" ? parDate : parNote);
+  }, [sorties, vue, mois, tri, mots]);
   const nomMois = (m: number) => {
     const n = new Date(Date.UTC(ANNEE, m - 1, 1)).toLocaleDateString(i18n.language, { timeZone: "UTC", month: "long" });
     return n[0].toUpperCase() + n.slice(1);
@@ -83,10 +90,12 @@ export default function Releases({ sorties, ceMois }: { sorties: Sortie[]; ceMoi
     setEtat(neuf);
   };
   const roses = (p: HTMLElement) => ["[data-vue]", "[data-tri]"].map((q) => p.querySelector<HTMLElement>(`${q} > .as-seg-rose`));
-  const choisit = (x: Partial<typeof etat>) => {
+  const choisit = (y: Partial<typeof etat>) => {
     const p = page.current!;
+    // Montrer un mois, ou tout : la recherche est finie.
+    const x = y.vue ? { ...y, q: "" } : y;
     if ((Object.keys(x) as (keyof typeof etat)[]).every((k) => x[k] === etat[k])) return;
-    avant.current = { cartes: retient(p), roses: roses(p).map((e) => e?.getBoundingClientRect() ?? null), y: scrollY, etat };
+    avant.current = { cartes: retient(p), roses: roses(p).map((e) => e?.getBoundingClientRect() ?? null), y: scrollY, etat: { ...etat, vue } };
     pose(x);
   };
   /* Au doigt, glisser sur les bannieres change de mois, comme les jours du programme. */
@@ -94,7 +103,7 @@ export default function Releases({ sorties, ceMois }: { sorties: Sortie[]; ceMoi
   /* La souris ou le doigt s'approche d'un tri : les bannieres du haut se chargent, elles arriveront entieres. */
   const prepare = (x: Tri) => {
     if (x === tri) return;
-    charge([...(l.length ? l : suite)].sort(x === "date" ? parDate : parNote).slice(0, 12));
+    charge([...l].sort(x === "date" ? parDate : parNote).slice(0, 12));
   };
   useAvantPeinture(() => {
     const a = avant.current;
@@ -114,7 +123,7 @@ export default function Releases({ sorties, ceMois }: { sorties: Sortie[]; ceMoi
     const sens = vue === "mois" && a.etat.vue === "mois" ? Math.sign(mois - a.etat.mois) : 0;
     range(p, a.cartes, a.etat.tri !== tri, sens);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [l, suite, tri]);
+  }, [l, tri]);
   /* Les mois voisins se chargent quand la page est calme : ils arrivent entiers. */
   useEffect(() => {
     if (vue !== "mois") return;
@@ -162,6 +171,7 @@ export default function Releases({ sorties, ceMois }: { sorties: Sortie[]; ceMoi
             <Mois vides={vides} m={mois} actif={vue === "mois"} nom={nomMois} choisit={(m) => choisit({ vue: "mois", mois: m })} />
           </div>
           <div className="as-so-droite">
+          <ChampRecherche value={q} onChange={(v) => choisit({ q: v })} label={t("sorties.chercher")} className="as-so-cherche" />
           <div className="as-seg as-so-tri" role="group" aria-label={t("playlists.trier")}>
             {(["date", "note"] as const).map((x) => (
               <button key={x} type="button" data-tri={x} aria-pressed={tri === x} onPointerEnter={() => prepare(x)} onClick={() => choisit({ tri: x })}>
@@ -175,19 +185,13 @@ export default function Releases({ sorties, ceMois }: { sorties: Sortie[]; ceMoi
         </div>
         {tri === "note" && <p>{t("sorties.noteSous")}</p>}
         <div ref={corps} className="as-so-corps">
-          {!l.length && !suite.length && (
-            <div key={mois} data-sortie={`vide${mois}`} className="as-so-vide">
-              <h2>{t("sorties.vide")}</h2>
-              <p>{t("sorties.videSous", { mois: i18n.language.startsWith("fr") ? nomMois(mois).toLowerCase() : nomMois(mois) })}</p>
+          {!l.length && (
+            <div key={mots ? "q" : mois} data-sortie={mots ? "vide" : `vide${mois}`} className="as-so-vide">
+              <h2>{mots ? t("sorties.aucune", { q: q.trim() }) : t("sorties.vide")}</h2>
+              {!mots && <p>{t("sorties.videSous", { mois: i18n.language.startsWith("fr") ? nomMois(mois).toLowerCase() : nomMois(mois) })}</p>}
             </div>
           )}
           {!!l.length && grille(l)}
-          {!!suite.length && (
-            <section className="as-so-autres">
-              <h2>{t(l.length ? "sorties.autres" : "sorties.moinsTitre", { count: suite.length })}</h2>
-              {grille(suite)}
-            </section>
-          )}
         </div>
       </main>
       <Footer />

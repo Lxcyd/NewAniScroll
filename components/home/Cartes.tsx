@@ -3,6 +3,8 @@ import type { CSSProperties, ReactNode } from "react";
 import { cardSrcSet, coverUrl, type CoverImage } from "@/lib/images/cover";
 import { animeHref, useClickTarget } from "@/lib/prefs/clickTarget";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
+import InfosAffiche, { type Connu } from "@/components/shared/InfosAffiche";
+import type { Info } from "@/lib/prefs/affichePrefs";
 import { previewAnchor } from "@/lib/preview/anchor";
 import { useImages } from "./Rangee";
 
@@ -14,7 +16,7 @@ export type Anime = {
   cover?: string | null;
   color?: string | null;
   large?: string | null;
-};
+} & Connu;
 
 type Props = {
   a: Anime;
@@ -22,6 +24,8 @@ type Props = {
   sous?: ReactNode;
   /** Pose sur l'image. */
   sur?: ReactNode;
+  /** Les infos d'affiche que la rangee dit deja. */
+  sans?: readonly Info[];
   /** Sous la carte, hors du lien : un bouton. */
   pied?: ReactNode;
   titre?: boolean;
@@ -36,7 +40,7 @@ export const couleur = (a: Anime) => a.color || (typeof a.coverImage === "object
 /** La couleur d'attente, sous une image arrondie (`as-clip-bg`) : jamais en `background`, elle depasserait dans les coins. */
 export const fondClip = (c: string) => ({ "--clip-bg": c }) as CSSProperties;
 
-function Carte({ a, sous, sur, pied, titre = true, href, className = "", style, large }: Props & { large?: boolean }) {
+function Carte({ a, sous, sur, sans, pied, titre = true, href, className = "", style, large }: Props & { large?: boolean }) {
   const pref = useTitlePref();
   const cible = useClickTarget();
   const nom = pickTitle(a.title, pref);
@@ -58,6 +62,7 @@ function Carte({ a, sous, sur, pied, titre = true, href, className = "", style, 
             />
           )}
           {sur}
+          <InfosAffiche id={a.id} a={a} sans={sans} />
         </span>
         {titre && <b>{nom}</b>}
         {sous && <small>{sous}</small>}

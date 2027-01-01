@@ -106,9 +106,12 @@ console.log("     pire image du tri", await PIRE(clic), "ms, puis", await PIRE(c
 await ev(clic); for (const ms of [140, 340, 620]) { await dors(ms === 140 ? 140 : ms === 340 ? 200 : 280); await photo(`page-tri-${ms}`); }
 await dors(1200); await photo("page-note");
 dit("le mouvement ne laisse rien", await ev(`!document.querySelector(".as-so-depart") && ![...document.querySelectorAll("[data-sortie]")].some((e) => e.getAnimations({ subtree: true }).some((a) => a.id === "rangement"))`));
-const nAutres = await ev(`document.querySelectorAll(".as-so-autres li").length`);
-dit("les moins connus suivent, avec leur banniere", nAutres > 100, nAutres);
-await ev(`document.querySelector(".as-so-autres").scrollIntoView()`); await dors(1800); await photo("page-autres"); await ev(`scrollTo(0, 0)`);
+dit("pas de section a part, pas d'inconnu", await ev(`!document.querySelector(".as-so-corps h2") && !document.querySelector('[data-id="195881"]')`));
+const tape = async (v) => { await ev(`(() => { const i = document.querySelector(".as-so-cherche input"); i.focus(); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(i, ${JSON.stringify(v)}); i.dispatchEvent(new Event("input", { bubbles: true })); })()`); await dors(1300); };
+await clique(".as-so-nom"); await dors(900); await tape("gundam"); await photo("cherche");
+dit("la recherche regarde toute l'annee", await ev(`(() => { const l = [...document.querySelectorAll(".as-so-grille a")]; return l.length > 0 && l.every((e) => /gundam/i.test(e.title)) && document.querySelector('[data-vue="tous"]').getAttribute("aria-pressed") === "true" })()`), await ev(`document.querySelectorAll(".as-so-grille a").length`));
+await tape("zzzz"); dit("rien trouve : la page le dit", await ev(`!!document.querySelector(".as-so-vide h2")`));
+await clique('[data-vue="tous"]'); await dors(1200); dit("choisir efface la recherche", await ev(`!document.querySelector(".as-so-cherche input").value`));
 const notes = await ev(`[...document.querySelectorAll(".as-so-corps > .as-so-grille .as-so-quoi")].map((e) => e.textContent).filter((x) => x[0] === "★").map((x) => +x.slice(2).replace(",", "."))`);
 dit("par note, de la meilleure a la moins bonne", notes.length > 40 && notes.every((v, i) => !i || v <= notes[i - 1]), notes.slice(0, 6).join(" "));
 await clique('[data-tri="date"]'); await dors(1100);

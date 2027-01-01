@@ -35,6 +35,8 @@ import { PlayIcon } from "@heroicons/react/24/outline";
 import { StaticImport } from "next/dist/shared/lib/get-img-props";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
 import { animeHref, useClickTarget } from "@/lib/prefs/clickTarget";
+import InfosAffiche, { type Connu } from "@/components/shared/InfosAffiche";
+import PastilleDiffusion from "@/components/shared/PastilleDiffusion";
 import { previewAnchor } from "@/lib/preview/anchor";
 import { useTranslation } from "react-i18next";
 import { useInfiniteScroll } from "@/lib/hooks/useInfiniteScroll";
@@ -571,6 +573,7 @@ export default function Card({
                             src={coverUrl(anime.coverImage as CoverImage, "card") || (anime.coverImage.extraLarge as string)}
                             alt={pickTitle(anime.title, titlePref)}
                           />
+                          {anime.format !== "MANGA" && anime.format !== "NOVEL" && <InfosAffiche id={anime.id} a={anime as Connu} />}
                         </Link>
                         <Link
                           href={
@@ -581,11 +584,7 @@ export default function Card({
                           title={pickTitle(anime.title, titlePref)}
                         >
                           <h1 className="font-outfit font-bold xl:text-base text-[15px] pt-4 line-clamp-2">
-                            {anime.status === "RELEASING" ? (
-                              <span className="dots bg-green-500" />
-                            ) : anime.status === "NOT_YET_RELEASED" ? (
-                              <span className="dots bg-red-500" />
-                            ) : null}
+                            {(anime.format === "MANGA" || anime.format === "NOVEL") && <PastilleDiffusion status={anime.status} className="mx-1" />}
                             {pickTitle(anime.title, titlePref)}
                           </h1>
                         </Link>

@@ -132,7 +132,6 @@
 }
 .as-note { font: 700 14px/1.4 Karla, sans-serif; color: #ffd700; white-space: nowrap; }
 .as-note::before { content: "★ "; }
-.as-carte-image > .as-note { position: absolute; right: 6px; top: 6px; border-radius: 5px; padding: 1px 7px; background: #0c0d10e6; }
 
 /* ── La playlist ouverte ── */
 .as-pl { position: relative; min-height: 100vh; padding-bottom: 48px; background: var(--as-fond); color: #dbdcdd; }
@@ -325,10 +324,9 @@ html[data-dock-moyen] body:has(.as-pl-puces) { overflow-x: clip; overflow-y: vis
   html:not([data-dock-moyen]) .as-pl-toutes { padding-inline: calc(2.5vw + 208px) calc(2.5vw + 20px); padding-inline: round(calc(2.5vw + 208px), 1px) round(calc(2.5vw + 20px), 1px); }
   html:not([data-dock-moyen]) .as-pl-rail { display: flex; left: calc(2.5vw + 4px); top: calc(var(--as-nav-h) + 32px); width: 176px; }
   .as-pl-rail button { font-size: 17px; line-height: 24px; }
-  /* En descendant, la recherche et la densite se posent au-dessus du sommaire, qui leur fait de la place. */
-  .as-pl-rail { transition: padding-top 0.46s cubic-bezier(0.22, 1, 0.36, 1); }
-  html:not([data-dock-moyen]) [data-ranges] .as-pl-rail { padding-top: 60px; }
-  html:not([data-dock-moyen]) [data-ranges] .as-pl-outils { position: fixed; left: calc(2.5vw + 4px); top: calc(var(--as-nav-h) + 32px); z-index: 31; width: 184px; gap: 6px; translate: 0 var(--pousse, 0); }
+  /* En descendant, la recherche et la densite sont sous le sommaire, qui leur garde la place. */
+  html:not([data-dock-moyen]) [data-ranges] .as-pl-rail { padding-bottom: 60px; }
+  html:not([data-dock-moyen]) [data-ranges] .as-pl-outils { position: fixed; left: calc(2.5vw + 4px); top: calc(var(--as-nav-h) + 32px); z-index: 31; width: 184px; gap: 6px; translate: 0 var(--sous, 0); }
   html:not([data-dock-moyen]) [data-ranges] .as-pl-densite { width: 44px; height: 44px; }
   html:not([data-dock-moyen]) [data-ranges] .as-pl-cherche { min-height: 44px; gap: 6px; padding-left: 10px; }
   html:not([data-dock-moyen]) [data-ranges] .as-pl-cherche input { height: 44px; }

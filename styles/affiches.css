@@ -1,0 +1,94 @@
+/* LES INFOS SUR LES AFFICHES et LA PASTILLE DE DIFFUSION (docs/COMPOSANTS.md, Luc, 01/01/2027).
+   Dessinees par components/shared/InfosAffiche.tsx, et par lui seul. */
+
+/* La lueur respire par l'OPACITE d'un ::after, de 4 a 8 px en 2 s : animer `box-shadow` repeindrait
+   l'affiche a chaque image. Joue aussi en animations reduites : elle DIT quelque chose. */
+.as-diffusion {
+  --k: rgb(0, 230, 0);
+  --l: rgb(0, 255, 0);
+  position: relative;
+  display: inline-block;
+  flex-shrink: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--k);
+  box-shadow: 0 0 4px var(--l);
+}
+.as-diffusion.est-a-venir { --k: rgb(230, 0, 0); --l: rgb(255, 0, 0); }
+.as-diffusion::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-shadow: 0 0 8px 1px var(--l);
+  opacity: 0;
+  animation: as-diffusion 2s ease-in-out infinite;
+}
+@keyframes as-diffusion { 50% { opacity: 1; } }
+html.as-dragging .as-diffusion::after,
+html[data-tire-barre] .as-diffusion::after { animation-play-state: paused; }
+
+.as-infos { position: absolute; inset: 0; z-index: 2; pointer-events: none; container-type: inline-size; font-style: normal; text-align: left; }
+.as-infos > span { position: absolute; display: flex; gap: 4px; }
+.as-infos-hg { left: 6px; top: 6px; flex-direction: column; align-items: flex-start; }
+.as-infos-hg > .as-diffusion { margin: 5px; }
+.as-infos-hd { right: 6px; top: 6px; }
+/* Trop etroit pour les deux : « VF » passe au-dessus. */
+.as-infos-bas { inset: auto 6px 6px; flex-wrap: wrap-reverse; align-items: flex-start; }
+.as-infos-bas > span { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; max-width: 100%; }
+.as-infos-bas > em { margin-left: auto; }
+.as-info {
+  overflow: hidden;
+  max-width: 100%;
+  border-radius: 5px;
+  padding: 2px 7px;
+  background: #0c0d10e6;
+  color: #fff;
+  font: 700 14px/1.35 Karla, sans-serif;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  transition: opacity 0.15s;
+}
+.as-info.as-note { color: #ffd700; }
+.as-info.est-rose { background: var(--brand-primary, #e94560); }
+.as-infos .est-pale { opacity: 0.28; }
+@container (max-width: 150px) {
+  .as-info { padding: 1px 5px; font-size: 12.5px; }
+}
+
+/* CE QUE LA RANGEE A DEJA POSE GARDE SA PLACE. */
+.as-etiquette ~ .as-infos > .as-infos-bas { bottom: 36px; }
+.as-point ~ .as-infos > .as-infos-hd { right: 32px; }
+/* Une image large est celle d'un episode : etiquette ou lecture en bas a gauche. */
+.as-large .as-infos-bas { display: none; }
+/* « Vu recemment » : les boutons du survol prennent le coin de la note. */
+.as-infos-hd { transition: opacity 0.15s; }
+:is(.group\/item:hover, .group\/item:focus-within) .as-infos-hd { opacity: 0; }
+/* Le ruban « Episode 5 » des nouveaux episodes. */
+.as-ep-tag ~ .as-infos { z-index: 40; }
+.as-ep-tag ~ .as-infos > .as-infos-hd { top: 40px; }
+/* Le titre ecrit dans la vignette du haut de l'accueil. */
+.as-vignette .as-infos-bas { bottom: 32px; }
+/* Le bouton de lecture des recommandations. */
+.as-reco .as-infos-bas { right: 44px; }
+/* Le programme : une image de 50 px, la pastille seule. */
+.as-programme-pastille { position: absolute; left: 7px; top: 7px; }
+
+/* LES PARAMETRES. L'affiche reste sous les yeux pendant qu'on parcourt les reglages. */
+.as-reg-affiches { container-type: inline-size; }
+.as-reg-affiches > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.as-reg-vitrine { position: sticky; top: var(--as-reg-haut, 0px); z-index: 5; display: flex; align-items: center; gap: 16px; padding-block: 10px; background: var(--as-reg-fond, #0c0d10); }
+.as-reg-affiche { position: relative; display: block; flex: none; width: 128px; aspect-ratio: 230 / 325; overflow: hidden; border-radius: 8px; }
+.as-reg-affiche > img { width: 100%; height: 100%; object-fit: cover; }
+@container (min-width: 600px) {
+  .as-reg-affiches > div { grid-template-columns: 230px minmax(0, 1fr); gap: 24px; align-items: start; }
+  .as-reg-vitrine { flex-direction: column; align-items: stretch; gap: 12px; padding-block: 0; background: none; }
+  .as-reg-affiche { width: 100%; }
+}
+/* `overflow-x: hidden` fait de <body> un conteneur : rien n'y colle (meme regle que les playlists). */
+@media (max-width: 1023px) { body:has(.as-reg-vitrine) { overflow-x: clip !important; overflow-y: visible !important; } }
+@media (min-width: 1024px) { body:has(.as-reg-vitrine) { overflow-x: clip; overflow-y: visible; } }
+/* Sous la barre des sections ; dans le panneau de droite, elle ne recouvre rien. */
+:not(.as-reglages-panneau) > div > #posters { --as-reg-haut: calc(var(--as-nav-h) + 24px); }
+@media (max-width: 1279px) { :not(.as-reglages-panneau) > div > #posters { --as-reg-haut: calc(var(--as-nav-h) + 52px); } }

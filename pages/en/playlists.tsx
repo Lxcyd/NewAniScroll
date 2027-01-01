@@ -2,11 +2,12 @@ import Head from "next/head";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
-import { ChevronDownIcon, ClockIcon, GlobeAltIcon, HeartIcon, MagnifyingGlassIcon, PaintBrushIcon, SparklesIcon, TagIcon, TvIcon, XMarkIcon } from "@heroicons/react/24/outline";
+import { ChevronDownIcon, ClockIcon, GlobeAltIcon, HeartIcon, MagnifyingGlassIcon, PaintBrushIcon, SparklesIcon, TagIcon, TvIcon } from "@heroicons/react/24/outline";
 import { Navbar } from "@/components/shared/NavBar";
 import Footer from "@/components/shared/footer";
 import BoutonDensite, { useDensite, type Densite } from "@/components/shared/Densite";
 import { ColonneSommaire, PucesSommaire, useSommaire } from "@/components/shared/Sommaire";
+import ChampRecherche from "@/components/shared/ChampRecherche";
 import Tuile from "@/components/playlists/Tuile";
 import { deFamille, FAMILLES, image, playlist, type Famille } from "@/lib/playlists";
 import { regrille } from "@/lib/ui/regrille";
@@ -95,8 +96,9 @@ function Categorie({ f, ouverte, bascule, densite }: { f: Famille; ouverte: bool
 
 /**
  * LA RECHERCHE ET LA DENSITE SUIVENT LA PAGE (Luc, 01/01/2027) : des que l'en-tete passe sous la barre du haut, elles
- * glissent au-dessus du sommaire de gauche, et y restent ; en remontant, elles reviennent. C'est le MEME element qui
- * change de place : on garde ce qu'on ecrit. Sous 1280 px, pas de colonne : deux boutons entrent dans la barre de puces.
+ * s'eteignent et reapparaissent SOUS le sommaire de gauche, apres Epoques ; en remontant, l'inverse. Un fondu, aucun
+ * glissement. C'est le MEME element qui change de place : on garde ce qu'on ecrit. Sous 1280 px, pas de colonne : deux
+ * boutons entrent dans la barre de puces.
  */
 function useOutils(page: React.RefObject<HTMLElement>, place: React.RefObject<HTMLElement>, outils: React.RefObject<HTMLElement>) {
   const [ranges, setRanges] = useState(false);
@@ -104,6 +106,28 @@ function useOutils(page: React.RefObject<HTMLElement>, place: React.RefObject<HT
     let raf = 0;
     let la = false;
     let premier = true;
+    let sort: Animation | null = null;
+    /* Sous le sommaire (il leur garde la place en bas), et pousses avec lui par le pied de page (ColonneSommaire). */
+    const pose = () => {
+      const [m, o] = [page.current, outils.current];
+      const nav = m?.querySelector<HTMLElement>(".as-pl-rail");
+      if (!o || !nav) return;
+      const pied = document.querySelector("footer");
+      const trop = pied ? (parseFloat(getComputedStyle(nav).top) || 0) + nav.offsetHeight - (pied.getBoundingClientRect().top - 16) : 0;
+      o.style.setProperty("--sous", `${nav.offsetHeight - o.offsetHeight - Math.max(0, trop)}px`);
+    };
+    const passe = (o: HTMLElement) => {
+      sort?.cancel();
+      // En descendant, l'en-tete est deja cache : rien a eteindre.
+      const a = (sort = o.animate([{ opacity: 1 }, { opacity: 0 }], { duration: la ? 1 : 150, easing: "ease-in", fill: "forwards" }));
+      a.onfinish = () => {
+        flushSync(() => setRanges(la));
+        pose();
+        a.cancel();
+        // Joue aussi en animations reduites : le PC de Luc les annonce.
+        o.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: "ease-out" });
+      };
+    };
     const mesure = () => {
       raf = 0;
       const [m, p, o] = [page.current, place.current, outils.current];
@@ -112,19 +136,11 @@ function useOutils(page: React.RefObject<HTMLElement>, place: React.RefObject<HT
       const v = p.getBoundingClientRect().bottom < barre + 8;
       if (v !== la) {
         la = v;
-        const a = o.getBoundingClientRect();
-        flushSync(() => setRanges(v));
-        const b = o.getBoundingClientRect();
-        // Joue aussi en animations reduites : le PC de Luc les annonce.
-        if (!premier && Math.abs(a.left - b.left) > 4)
-          o.animate([{ transform: `translate(${a.left - b.left}px,${a.top - b.top}px)`, width: `${a.width}px` }, { transform: "none", width: `${b.width}px` }], { duration: 460, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
+        if (premier) flushSync(() => setRanges(v));
+        else passe(o);
       }
       premier = false;
-      // Le pied de page les pousse avec le sommaire, du meme nombre de pixels (ColonneSommaire).
-      const nav = m.querySelector<HTMLElement>(".as-pl-rail") ?? o;
-      const pied = document.querySelector("footer");
-      const trop = la && pied ? (parseFloat(getComputedStyle(nav).top) || 0) + nav.offsetHeight - (pied.getBoundingClientRect().top - 16) : 0;
-      o.style.setProperty("--pousse", `-${Math.max(0, trop)}px`);
+      pose();
     };
     const demande = () => {
       raf ||= requestAnimationFrame(mesure);
@@ -134,6 +150,7 @@ function useOutils(page: React.RefObject<HTMLElement>, place: React.RefObject<HT
     window.addEventListener("resize", demande);
     return () => {
       cancelAnimationFrame(raf);
+      sort?.cancel();
       window.removeEventListener("scroll", demande);
       window.removeEventListener("resize", demande);
     };
@@ -178,25 +195,7 @@ export default function Playlists() {
           <h1>{t("playlists.titre")}</h1>
           <div ref={place} className="as-pl-place">
           <div ref={outils} className="as-pl-outils">
-          <div className="as-pl-cherche" role="search">
-            <MagnifyingGlassIcon className="h-5 w-5" strokeWidth={2.2} aria-hidden />
-            <input
-              ref={champ}
-              type="search"
-              value={q}
-              onChange={(e) => ecrit(e.target.value)}
-              placeholder={t(ranges ? "playlists.chercher" : "playlists.rechercher")}
-              aria-label={t("playlists.rechercher")}
-              autoComplete="off"
-              spellCheck={false}
-              enterKeyHint="search"
-            />
-            {q && (
-              <button type="button" aria-label={t("playlists.effacer")} onClick={() => (ecrit(""), champ.current?.focus())}>
-                <XMarkIcon className="h-5 w-5" strokeWidth={2.2} aria-hidden />
-              </button>
-            )}
-          </div>
+          <ChampRecherche ref={champ} value={q} onChange={ecrit} label={t("playlists.rechercher")} placeholder={t(ranges ? "playlists.chercher" : "playlists.rechercher")} />
           {boutonDensite}
           </div>
           </div>

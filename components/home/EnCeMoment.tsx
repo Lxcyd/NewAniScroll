@@ -7,7 +7,7 @@ import { notify } from "@/lib/notifications/noticeStore";
 import { etatPush, proposePush } from "@/lib/notifications/push";
 import { useEpisodeAlert } from "@/lib/prefs/episodeAlerts";
 import Bloc from "./Bloc";
-import { Affiche, Note } from "./Cartes";
+import { Affiche } from "./Cartes";
 import { Defile, useMaintenant } from "./Rangee";
 
 /** Le meme rappel que sur la page de lecture (lib/prefs/episodeAlerts). */
@@ -39,6 +39,10 @@ function Rappel({ a }: { a: any }) {
   );
 }
 
+/* Leur etiquette le dit deja (components/shared/InfosAffiche). */
+const DATE = ["date", "prochain"] as const;
+const EPISODES = ["episodes"] as const;
+
 type Props = { tendances: any[]; aVenir: any[]; finies: any[] };
 
 /** EN CE MOMENT : ce qui marche, ce qui arrive, ce qui vient de finir. */
@@ -62,7 +66,7 @@ export default function EnCeMoment({ tendances, aVenir, finies }: Props) {
           rend: () => (
             <Defile id="tendances" n={tendances.length}>
               {tendances.slice(0, 15).map((a) => (
-                <Affiche key={a.id} a={a} sur={<Note note={a.averageScore} l={l} />} />
+                <Affiche key={a.id} a={a} />
               ))}
             </Defile>
           ),
@@ -76,7 +80,7 @@ export default function EnCeMoment({ tendances, aVenir, finies }: Props) {
           rend: () => (
             <Defile id="prochainement" n={bientot.length}>
               {bientot.map((a) => (
-                <Affiche key={a.id} a={a} className="as-avec-pied" sur={m && <em className="as-etiquette">{jourMois(a.nextAiringEpisode.airingAt * 1000, l)}</em>} pied={<Rappel a={a} />} />
+                <Affiche key={a.id} a={a} className="as-avec-pied" sans={DATE} sur={m && <em className="as-etiquette">{jourMois(a.nextAiringEpisode.airingAt * 1000, l)}</em>} pied={<Rappel a={a} />} />
               ))}
             </Defile>
           ),
@@ -88,7 +92,7 @@ export default function EnCeMoment({ tendances, aVenir, finies }: Props) {
           rend: () => (
             <Defile id="finies" n={finies.length}>
               {finies.map((a) => (
-                <Affiche key={a.id} a={a} sur={<em className="as-etiquette">{t("home.nbEpisodes", { count: a.episodes })}</em>} sous={a.duration ? t("home.dureeTotale", { duree: duree(a.episodes * a.duration, l) }) : undefined} />
+                <Affiche key={a.id} a={a} sans={EPISODES} sur={<em className="as-etiquette">{t("home.nbEpisodes", { count: a.episodes })}</em>} sous={a.duration ? t("home.dureeTotale", { duree: duree(a.episodes * a.duration, l) }) : undefined} />
               ))}
             </Defile>
           ),

@@ -126,9 +126,10 @@
   .as-so-choix .as-so-mois > button { width: 64px; }
   .as-so-choix .as-so-mois > .as-so-nom { font-size: 18px; }
 }
-/* Le tri et la densite (components/shared/Densite.tsx). */
+/* La recherche, le tri et la densite (components/shared/Densite.tsx). */
 .as-so-droite { display: flex; gap: 8px; }
-@media (max-width: 699px) { .as-so-droite { width: 100%; justify-content: space-between; } }
+.as-so-cherche { flex: none; width: 230px; background: #1c1e25; }
+@media (max-width: 699px) { .as-so-droite { flex-wrap: wrap; width: 100%; justify-content: space-between; } .as-so-cherche { width: 100%; } }
 /* Le tri : la case rose glisse d'un bouton a l'autre (`glisseCase`). */
 .as-so-tri { isolation: isolate; }
 .as-so-tri button { position: relative; }
@@ -149,10 +150,6 @@
 .as-so-vide { display: grid; align-content: center; justify-items: center; gap: 8px; min-height: 320px; text-align: center; }
 .as-so-vide h2 { font: 600 26px/1.2 Outfit, sans-serif; color: #fff; }
 .as-so-vide p { font: 17px/1.4 Karla, sans-serif; color: #b0b1bb; }
-/* Les moins connus, a la suite. */
-.as-so-autres { margin-top: 44px; }
-.as-so-autres:first-child { margin-top: 24px; }
-.as-so-autres h2 { font: 600 23px/1.2 Outfit, sans-serif; color: #fff; }
 @media (hover: hover) {
   .as-so-grille a:hover .as-so-fond { transform: scale(1.04); }
 }
@@ -165,8 +162,6 @@
 @media (min-width: 1024px) {
   .as-so-page { padding: calc(var(--as-nav-h) + 32px) var(--as-bord) 72px; }
   .as-so-page h1 { font-size: 46px; }
-  .as-so-autres:not(:first-child) { margin-top: 64px; }
-  .as-so-autres h2 { font-size: 28px; }
   .as-so-choix .as-seg button { min-height: 40px; }
 }
 /* Au telephone, deux par rangee : le logo, le personnage, et la date en petit dans le coin. */

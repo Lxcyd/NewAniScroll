@@ -11,6 +11,8 @@ import { animeHref, useClickTarget } from "@/lib/prefs/clickTarget";
 import { customListColor, listLabel, STATUS_TO_LIST } from "@/components/anime/v2/helpers";
 import { genreLabel } from "@/lib/i18n/genreLabel";
 import { blockOption, STATUS_KEYS } from "@/lib/profile/blocks";
+import InfosAffiche from "@/components/shared/InfosAffiche";
+import PastilleDiffusion from "@/components/shared/PastilleDiffusion";
 import { previewAnchor } from "@/lib/preview/anchor";
 import { useDragScroll } from "@/lib/ui/dragScroll";
 import { useEdgeFade } from "@/lib/ui/edgeFade";
@@ -33,6 +35,9 @@ import {
 import { lastAired } from "@/lib/profile/aired";
 import type { ProfileEntry } from "@/lib/profile/types";
 import { Bar, EmptyBlock, useGrowing, useRowsEntrance } from "./common";
+
+/* Ta note prend la place de la note generale. */
+const TA_NOTE = ["note"] as const;
 
 /**
  * Les widgets alimentés par la LISTE du profil.
@@ -683,6 +688,7 @@ export function FavoritesBlock({
                   ★ {e.score}
                 </span>
               ) : null}
+              {trailer ? <InfosAffiche id={e.mediaId} a={{ episodes: e.total || undefined }} sans={e.score ? TA_NOTE : undefined} /> : null}
             </div>
             {/* `w-0 min-w-full` : le titre se replie sur la largeur de l'affiche
                 au lieu d'imposer la sienne a la carte. Un pourcentage de
@@ -2543,10 +2549,10 @@ export function SeasonBlock({
             >
               {idx === 0 ? (
                 /* Pastille VERTE « en diffusion » (25/10/2026, Luc) : un point
-                   dont la LUEUR respire (`.as-airing-dot`, globals.css), repris
+                   dont la LUEUR respire (PastilleDiffusion), repris
                    du prototype AniScroll. Décalée de 6 px : le bord gauche de la
                    liste (`overflow-x: hidden`) coupait la lueur. */
-                <span className="as-airing-dot ml-1.5" />
+                <PastilleDiffusion status="RELEASING" className="ml-1.5" />
               ) : null}
               {t(idx === 0 ? "profile.blocks.season.groupAiring" : "profile.blocks.season.groupWatching")}
               {/* Le nombre de titres du groupe, juste après (26/10/2026, Luc). */}

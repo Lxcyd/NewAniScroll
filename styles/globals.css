@@ -2211,27 +2211,6 @@ button {
 
 /* ───────── AniScroll-inspired visual primitives ───────── */
 
-/* Status dot pulse (releasing green / upcoming red) */
-@keyframes pulse-green {
-  0%, 100% { box-shadow: 0 0 4px rgba(0, 230, 0, 0.5); }
-  50%      { box-shadow: 0 0 10px rgba(0, 255, 0, 1); }
-}
-@keyframes pulse-red {
-  0%, 100% { box-shadow: 0 0 4px rgba(230, 0, 0, 0.5); }
-  50%      { box-shadow: 0 0 10px rgba(255, 0, 0, 1); }
-}
-
-.as-dot-releasing {
-  background: rgb(0, 230, 0);
-  box-shadow: 0 0 8px rgba(0, 255, 0, 1);
-  animation: pulse-green 2s ease-in-out infinite;
-}
-.as-dot-upcoming {
-  background: rgb(230, 0, 0);
-  box-shadow: 0 0 8px rgba(255, 0, 0, 1);
-  animation: pulse-red 2s ease-in-out infinite;
-}
-
 /* Card entrance animation (for swipe stack + modals) */
 @keyframes card-entrance {
   from { opacity: 0; transform: translateY(18px) scale(0.98); }
@@ -3948,9 +3927,6 @@ html.as-scene-nav-hidden :is(.as-navbar, .as-tabbar) {
   pointer-events: none;
 }
 html.as-dragging .as-pattern-scroll,
-html.as-dragging .as-airing-dot::after,
-html.as-dragging .as-dot-releasing,
-html.as-dragging .as-dot-upcoming,
 html.as-dragging .as-wall-nudge-up,
 html.as-dragging .as-wall-nudge-down,
 html.as-dragging .as-wall-nudge-alt,
@@ -6221,44 +6197,6 @@ body.as-sticky-page { overflow-x: clip; }
     font-size: 15px;
   }
 }
-/* La pastille « En diffusion » : un point fixe dont la lueur respire, de 4 à
-   8 px en 2 s — l'animation du `.status-dot.releasing` du prototype AniScroll
-   (s00295653.github.io/AniScroll, info.css), demandée par Luc le 25/10/2026,
-   dans le vert du bloc (AIRING_GREEN, ListBlocks.tsx). */
-/* LA LUEUR RESPIRE PAR SON OPACITÉ (25/10/2026) : animer le `box-shadow`
-   repeignait la pastille à chaque image, sous des cartes floutées dont le flou
-   se refaisait alors lui aussi. La petite lueur est fixe ; la grande, sur un
-   `::after`, apparaît et s'éteint — le compositeur s'en charge seul. Même
-   rendu : 4 px à 0,5 au creux, 8 px à 1 au sommet. */
-.as-airing-dot {
-  position: relative;
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  background: #4ade80;
-  box-shadow: 0 0 4px rgba(74, 222, 128, 0.5);
-}
-.as-airing-dot::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  box-shadow: 0 0 8px rgba(74, 222, 128, 1);
-  opacity: 0;
-  animation: as-airing-pulse 2s ease-in-out infinite;
-}
-@keyframes as-airing-pulse {
-  0%,
-  100% {
-    opacity: 0;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-
 /* Petites cartes (réglage `cardSize`) : une taille fixe, quelle que soit la
    carte du widget — c'est le but, en voir plus. Placé APRÈS les paliers et plus
    spécifique qu'eux, donc il l'emporte toujours. */
@@ -6722,25 +6660,9 @@ body.as-sticky-page { overflow-x: clip; }
 /* Le champ d'un filtre posé prend la couleur du statut / de la liste. */
 .as-list-field.is-tinted { color: var(--c); border-color: color-mix(in srgb, var(--c) 50%, transparent); }
 .as-list-field.is-tinted:hover { border-color: color-mix(in srgb, var(--c) 75%, transparent); }
-/* LA PASTILLE DE STATUT LUMINEUSE — menus Statut / Listes, titres de la vue
-   Grille. La recette de `.as-airing-dot` : un petit halo FIXE sur la pastille,
-   et le grand halo sur un `::after` dont seule l'OPACITÉ respire (2 s), que le
-   compositeur anime seul. Animer le `box-shadow` repeignait la pastille à
-   chaque image sous les cartes floutées (08/11, Luc : « les glow ne sont pas
-   bons »). La couleur arrive par `--c`. Hors de prefers-reduced-motion : rien
-   ne bouge, et le Chrome de Luc répond `reduce` (mémoire poste-reduced-motion). */
-.as-glow-dot {
-  position: relative; display: inline-block; flex-shrink: 0;
-  width: 7px; height: 7px; border-radius: 50%;
-  background: var(--c, #fff);
-  box-shadow: 0 0 4px color-mix(in srgb, var(--c, #fff) 55%, transparent);
-}
-.as-glow-dot::after {
-  content: ""; position: absolute; inset: 0; border-radius: 50%;
-  box-shadow: 0 0 7px var(--c, #fff);
-  opacity: 0;
-  animation: as-airing-pulse 2s ease-in-out infinite;
-}
+/* LA PASTILLE D'UNE LISTE — menus Statut / Listes, titres de la vue Grille. Fixe, sans lueur : une
+   pastille qui brille veut dire « diffusion » (styles/affiches.css ; Luc, 01/01/2027). Couleur : `--c`. */
+.as-glow-dot { display: inline-block; flex-shrink: 0; width: 7px; height: 7px; border-radius: 50%; background: var(--c, #fff); }
 /* Le titre qui passe au rose au survol garde son épaisseur (20/11, Luc) : le
    même 600, moins lumineux que le blanc, se lit plus maigre sur fond sombre.
    Un trait de contour compense sans élargir le texte (pas de saut de la
@@ -6972,8 +6894,8 @@ body.as-sticky-page { overflow-x: clip; }
 .as-lm-grip.is-off { cursor: default; }
 .as-lm-swatch { position: relative; width: 22px; height: 22px; border-radius: 50%; flex: none; display: grid; place-items: center; transition: transform .15s, background-color .15s; }
 /* La pastille des statuts du profil (as-glow-dot), en plus grand : un rond
-   de la couleur, et son halo. La zone cliquable garde 22 px. */
-.as-lm-swatch::before { content: ""; width: 11px; height: 11px; border-radius: 50%; background: var(--c, #fff); box-shadow: 0 0 8px color-mix(in srgb, var(--c, #fff) 70%, transparent); }
+   de la couleur. La zone cliquable garde 22 px. */
+.as-lm-swatch::before { content: ""; width: 11px; height: 11px; border-radius: 50%; background: var(--c, #fff); }
 /* Survol : le rond grossit un peu, rien d'autre — plus de disque gris
    derrière (20/11/2026, Luc). */
 .as-lm-swatch::before { transition: transform .18s cubic-bezier(.22,1,.36,1); }

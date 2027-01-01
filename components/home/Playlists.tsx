@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import Tuile from "@/components/playlists/Tuile";
 import { deFamille, FAMILLES, type AnimePlaylist, type Famille } from "@/lib/playlists";
 import Bloc from "./Bloc";
-import { Affiche, Note } from "./Cartes";
+import { Affiche } from "./Cartes";
 import Rangee, { Defile, useImages } from "./Rangee";
 
 function Tuiles({ f }: { f: Famille }) {
@@ -35,7 +35,7 @@ export function Affiches({ id, titre, lien, l }: { id: string; titre: string; li
   return (
     <Rangee id={id} titre={titre} lien={lien} texteLien={t("home.toutVoir")} n={l.length}>
       {l.map((a) => (
-        <Affiche key={a.id} a={a} sur={<Note note={a.note} l={i18n.language} />} />
+        <Affiche key={a.id} a={a} />
       ))}
     </Rangee>
   );

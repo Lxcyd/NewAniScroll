@@ -6,6 +6,10 @@ const Q = `query($ids:[Int]){Page(perPage:50){media(id_in:$ids){id averageScore 
 relations{edges{relationType node{type averageScore}}}}}}`;
 const TOUTES: Sortie[] = [...SORTIES, ...(AUTRES as Omit<Sortie, "moins">[]).map((s) => ({ ...s, moins: true as const }))];
 
+/** Les vrais inconnus ne se montrent pas (Luc, 01/01/2027, « Fanren Xiu Xian Zhuan Movie », 240 personnes) : il faut
+    etre dans la liste d'au moins 500 personnes sur AniList. Relu chaque jour : un titre qui perce arrive tout seul. */
+const CONNU = 500;
+
 const note = (m: any): number | null =>
   m.averageScore ?? m.relations?.edges?.find((e: any) => e.relationType === "PREQUEL" && e.node?.type === "ANIME" && e.node.averageScore)?.node.averageScore ?? null;
 
@@ -31,5 +35,5 @@ export async function aJour(): Promise<{ l: Sortie[]; frais: boolean }> {
     if (m.status === "CANCELLED" || (d.year && d.year !== ANNEE)) return [];
     return { ...s, an: d.year ?? null, mois: (d.year && d.month) || null, jour: (d.year && d.day) || null, pop: m.popularity ?? s.pop, note: note(m) ?? s.note };
   });
-  return { l, frais };
+  return { l: l.filter((s) => !s.moins || s.pop >= CONNU), frais };
 }

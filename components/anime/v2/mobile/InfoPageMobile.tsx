@@ -55,6 +55,7 @@ import {
 } from "../lazyTabs";
 import QueueButton from "../QueueButton";
 import dynamic from "next/dynamic";
+import InfosAffiche from "@/components/shared/InfosAffiche";
 import { previewAnchor } from "@/lib/preview/anchor";
 /* Le graphe (et dagre) dans son propre chunk : il ne dessine rien avant le
    montage, inutile de le mettre dans le premier chargement de la page. */
@@ -1581,9 +1582,6 @@ function MRecs({ info }: { info: AniListInfoTypes }) {
         {recs.map((r: any) => {
           const t = pickTitle(r.title, titlePref) || "Untitled";
           const cover = coverUrl(r.coverImage, "card");
-          const score = typeof r.averageScore === "number"
-            ? (r.averageScore / 10).toFixed(1)
-            : null;
           return (
             <Link
               key={r.id}
@@ -1624,6 +1622,7 @@ function MRecs({ info }: { info: AniListInfoTypes }) {
                     }}
                   />
                 )}
+                <InfosAffiche id={r.id} a={r} />
               </div>
               <div
                 style={{
@@ -1647,22 +1646,6 @@ function MRecs({ info }: { info: AniListInfoTypes }) {
                 }}
               >
                 {r.seasonYear && <span>{r.seasonYear}</span>}
-                {r.seasonYear && score && (
-                  <span
-                    style={{
-                      width: 2,
-                      height: 2,
-                      borderRadius: 1,
-                      background: "var(--txt-3)",
-                    }}
-                  />
-                )}
-                {score && (
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: 2 }}>
-                    <Star fill="var(--gold)" size={8} />
-                    {score}
-                  </span>
-                )}
               </div>
             </Link>
           );

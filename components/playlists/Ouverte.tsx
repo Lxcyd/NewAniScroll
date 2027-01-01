@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { ChevronDownIcon } from "@heroicons/react/24/outline";
 import { Navbar } from "@/components/shared/NavBar";
 import Footer from "@/components/shared/footer";
-import { Affiche, Note } from "@/components/home/Cartes";
+import { Affiche } from "@/components/home/Cartes";
 import { deFamille, image, langue, type AnimePlaylist, type Playlist } from "@/lib/playlists";
 import { enVol, ferme, pose, quitte } from "@/lib/playlists/envol";
 import { aUneSuite, depart, epuise, suite, type Curseur, type Tri } from "@/lib/playlists/suite";
@@ -191,7 +191,7 @@ export default function Ouverte({ p, animes }: { p: Playlist; animes: AnimePlayl
         {/* `key` : un nouveau tri repasse les affiches en cascade. */}
         <div className="as-pl-grille" key={tri} data-trie={tri !== tris[0] || undefined} data-charge={!!voulu || undefined} aria-busy={!!voulu}>
           {liste.map((a, i) => (
-            <Affiche key={a.id} a={a} className={`as-pl-carte${i >= n ? " as-pl-neuve" : ""}`} style={{ ["--i" as any]: Math.min(i >= n ? i - n : i, 24) }} sur={<Note note={a.note} l={i18n.language} />} sous={a.annee} />
+            <Affiche key={a.id} a={a} className={`as-pl-carte${i >= n ? " as-pl-neuve" : ""}`} style={{ ["--i" as any]: Math.min(i >= n ? i - n : i, 24) }} sous={a.annee} />
           ))}
         </div>
         {aUneSuite(p) && !epuise(curseur) && !voulu && (

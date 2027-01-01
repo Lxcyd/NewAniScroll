@@ -3151,8 +3151,7 @@ body[data-fiche-tabs] {
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
   }
-  html[data-tire-barre] :is(.as-pattern-scroll, .as-airing-dot, .as-dot-releasing, .as-dot-upcoming, .as-wall-nudge-up, .as-wall-nudge-down, .as-wall-nudge-alt, .as-nudge),
-  html[data-tire-barre] .as-airing-dot::after {
+  html[data-tire-barre] :is(.as-pattern-scroll, .as-wall-nudge-up, .as-wall-nudge-down, .as-wall-nudge-alt, .as-nudge) {
     animation-play-state: paused;
   }
 }

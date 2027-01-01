@@ -34,8 +34,8 @@ dit("trois crans", JSON.stringify(vu) === JSON.stringify(att), vu.join(" "));
 await ev(`${B}.click()`); await dors(800);
 await ev(`scrollTo({ top: 1700, behavior: "instant" })`); await dors(90); await photo("pl-glisse"); await dors(900); await photo("pl-bas");
 if (large) {
-  const o = await ev(`(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(), a = r(".as-pl-outils"), b = r(".as-pl-rail button"), c = r(".as-pl-bloc"); return [a.left, a.right, a.top, a.bottom, b.top, c.left].map(Math.round) })()`);
-  dit("recherche et bouton au-dessus du sommaire, a gauche des tuiles", o[1] <= o[5] && o[3] <= o[4] && o[2] > 0 && o[2] < 120, JSON.stringify(o));
+  const o = await ev(`(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(), a = r(".as-pl-outils"), b = document.querySelector(".as-pl-rail button:last-child").getBoundingClientRect(), c = r(".as-pl-bloc"); return [a.left, a.right, a.top, a.bottom, b.bottom, c.left].map(Math.round) })()`);
+  dit("recherche et bouton sous Epoques, a gauche des tuiles", o[1] <= o[5] && o[2] >= o[4] && o[2] - o[4] < 40, JSON.stringify(o));
 } else dit("deux boutons dans les puces", await ev(`document.querySelectorAll(".as-pl-puces-outils button").length === 2`));
 // Ce qu'on regarde reste a sa hauteur.
 const H = (c) => `Math.round(document.querySelector('[data-playlist="${c}"]').getBoundingClientRect().top)`;

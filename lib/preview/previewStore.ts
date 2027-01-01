@@ -18,6 +18,8 @@ export type PreviewTitle = {
   userPreferred?: string | null;
 };
 
+export type PreviewDate = { year: number | null; month: number | null; day: number | null };
+
 export type PreviewData = {
   id: number;
   title: PreviewTitle | null;
@@ -38,11 +40,30 @@ export type PreviewData = {
   genres: string[];
   studios: string[];
   ratingRank: number | null;
-  nextAiringEpisode: { episode: number | null; timeUntilAiring: number | null } | null;
+  /** `airingAt` et les trois champs qui suivent (01/01/2027) manquent a une reponse gardee au bord
+      avant eux : vingt-quatre heures, pas de `v` a changer pour si peu. */
+  nextAiringEpisode: { episode: number | null; timeUntilAiring: number | null; airingAt?: number | null } | null;
+  startDate?: PreviewDate | null;
+  endDate?: PreviewDate | null;
+  idMal?: number | null;
   trailer: { id: string } | null;
 };
 
 const cache = new Map<number, PreviewData | null>();
+/** Les affiches qui attendent un apercu pour leurs infos (components/shared/InfosAffiche). */
+const ecoutes = new Map<number, Set<() => void>>();
+function garde(id: number, d: PreviewData | null): void {
+  cache.set(id, d);
+  ecoutes.get(id)?.forEach((cb) => cb());
+}
+export function onPreview(id: number, cb: () => void): () => void {
+  const l = ecoutes.get(id) ?? new Set();
+  ecoutes.set(id, l.add(cb));
+  return () => {
+    l.delete(cb);
+    if (!l.size && ecoutes.get(id) === l) ecoutes.delete(id);
+  };
+}
 const inFlight = new Map<number, Promise<PreviewData | null>>();
 /** URLs already handed to the browser — a second Image() would be wasted work. */
 const warmed = new Set<string>();
@@ -132,11 +153,11 @@ function chargePreview(id: number): Promise<PreviewData | null> {
       if (!res.ok) {
         // 404 is a real answer (cache it); a 5xx is not — leave the slot empty
         // so the next hover retries instead of showing an empty card forever.
-        if (res.status === 404) cache.set(id, null);
+        if (res.status === 404) garde(id, null);
         return null;
       }
       const json = (await res.json()) as PreviewData;
-      cache.set(id, json);
+      garde(id, json);
       announceTrailer(json.trailer?.id);
       return json;
     } catch {

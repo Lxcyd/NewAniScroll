@@ -694,6 +694,31 @@
         "vfPas": "Pas encore de VF",
         "vfLa": "La VF arrive"
       }
+    },
+    "affiches": {
+      "title": "Affiches",
+      "desc": "Choisis ce qui s'affiche sur les affiches des animes.",
+      "montrer": "Montrer l'affiche comme un anime",
+      "etats": {
+        "enCours": "En cours",
+        "aVenir": "À venir",
+        "termine": "Terminé"
+      },
+      "pastille": "Pastille de diffusion",
+      "pastilleDesc": "Verte : en cours. Rouge : pas encore sorti.",
+      "note": "Note",
+      "noteDesc": "La note moyenne, sur 10.",
+      "nouveau": "Nouveau",
+      "nouveauDesc": "Un épisode est sorti il y a moins de 48 h.",
+      "prochain": "Prochain épisode",
+      "prochainDesc": "Son numéro, et dans combien de temps.",
+      "date": "Date de sortie",
+      "dateDesc": "Pour ceux qui ne sont pas encore sortis.",
+      "episodes": "Nombre d'épisodes",
+      "episodesDesc": "Le total de la saison, ou « Film ».",
+      "vf": "VF disponible",
+      "vfDesc": "Quand une version française existe.",
+      "remettre": "Remettre comme au début"
     }
   },
   "home": {
@@ -3696,7 +3721,12 @@
     "title": "Tu es hors ligne :\\",
     "retry": "Réessayer"
   },
-  "erreurPage": {"serveur": "Le serveur a rencontré une erreur ({{code}}).", "page": "La page a rencontré une erreur.", "accueil": "Retour à l’accueil", "titre": "Erreur"},
+  "erreurPage": {
+    "serveur": "Le serveur a rencontré une erreur ({{code}}).",
+    "page": "La page a rencontré une erreur.",
+    "accueil": "Retour à l’accueil",
+    "titre": "Erreur"
+  },
   "notFound": {
     "pageTitle": "Page introuvable",
     "title": "Oups ! Page introuvable",
@@ -3713,7 +3743,10 @@
     "mois": "Mois",
     "sansMois": "Mois inconnu",
     "sansDate": "Sans date",
-    "tri": { "date": "Date de sortie", "note": "Note" },
+    "tri": {
+      "date": "Date de sortie",
+      "note": "Note"
+    },
     "noteSous": "Ils ne sont pas encore sortis : c'est la note de la saison d'avant.",
     "avant": "Mois d'avant",
     "apres": "Mois d'après",
@@ -3721,10 +3754,6 @@
     "vide": "Rien de prévu pour l'instant",
     "videSous": "Aucun anime n'est encore annoncé pour {{mois}}.",
     "montrer": "Montrer",
-    "moinsTitre_one": "{{count}} anime moins connu",
-    "moinsTitre_other": "{{count}} animes moins connus",
-    "autres_one": "Et un autre, moins connu",
-    "autres_other": "Et {{count}} autres, moins connus",
     "quoi": {
       "saison": "Saison {{n}}",
       "suite": "Saison {{n}} (suite)",
@@ -3739,7 +3768,9 @@
       "etapes": "Étapes 4 à 6",
       "arc": "Arc Assassins",
       "autre": "Suite"
-    }
+    },
+    "chercher": "Chercher une sortie",
+    "aucune": "Aucune sortie pour « {{q}} »"
   },
   "densite": {
     "1": "Grandes images",
@@ -3780,5 +3811,13 @@
       "plateformes": "Plateformes",
       "epoques": "Époques"
     }
+  },
+  "affiche": {
+    "enCours": "En cours de diffusion",
+    "aVenir": "Pas encore sorti",
+    "nouveau": "Nouveau",
+    "prochain": "Ép. {{ep}} dans {{temps}}",
+    "film": "Film",
+    "vf": "VF"
   }
 }

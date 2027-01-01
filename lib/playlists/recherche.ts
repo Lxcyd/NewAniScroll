@@ -1,13 +1,5 @@
+import { nu } from "@/lib/utils/nu";
 import { PLAYLISTS, type Famille, type Playlist } from ".";
-
-/** Sans accents, majuscules ni ponctuation : « science fiction » trouve « Science-fiction ». */
-const nu = (s: string) =>
-  s
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
 
 /**
  * CHERCHER UNE PLAYLIST : son nom (dans les deux langues) d'abord, puis sa categorie, puis sa phrase,

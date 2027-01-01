@@ -17,6 +17,7 @@ import { Fragment, useEffect, useState } from "react";
 import Skeleton from "react-loading-skeleton";
 import { useTranslation } from "react-i18next";
 
+import InfosAffiche from "@/components/shared/InfosAffiche";
 import Footer from "@/components/shared/footer";
 import MobileNav from "@/components/shared/MobileNav";
 import { useInfiniteScroll } from "@/lib/hooks/useInfiniteScroll";
@@ -111,6 +112,7 @@ export default function CatalogGrid({
                 className="p-2"
                 title={pickTitle(i.title, titlePref)}
               >
+                <span className="relative block overflow-hidden rounded scale-100 transition-transform duration-200 ease-out hover:scale-105">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   loading="lazy"
@@ -120,8 +122,10 @@ export default function CatalogGrid({
                   alt={pickTitle(i.title, titlePref)}
                   width={500}
                   height={500}
-                  className="w-[140px] h-[190px] lg:w-[170px] lg:h-[230px] object-cover rounded hover:scale-105 scale-100 transition-transform duration-200 ease-out"
+                  className="w-[140px] h-[190px] lg:w-[170px] lg:h-[230px] object-cover"
                 />
+                <InfosAffiche id={i.id} a={i} />
+                </span>
               </Link>
               <Link
                 href={animeHref(i.id, clickTarget)}
@@ -129,11 +133,6 @@ export default function CatalogGrid({
                 title={pickTitle(i.title, titlePref)}
               >
                 <h1 className="font-karla font-bold xl:text-base text-[15px] line-clamp-2">
-                  {i.status === "RELEASING" ? (
-                    <span className="dots bg-green-500" />
-                  ) : i.status === "NOT_YET_RELEASED" ? (
-                    <span className="dots bg-red-500" />
-                  ) : null}
                   {pickTitle(i.title, titlePref)}
                 </h1>
               </Link>

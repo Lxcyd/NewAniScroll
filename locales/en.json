@@ -694,6 +694,31 @@
         "vfPas": "No French dub yet",
         "vfLa": "The dub arrives"
       }
+    },
+    "affiches": {
+      "title": "Posters",
+      "desc": "Choose what shows on anime posters.",
+      "montrer": "Show the poster as an anime that is",
+      "etats": {
+        "enCours": "Airing",
+        "aVenir": "Upcoming",
+        "termine": "Finished"
+      },
+      "pastille": "Airing dot",
+      "pastilleDesc": "Green: airing. Red: not yet released.",
+      "note": "Score",
+      "noteDesc": "The average score, out of 10.",
+      "nouveau": "New",
+      "nouveauDesc": "An episode came out less than 48 hours ago.",
+      "prochain": "Next episode",
+      "prochainDesc": "Its number, and how long until it airs.",
+      "date": "Release date",
+      "dateDesc": "For anime that are not out yet.",
+      "episodes": "Episode count",
+      "episodesDesc": "The season's total, or “Movie”.",
+      "vf": "French dub available",
+      "vfDesc": "When a French version exists.",
+      "remettre": "Reset to default"
     }
   },
   "home": {
@@ -3696,7 +3721,12 @@
     "title": "You are Offline :\\",
     "retry": "Retry"
   },
-  "erreurPage": {"serveur": "The server ran into an error ({{code}}).", "page": "The page ran into an error.", "accueil": "Back to home", "titre": "Error"},
+  "erreurPage": {
+    "serveur": "The server ran into an error ({{code}}).",
+    "page": "The page ran into an error.",
+    "accueil": "Back to home",
+    "titre": "Error"
+  },
   "notFound": {
     "pageTitle": "Page not found",
     "title": "Oops! Page not found",
@@ -3713,7 +3743,10 @@
     "mois": "Month",
     "sansMois": "Month unknown",
     "sansDate": "No date yet",
-    "tri": { "date": "Release date", "note": "Score" },
+    "tri": {
+      "date": "Release date",
+      "note": "Score"
+    },
     "noteSous": "They are not out yet: this is the score of the previous season.",
     "avant": "Previous month",
     "apres": "Next month",
@@ -3721,10 +3754,6 @@
     "vide": "Nothing planned for now",
     "videSous": "No anime has been announced for {{mois}} yet.",
     "montrer": "Show",
-    "moinsTitre_one": "{{count}} lesser-known anime",
-    "moinsTitre_other": "{{count}} lesser-known anime",
-    "autres_one": "And one more, less known",
-    "autres_other": "And {{count}} more, less known",
     "quoi": {
       "saison": "Season {{n}}",
       "suite": "Season {{n}} (cont.)",
@@ -3739,7 +3768,9 @@
       "etapes": "Stages 4 to 6",
       "arc": "Assassins Arc",
       "autre": "Sequel"
-    }
+    },
+    "chercher": "Search releases",
+    "aucune": "No release matches “{{q}}”"
   },
   "densite": {
     "1": "Large images",
@@ -3780,5 +3811,13 @@
       "plateformes": "Platforms",
       "epoques": "Eras"
     }
+  },
+  "affiche": {
+    "enCours": "Currently airing",
+    "aVenir": "Not yet released",
+    "nouveau": "New",
+    "prochain": "Ep. {{ep}} in {{temps}}",
+    "film": "Movie",
+    "vf": "French dub"
   }
 }

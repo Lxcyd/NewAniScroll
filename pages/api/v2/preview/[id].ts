@@ -177,8 +177,13 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       ? {
           episode: media.nextAiringEpisode.episode ?? null,
           timeUntilAiring: media.nextAiringEpisode.timeUntilAiring ?? null,
+          airingAt: media.nextAiringEpisode.airingAt ?? null,
         }
       : null,
+    // Les infos sur les affiches (components/shared/InfosAffiche).
+    startDate: media.startDate ?? null,
+    endDate: media.endDate ?? null,
+    idMal: media.idMal ?? null,
     trailer,
   });
 }
