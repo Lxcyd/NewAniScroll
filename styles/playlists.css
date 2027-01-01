@@ -249,7 +249,7 @@ html[data-dock-moyen] body:has(.as-pl-puces) { overflow-x: clip; overflow-y: vis
 .as-pl-ban:focus-visible > .as-pl-ban-action { background: #fff; color: #0c0d10; }
 .as-pl-toutes .as-tuiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 /* Reduite : quatre tuiles, trois sur tablette ; une ligne pleine (deux au telephone). */
-.as-pl-toutes [data-pliee] .as-tuile:nth-child(n + 5) { display: none; }
+.as-pl-toutes [data-pliee]:not([data-replie]) .as-tuile:nth-child(n + 5) { display: none; }
 .as-pl-rien { padding: 72px 10px; text-align: center; font: 17px/1.4 Karla, sans-serif; color: #b0b1bb; }
 @media (min-width: 640px) {
   .as-pl-toutes .as-tuiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
@@ -270,7 +270,7 @@ html[data-dock-moyen] body:has(.as-pl-puces) { overflow-x: clip; overflow-y: vis
   .as-pl-ban-action { right: 18px; bottom: 18px; padding: 0 14px 0 18px; }
 }
 @media (min-width: 640px) and (max-width: 1023px) {
-  .as-pl-toutes [data-pliee] .as-tuile:nth-child(4) { display: none; }
+  .as-pl-toutes [data-pliee]:not([data-replie]) .as-tuile:nth-child(4) { display: none; }
   /* Peu de place a droite de « Plateformes » : trois logos lisibles plutot que cinq minuscules. */
   .as-pl-logos > span > span:nth-child(n + 4) { display: none !important; }
   .as-pl-logos > span > span:nth-child(3) { margin-right: -40px; padding-right: 40px; }

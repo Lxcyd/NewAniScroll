@@ -5792,6 +5792,108 @@
 }
 },
 {
+"cle": "deux",
+"slug": "date-night",
+"famille": "envies",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "À deux",
+"en": "Date night"
+},
+"phrase": {
+"fr": "Pour une soirée blottis l’un contre l’autre.",
+"en": "For a night under the same blanket."
+},
+"titre": {
+"fr": [
+"n/deux.svg",
+2.545,
+52.51,
+3.72,
+-19.53
+],
+"en": [
+"n/deux.en.svg",
+3.178,
+58.68,
+-2.99,
+5.05
+]
+},
+"v": "10dbe1"
+},
+{
+"cle": "ensemble",
+"slug": "family-night",
+"famille": "envies",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "En famille",
+"en": "Family night"
+},
+"phrase": {
+"fr": "Les petits comprennent, les grands ne s’ennuient pas.",
+"en": "Kids follow, grown-ups never get bored."
+},
+"titre": {
+"fr": [
+"n/ensemble.svg",
+4.759,
+71.81,
+-0.01,
+-5.48
+],
+"en": [
+"n/ensemble.en.svg",
+4.561,
+70.3,
+-0.11,
+4.89
+]
+},
+"v": "a3b52a"
+},
+{
+"cle": "nuit",
+"slug": "all-nighter",
+"famille": "envies",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Nuit blanche",
+"en": "All-nighter"
+},
+"phrase": {
+"fr": "Encore un épisode. Promis, c’est le dernier.",
+"en": "One more episode. The last one, promise."
+},
+"titre": {
+"fr": [
+"n/nuit.svg",
+7.309,
+82.8,
+1.38,
+-8.12
+],
+"en": [
+"n/nuit.en.svg",
+1.637,
+54.01,
+3.28,
+-7.67
+]
+},
+"v": "50594a"
+},
+{
 "cle": "rire",
 "slug": "for-a-laugh",
 "famille": "envies",
@@ -5856,6 +5958,210 @@
 -2.06
 ]
 }
+},
+{
+"cle": "boost",
+"slug": "get-pumped",
+"famille": "envies",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Coup de boost",
+"en": "Get pumped"
+},
+"phrase": {
+"fr": "Tu voudras t’y mettre dès demain.",
+"en": "You’ll want to start tomorrow."
+},
+"titre": {
+"fr": [
+"n/boost.svg",
+7.252,
+82.8,
+0.32,
+0.3
+],
+"en": [
+"n/boost.en.svg",
+6.325,
+82.78,
+-0.84,
+-0.5
+]
+},
+"v": "5870ba"
+},
+{
+"cle": "detente",
+"slug": "unwind",
+"famille": "envies",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Pour souffler",
+"en": "Unwind"
+},
+"phrase": {
+"fr": "Rien ne presse, personne ne crie.",
+"en": "No rush, no shouting."
+},
+"titre": {
+"fr": [
+"n/detente.svg",
+2.124,
+61.53,
+1.82,
+-11.06
+],
+"en": [
+"n/detente.en.svg",
+4.577,
+70.42,
+-0.7,
+-7.33
+]
+},
+"v": "8d3410"
+},
+{
+"cle": "beau",
+"slug": "eye-candy",
+"famille": "envies",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Plein les yeux",
+"en": "Eye candy"
+},
+"phrase": {
+"fr": "Chaque plan mérite une pause.",
+"en": "Every frame deserves a pause."
+},
+"titre": {
+"fr": [
+"n/beau.svg",
+5.864,
+79.71,
+4.1,
+1.36
+],
+"en": [
+"n/beau.en.svg",
+4.384,
+68.92,
+-1.09,
+-1.34
+]
+},
+"v": "ff508c"
+},
+{
+"cle": "twist",
+"slug": "plot-twists",
+"famille": "envies",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Retournements",
+"en": "Plot twists"
+},
+"phrase": {
+"fr": "Ne lis rien avant de commencer.",
+"en": "Read nothing before you start."
+},
+"titre": {
+"fr": [
+"n/twist.svg",
+7.916,
+82.8,
+2.64,
+-11.97
+],
+"en": [
+"n/twist.en.svg",
+5.144,
+74.65,
+3.09,
+-7.38
+]
+},
+"v": "a4479f"
+},
+{
+"cle": "saga",
+"slug": "epic-sagas",
+"famille": "envies",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Grandes sagas",
+"en": "Epic sagas"
+},
+"phrase": {
+"fr": "De quoi tenir tout l’hiver.",
+"en": "Enough to last all winter."
+},
+"titre": {
+"fr": [
+"n/saga.svg",
+6.776,
+82.8,
+-0.24,
+-0.07
+],
+"en": [
+"n/saga.en.svg",
+4.871,
+72.65,
+0.07,
+-1.02
+]
+},
+"v": "52655b"
+},
+{
+"cle": "dix",
+"slug": "bite-sized",
+"famille": "envies",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Épisodes courts",
+"en": "Bite-sized"
+},
+"phrase": {
+"fr": "Un quart d’heure au plus, même en retard.",
+"en": "Fifteen minutes at most, even when you’re late."
+},
+"titre": {
+"fr": [
+"n/dix.svg",
+5.818,
+79.39,
+3.92,
+-5.86
+],
+"en": [
+"n/dix.en.svg",
+1.232,
+45.06,
+3.38,
+-4.78
+]
+},
+"v": "84b772"
 },
 {
 "cle": "pepites",

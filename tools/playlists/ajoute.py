@@ -2,13 +2,13 @@
 
     <venv>/bin/python tools/playlists/ajoute.py <dossier de cache> [cle ...]
 
-Tout est decrit dans univers.json et themes.json : image, recadrage, logo, animes. Il faut numpy, Pillow et rsvg-convert.
+Tout est decrit dans univers.json, themes.json et envies.json : image, recadrage, logo, animes. Il faut numpy, Pillow et rsvg-convert.
 Relancable : une playlist deja la est refaite a sa place. Apres fabrique.py, qui repart de zero, le relancer.
 
   image   adresse d'origine ; « zone » [x, y, taille], en part de l'image, sort le visage de sous le logo
   logo    adresse d'un PNG ou SVG, ou {fr, en} ; « garde » : rectangles du logo a conserver, en part de sa taille
           « clair » : logo noir passe en negatif, illisible sinon sous le voile
-  police  a la place du logo (themes) : le nom est dessine avec cette police de Google Fonts, cf. titres.py
+  police  a la place du logo (themes, envies) : le nom est dessine avec cette police de Google Fonts, cf. titres.py
   animes  dans l'ordre de sortie ; pour un theme, les plus parlants d'abord
 """
 import hashlib, io, json, math, os, subprocess, sys, time, urllib.request
@@ -83,7 +83,7 @@ def anilist(ids):
     assert set(R) == {str(i) for i in ids}, "AniList ne connait pas tous ces animes"
     return R
 
-P = [p for p in [*json.load(open(f"{ICI}/univers.json")), *json.load(open(f"{ICI}/themes.json"))] if not SEULES or p["cle"] in SEULES]
+P = [p for p in [*json.load(open(f"{ICI}/univers.json")), *json.load(open(f"{ICI}/themes.json")), *json.load(open(f"{ICI}/envies.json"))] if not SEULES or p["cle"] in SEULES]
 with ThreadPoolExecutor(8) as e: N = list(e.map(une, P))
 A = anilist(sorted({i for p in P for i in p["animes"]}))
 cat = json.load(open(f"{LIB}/catalogue.json")); cont = json.load(open(f"{LIB}/contenu.json"))

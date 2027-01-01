@@ -1,5 +1,6 @@
 import Head from "next/head";
 import { useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { ChevronDownIcon, ClockIcon, GlobeAltIcon, HeartIcon, MagnifyingGlassIcon, PaintBrushIcon, SparklesIcon, TagIcon, TvIcon, XMarkIcon } from "@heroicons/react/24/outline";
 import { Navbar } from "@/components/shared/NavBar";
@@ -7,27 +8,27 @@ import Footer from "@/components/shared/footer";
 import { ColonneSommaire, PucesSommaire, useSommaire } from "@/components/shared/Sommaire";
 import Tuile from "@/components/playlists/Tuile";
 import { deFamille, FAMILLES, image, playlist, type Famille } from "@/lib/playlists";
+import { glisse } from "@/lib/ui/repli";
 import { useColle } from "@/lib/mobile/useColle";
 import { cherche } from "@/lib/playlists/recherche";
 
 /** Retenu dans l'onglet : en revenant d'une playlist, sa tuile est la et l'image y retourne (envol.ts). */
 const memoire = { q: "", reduites: [] as Famille[] };
 
-/** Une bande : une image de tuile (sa cle), une image a part (`b/...`), ou un logo sur la couleur du service. */
+/** Une bande : une image de tuile (sa cle), ou un logo sur la couleur du service. */
 type Bande = string | { logo: string; fond: string };
 const logo = (cle: string, fond: string): Bande => ({ logo: cle, fond });
 
-/** Les bandes de chaque section : jamais les images des tuiles juste en dessous (Luc, 01/01/2027).
-    Au telephone, seulement les quatre premieres. */
+/** Les bandes de chaque section : des images de ses tuiles (Luc, 01/01/2027 : « remets les anciennes »), et de vrais logos
+    pour Plateformes. Au telephone, seulement les quatre premieres. */
 const BANNIERES: Record<Famille, Bande[]> = {
-  genres: ["jjk", "kaguya", "konosuba", "tokyoghoul", "haikyu", "oshinoko", "geass"],
-  envies: ["spy", "frieren", "mob", "comix", "onepiece", "steinsgate", "assclass"],
-  themes: ["kenshin", "fairytail", "psychopass", "foodwars", "hellsparadise", "gundam", "abyss"],
-  // Du crayon a la couleur : le metier des studios.
-  studios: ["b/hxh-crayon", "demonslayer", "b/naruto-crayon", "jjk", "b/mha-crayon", "vinland", "b/kaguya-crayon"],
-  univers: ["sailormoon", "pokemon", "eva", "bluelock", "inuyasha", "yugioh", "bleach"],
+  genres: ["action", "romance", "scifi", "comedie", "horreur", "sport", "drame"],
+  envies: ["rire", "pleurer", "film", "debuter", "court", "pepites", "incont"],
+  themes: ["isekai", "samourai", "pirate", "espace", "cyber", "ninja", "cuisine"],
+  studios: ["ghibli", "mappa", "ufotable", "kyoani", "bones", "madhouse", "trigger"],
+  univers: ["onepiece", "naruto", "dragonball", "demonslayer", "jjk", "aot", "mha"],
   plateformes: [logo("crunchyroll", "#1b1b1f"), logo("netflix", "#0b0b0b"), logo("prime", "#1377c9"), logo("disney", "#0e2a6b"), logo("adn", "#e9eef5")],
-  epoques: ["dragonball", "slamdunk", "sakura", "naruto", "fma", "aot", "demonslayer"],
+  epoques: ["a90", "yuyu", "eva", "a00", "naruto", "geass", "a10"],
 };
 
 const ICONES: Record<Famille, typeof TagIcon> = {
@@ -46,6 +47,8 @@ function Categorie({ f, ouverte, bascule }: { f: Famille; ouverte: boolean; basc
   const { t } = useTranslation();
   const l = deFamille(f);
   const pliable = l.length > 4;
+  const boite = useRef<HTMLElement>(null), grille = useRef<HTMLDivElement>(null);
+  const clic = () => glisse(boite.current!, grille.current!, !ouverte, () => flushSync(bascule));
   const banniere = (
     <>
       <span className="as-pl-ban-nom">{t(`playlists.familles.${f}`)}</span>
@@ -55,7 +58,7 @@ function Categorie({ f, ouverte, bascule }: { f: Famille; ouverte: boolean; basc
             typeof b === "string" ? (
               <span key={i}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={b.startsWith("b/") ? `/playlists/${b}.webp` : image(b, "t")} alt="" loading={f === "genres" ? "eager" : "lazy"} decoding="async" draggable={false} />
+                <img src={image(b, "t")} alt="" loading={f === "genres" ? "eager" : "lazy"} decoding="async" draggable={false} />
               </span>
             ) : (
               <span key={i} style={{ background: b.fond }}>
@@ -69,10 +72,10 @@ function Categorie({ f, ouverte, bascule }: { f: Famille; ouverte: boolean; basc
     </>
   );
   return (
-    <section data-rangee={f} data-pliee={(pliable && !ouverte) || undefined} className="as-pl-bloc">
+    <section ref={boite} data-rangee={f} data-pliee={(pliable && !ouverte) || undefined} className="as-pl-bloc">
       <h2>
         {pliable ? (
-          <button type="button" className="as-pl-ban" aria-expanded={ouverte} aria-controls={`liste-${f}`} onClick={bascule}>
+          <button type="button" className="as-pl-ban" aria-expanded={ouverte} aria-controls={`liste-${f}`} onClick={clic}>
             {banniere}
             <span className="as-pl-ban-action">
               <span className="max-sm:sr-only">{t(ouverte ? "playlists.reduire" : "playlists.toutVoir")}</span>
@@ -83,7 +86,7 @@ function Categorie({ f, ouverte, bascule }: { f: Famille; ouverte: boolean; basc
           <span className="as-pl-ban">{banniere}</span>
         )}
       </h2>
-      <div className="as-tuiles" id={`liste-${f}`}>
+      <div ref={grille} className="as-tuiles" id={`liste-${f}`}>
         {l.map((p) => (
           <Tuile key={p.cle} p={p} />
         ))}

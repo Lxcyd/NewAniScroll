@@ -276,6 +276,8 @@ variante, on l'ajoute au composant.
 - **Ajouter une playlist** (116 univers le 31/12/2026, à la suite de Monogatari). **Un univers doit être très connu ET avoir plusieurs saisons** (Luc : court, c’est bon, du moment qu’il y a au moins deux saisons ; 2 titres au moins) ; sa place dans la section s’écrit dans [ordre-univers.json](../tools/playlists/ordre-univers.json), les plus connus d’abord : une entrée dans [univers.json](../tools/playlists/univers.json),
   puis [ajoute.py](../tools/playlists/ajoute.py). Visuel **officiel**, coloré, reconnaissable tout de suite, jamais une image déjà prise par une autre
   tuile ; le visage du héros **hors du logo** (`zone` recadre) ; vrai logo, français ou anglais ; animes dans l'ordre de sortie.
+- **Ajouter une envie** (16 le 01/01/2027 ; Luc : « un film ce soir, pour débuter, c'est bien, mais c'est un peu vide ») : comme un thème, dans
+  [envies.json](../tools/playlists/envies.json). Une situation ou une humeur, jamais un genre déjà là.
 - **Ajouter un thème** (36 le 01/01/2027) : une entrée dans [themes.json](../tools/playlists/themes.json), puis `ajoute.py`. Un nom court, sur une
   ligne, dessiné avec une police que les autres n'ont pas ([titres.py](../tools/playlists/titres.py)) ; 24 animes au plus, les plus parlants d'abord.
 - Le titre est centré à l'œil, en français et en anglais ; un vrai logo quand il existe.
@@ -293,9 +295,9 @@ variante, on l'ajoute au composant.
 - **« Toutes les playlists »** ([playlists.tsx](../pages/en/playlists.tsx) ; Luc, 30/12/2026) : sections **sur le noir de la page, sans aucune couleur** (refusées : « tu as juste
   rendu moche avec les couleurs »), séparées par **beaucoup d'espace** : 200 px sur PC, 100 au doigt (n° 7 sur 30, Luc, 01/01/2027). **À gauche, le sommaire des
   paramètres** dit où l'on est et mène aux autres sections ([Sommaire.tsx](../components/shared/Sommaire.tsx)) ; sous 1280 px, des puces collées en haut. En tête de section, **une bannière en bandes penchées** (n° 4 sur 20) et le nom en très grand, **ni nombre, ni phrase, ni filet**. **Aucune image sous le nom** : les
-  bandes commencent après lui. **Jamais les images des tuiles d'en dessous**, et un sujet propre à la section : vrais logos sur leurs couleurs pour Plateformes, crayon
-  et couleur pour Studios (`public/playlists/b/`). 7 bandes sur PC, 5 sur tablette, 4 au téléphone (logos : 5, 3, 4, toujours entiers). **Tout est déplié à l'arrivée**, 4 grandes tuiles par ligne (3 sur tablette, 2 au téléphone) ;
-  « Tout voir / Réduire » **dans la bannière, en bas à droite** (toute la bannière se clique), rien sous les tuiles.
+  bandes commencent après lui. Ce sont **des images des tuiles de la section** (remises à sa demande, Luc, 01/01/2027), et
+  de vrais logos sur leurs couleurs pour Plateformes. 7 bandes sur PC, 5 sur tablette, 4 au téléphone (logos : 5, 3, 4, toujours entiers). **Tout est déplié à l'arrivée**, 4 grandes tuiles par ligne (3 sur tablette, 2 au téléphone) ;
+  « Tout voir / Réduire » **dans la bannière, en bas à droite** (toute la bannière se clique), **toujours animé** ([repli.ts](../lib/ui/repli.ts)), rien sous les tuiles.
   En tête : titre, recherche, puis les sections. Pendant une recherche, le sommaire s'efface.
   Recherche ([recherche.ts](../lib/playlists/recherche.ts)) par nom, catégorie et phrase, sans accents. Ce qui est réduit et cherché est retenu
   au retour, sinon l'image ne retrouve pas sa tuile.

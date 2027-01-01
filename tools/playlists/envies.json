@@ -1,0 +1,359 @@
+[
+ {
+  "cle": "deux",
+  "slug": "date-night",
+  "famille": "envies",
+  "nom": {
+   "fr": "À deux",
+   "en": "Date night"
+  },
+  "phrase": {
+   "fr": "Pour une soirée blottis l’un contre l’autre.",
+   "en": "For a night under the same blanket."
+  },
+  "image": "https://image.tmdb.org/t/p/original/bumV92xTI3R5Zd5X6biUy4rXbS4.jpg",
+  "police": "Pacifico",
+  "animes": [
+   21519,
+   124080,
+   101921,
+   132405,
+   166794,
+   116267,
+   431,
+   106286,
+   153152,
+   170942,
+   4224,
+   20665,
+   105334,
+   147103,
+   154965,
+   161645,
+   2966,
+   99578,
+   20946,
+   7054,
+   2034,
+   141911,
+   141949,
+   585
+  ]
+ },
+ {
+  "cle": "ensemble",
+  "slug": "family-night",
+  "famille": "envies",
+  "nom": {
+   "fr": "En famille",
+   "en": "Family night"
+  },
+  "phrase": {
+   "fr": "Les petits comprennent, les grands ne s’ennuient pas.",
+   "en": "Kids follow, grown-ups never get bored."
+  },
+  "image": "https://image.tmdb.org/t/p/original/ooGaNXI2OYszAajCFdIXLr73E1S.jpg",
+  "police": "Chewy",
+  "animes": [
+   523,
+   512,
+   2890,
+   199,
+   140960,
+   513,
+   12355,
+   113717,
+   21858,
+   232,
+   552,
+   530,
+   142770,
+   20981,
+   100749,
+   7711,
+   597,
+   8687,
+   19157,
+   5231,
+   223,
+   431,
+   3841,
+   527
+  ]
+ },
+ {
+  "cle": "nuit",
+  "slug": "all-nighter",
+  "famille": "envies",
+  "nom": {
+   "fr": "Nuit blanche",
+   "en": "All-nighter"
+  },
+  "phrase": {
+   "fr": "Encore un épisode. Promis, c’est le dernier.",
+   "en": "One more episode. The last one, promise."
+  },
+  "image": "https://image.tmdb.org/t/p/original/iVkpmj6ZrtbUhJ3C9eeNZKdrxzZ.jpg",
+  "police": "Righteous",
+  "animes": [
+   16498,
+   1535,
+   9253,
+   129201,
+   101759,
+   1575,
+   21234,
+   151807,
+   150672,
+   21355,
+   128547,
+   20623,
+   120120,
+   10620,
+   105333,
+   113415,
+   127230,
+   137822,
+   97986,
+   128893,
+   105190,
+   20931,
+   19
+  ]
+ },
+ {
+  "cle": "detente",
+  "slug": "unwind",
+  "famille": "envies",
+  "nom": {
+   "fr": "Pour souffler",
+   "en": "Unwind"
+  },
+  "phrase": {
+   "fr": "Rien ne presse, personne ne crie.",
+   "en": "No rush, no shouting."
+  },
+  "image": "https://image.tmdb.org/t/p/original/bP8MlXJwtDQC7sovNmt0AaLAZTb.jpg",
+  "police": "Comfortaa",
+  "animes": [
+   98444,
+   17549,
+   4081,
+   154587,
+   20722,
+   477,
+   21284,
+   457,
+   5680,
+   156067,
+   99748,
+   99426,
+   16918,
+   97617,
+   21659,
+   131516,
+   21495,
+   21631,
+   113418,
+   10495,
+   130003,
+   10162,
+   20694,
+   138882
+  ]
+ },
+ {
+  "cle": "boost",
+  "slug": "get-pumped",
+  "famille": "envies",
+  "nom": {
+   "fr": "Coup de boost",
+   "en": "Get pumped"
+  },
+  "phrase": {
+   "fr": "Tu voudras t’y mettre dès demain.",
+   "en": "You’ll want to start tomorrow."
+  },
+  "image": "https://image.tmdb.org/t/p/original/la3G4VRIVcryxNmxU1YYTZcy9fL.jpg",
+  "police": "Passion One",
+  "animes": [
+   20464,
+   263,
+   2001,
+   101903,
+   128705,
+   137822,
+   21459,
+   97940,
+   100298,
+   20607,
+   170,
+   21507,
+   98005,
+   11771,
+   18689,
+   18179,
+   7674,
+   10800,
+   20812,
+   12431,
+   105333,
+   101348,
+   20,
+   21087
+  ]
+ },
+ {
+  "cle": "beau",
+  "slug": "eye-candy",
+  "famille": "envies",
+  "nom": {
+   "fr": "Plein les yeux",
+   "en": "Eye candy"
+  },
+  "phrase": {
+   "fr": "Chaque plan mérite une pause.",
+   "en": "Every frame deserves a pause."
+  },
+  "image": "https://image.tmdb.org/t/p/original/wRDyTXw5j0RN9M03xZlHYkoNLCI.jpg",
+  "police": "Gloock",
+  "animes": [
+   101922,
+   21827,
+   21519,
+   113415,
+   21507,
+   106286,
+   16782,
+   154587,
+   98707,
+   10087,
+   19603,
+   6675,
+   47,
+   142770,
+   199,
+   99425,
+   16664,
+   1943,
+   97986,
+   2246,
+   127230,
+   1689,
+   21087
+  ]
+ },
+ {
+  "cle": "twist",
+  "slug": "plot-twists",
+  "famille": "envies",
+  "nom": {
+   "fr": "Retournements",
+   "en": "Plot twists"
+  },
+  "phrase": {
+   "fr": "Ne lis rien avant de commencer.",
+   "en": "Read nothing before you start."
+  },
+  "image": "https://image.tmdb.org/t/p/original/pAlPAlLWo35WOHNYZ9ekpQVzTSS.jpg",
+  "police": "Federo",
+  "animes": [
+   16498,
+   9253,
+   9756,
+   1575,
+   101759,
+   21355,
+   128547,
+   150672,
+   13125,
+   934,
+   437,
+   129201,
+   1535,
+   21234,
+   97986,
+   117343,
+   20754,
+   6547,
+   11111,
+   99088,
+   116589,
+   19,
+   30
+  ]
+ },
+ {
+  "cle": "saga",
+  "slug": "epic-sagas",
+  "famille": "envies",
+  "nom": {
+   "fr": "Grandes sagas",
+   "en": "Epic sagas"
+  },
+  "phrase": {
+   "fr": "De quoi tenir tout l’hiver.",
+   "en": "Enough to last all winter."
+  },
+  "image": "https://image.tmdb.org/t/p/original/4Mt7WHox67uJ1yErwTBFcV8KWgG.jpg",
+  "police": "Metamorphous",
+  "animes": [
+   21,
+   1735,
+   20,
+   269,
+   11061,
+   813,
+   223,
+   6702,
+   918,
+   97940,
+   235,
+   249,
+   392,
+   263,
+   170,
+   820,
+   12031,
+   481,
+   530,
+   1470,
+   627,
+   210,
+   527,
+   19
+  ]
+ },
+ {
+  "cle": "dix",
+  "slug": "bite-sized",
+  "famille": "envies",
+  "nom": {
+   "fr": "Épisodes courts",
+   "en": "Bite-sized"
+  },
+  "phrase": {
+   "fr": "Un quart d’heure au plus, même en retard.",
+   "en": "Fifteen minutes at most, even when you’re late."
+  },
+  "image": "https://image.tmdb.org/t/p/original/smDt1VTA71pdl49iVhC3rY42OBo.jpg",
+  "police": "Sniglet",
+  "animes": [
+   101571,
+   104454,
+   98291,
+   18139,
+   3841,
+   104461,
+   5060,
+   19383,
+   21204,
+   20735,
+   15751,
+   15125,
+   16169,
+   16774,
+   1004
+  ]
+ }
+]
