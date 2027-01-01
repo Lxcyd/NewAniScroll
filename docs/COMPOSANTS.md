@@ -392,7 +392,7 @@ variante, on l'ajoute au composant.
   **Trois boutons, jamais une barre de mois** (Luc, 01/01/2027) : « Tous », « Mois inconnu » et [le mois](../components/sorties/Mois.tsx) entre deux flèches, en **une seule boîte
   avec une toute petite vague entre les deux compartiments** (4 px de creux, jamais plus) ; au doigt, l'un sous l'autre.
   Toucher le mois ouvre **[la roulette](../components/sorties/Roulette.tsx)** (Luc, 01/01/2027, n° 3 sur 20 ; **plus de menu déroulant**) : un tambour en relief des douze mois,
-  celui du milieu est choisi, et le bouton suit en direct. Un ressort garde l'élan et se pose avec un léger rebond ; la case rose se resserre tant que ça tourne.
+  celui du milieu est choisi, et le bouton suit en direct **quand on la tourne, jamais pendant qu'elle s'ouvre** (Luc, 01/01/2027). Un ressort garde l'élan et se pose avec un léger rebond ; la case rose se resserre tant que ça tourne.
   Un cran de molette = un mois ; à la souris on l'attrape et on la lance ; **sa barre est celle du site, toujours visible** ; **les douze mois se choisissent** ; les vides sont un peu plus pâles, et la page y écrit « Rien de prévu pour l'instant » (Luc, 01/01/2027).
   **Elle passe par-dessus le tri et les bannières, rien ne descend** (Luc, 01/01/2027) ; toucher le mois choisi ou à côté la referme. Au doigt, **glisser sur les bannières change de mois** (`useSwipeTabs`), elles partent d'un côté et arrivent de l'autre.
   **Deux bannières par ligne d'office**, trois ou une au [bouton de densité](../components/shared/Densite.tsx) (Luc, 01/01/2027) ; au téléphone, une ou deux.

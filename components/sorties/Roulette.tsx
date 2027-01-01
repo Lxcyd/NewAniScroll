@@ -34,8 +34,9 @@ export default function Roulette({ ouverte, vides, m, nom, choisit, passe, ferme
   const { t } = useTranslation();
   const rouleau = useRef<HTMLDivElement>(null);
   const boite = useRef<HTMLDivElement>(null);
-  /** L'endroit exact (1 : janvier au milieu), sa vitesse, et le mois vise. `scrollTop` seul est arrondi au pixel. */
-  const r = useRef({ ou: m, v: 0, vers: m, image: 0, vu: m, doigt: false, repos: undefined as ReturnType<typeof setTimeout> | undefined });
+  /** L'endroit exact (1 : janvier au milieu), sa vitesse, et le mois vise. `scrollTop` seul est arrondi au pixel.
+      `arrive` : elle s'ouvre en tournant, le mois ecrit sur le bouton ne bouge pas (Luc, 01/01/2027). */
+  const r = useRef({ ou: m, v: 0, vers: m, image: 0, vu: m, arrive: false, doigt: false, repos: undefined as ReturnType<typeof setTimeout> | undefined });
   const tire = useRef<{ y: number; ou: number; bouge: boolean; t: number; v: number } | null>(null);
   const glisse = useRef(false);
 
@@ -56,12 +57,13 @@ export default function Roulette({ ouverte, vides, m, nom, choisit, passe, ferme
       s.opacity = `${Math.max(0, Math.cos(rad) ** 1.6) * (c.hasAttribute("data-vide") ? 0.5 + 0.5 * Math.max(0, 1 - Math.abs(d)) : 1)}`;
     });
     const x = dernier.current.proche(ou);
-    if (x !== r.current.vu) dernier.current.passe((r.current.vu = x));
+    if (x !== r.current.vu && !r.current.arrive) dernier.current.passe((r.current.vu = x));
   };
   const coupe = () => {
     cancelAnimationFrame(r.current.image);
     clearTimeout(r.current.repos);
     r.current.image = 0;
+    r.current.arrive = false;
   };
   const tourne = (oui: boolean) => boite.current!.toggleAttribute("data-tourne", oui);
   const vise = (x: number) => {
@@ -69,6 +71,8 @@ export default function Roulette({ ouverte, vides, m, nom, choisit, passe, ferme
     const c = r.current;
     clearTimeout(c.repos);
     c.vers = x;
+    // Un autre mois demande pendant l'arrivee : le bouton suit de nouveau.
+    if (x !== dernier.current.m) c.arrive = false;
     if (c.image) return; // le ressort tourne deja : il change de but sans perdre son elan
     e.style.scrollSnapType = "none";
     tourne(true);
@@ -88,6 +92,7 @@ export default function Roulette({ ouverte, vides, m, nom, choisit, passe, ferme
       peint(c.ou);
       if (!la) return void (c.image = requestAnimationFrame(avance));
       c.image = 0;
+      c.arrive = false;
       e.style.scrollSnapType = "";
       tourne(false);
       if (c.vers !== dernier.current.m) dernier.current.choisit(c.vers);
@@ -113,12 +118,15 @@ export default function Roulette({ ouverte, vides, m, nom, choisit, passe, ferme
       tourne(false);
       rouleau.current!.style.scrollSnapType = "";
       c.vers = m;
+      // Refermee en pleine rotation : le bouton redit le mois choisi.
+      if (c.vu !== m) passe((c.vu = m));
       return;
     }
     if (ouvre) {
       c.v = 0;
       c.ou = m + (m > 3 ? -2.4 : 2.4);
       c.vu = m;
+      c.arrive = true;
       peint(c.ou);
       vise(m);
     } else if (c.vers !== m) vise(m);
