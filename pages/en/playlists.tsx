@@ -5,39 +5,57 @@ import { ChevronDownIcon, MagnifyingGlassIcon, XMarkIcon } from "@heroicons/reac
 import { Navbar } from "@/components/shared/NavBar";
 import Footer from "@/components/shared/footer";
 import Tuile from "@/components/playlists/Tuile";
-import { deFamille, FAMILLES, type Famille } from "@/lib/playlists";
+import { deFamille, FAMILLES, image, type Famille } from "@/lib/playlists";
 import { cherche } from "@/lib/playlists/recherche";
 
 /** Retenu dans l'onglet : en revenant d'une playlist, sa tuile est la et l'image y retourne (envol.ts). */
 const memoire = { q: "", reduites: [] as Famille[] };
 
-/** Une categorie, sans boite : un filet, un grand titre, ses tuiles. Toutes, ou une ligne si on la reduit (Luc, 30/12/2026). */
+/** Les images de la banniere de chaque section, les plus parlantes : au telephone, seulement les quatre premieres. */
+const BANDES: Record<Famille, string[]> = {
+  genres: ["action", "romance", "scifi", "comedie", "horreur", "sport", "drame", "fantastique"],
+  envies: ["rire", "pleurer", "film", "debuter", "court", "pepites", "incont"],
+  themes: ["isekai", "samourai", "pirate", "espace", "cyber", "ninja", "cuisine", "magie"],
+  studios: ["ghibli", "mappa", "ufotable", "kyoani", "bones", "madhouse", "trigger", "toei"],
+  univers: ["onepiece", "naruto", "dragonball", "demonslayer", "jjk", "aot", "mha", "frieren"],
+  plateformes: ["crunchyroll", "netflix", "prime", "disney", "adn"],
+  epoques: ["a90", "yuyu", "eva", "a00", "naruto", "geass", "a10", "sao"],
+};
+
+/** Une categorie : sa banniere en bandes penchees, ses tuiles. Toutes, ou une ligne si on la reduit (Luc, 01/01/2027). */
 function Categorie({ f, ouverte, bascule }: { f: Famille; ouverte: boolean; bascule: () => void }) {
   const { t } = useTranslation();
   const l = deFamille(f);
   const pliable = l.length > 4;
-  const tete = (
+  const banniere = (
     <>
-      <span className="as-pl-cat-nom">{t(`playlists.familles.${f}`)}</span>
-      <span className="as-pl-cat-n">{l.length}</span>
+      <span className="as-pl-bandes" aria-hidden>
+        {BANDES[f].map((cle) => (
+          <span key={cle}>
+            {/* La meme image que la tuile : rien de plus a telecharger. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={image(cle, "t")} alt="" loading={f === "genres" ? "eager" : "lazy"} decoding="async" draggable={false} />
+          </span>
+        ))}
+      </span>
+      <span className="as-pl-ban-nom">{t(`playlists.familles.${f}`)}</span>
     </>
   );
   return (
     <section data-rangee={f} data-pliee={(pliable && !ouverte) || undefined}>
       <h2>
         {pliable ? (
-          <button type="button" aria-expanded={ouverte} aria-controls={`liste-${f}`} onClick={bascule}>
-            {tete}
-            <span className="as-pl-cat-action">
-              {t(ouverte ? "playlists.reduire" : "playlists.toutVoir")}
+          <button type="button" className="as-pl-ban" aria-expanded={ouverte} aria-controls={`liste-${f}`} onClick={bascule}>
+            {banniere}
+            <span className="as-pl-ban-action">
+              <span className="max-sm:sr-only">{t(ouverte ? "playlists.reduire" : "playlists.toutVoir")}</span>
               <ChevronDownIcon className="h-5 w-5" strokeWidth={2.2} aria-hidden />
             </span>
           </button>
         ) : (
-          tete
+          <span className="as-pl-ban">{banniere}</span>
         )}
       </h2>
-      <p className="as-pl-cat-sous">{t(`playlists.famillesSous.${f}`)}</p>
       <div className="as-tuiles" id={`liste-${f}`}>
         {l.map((p) => (
           <Tuile key={p.cle} p={p} />
@@ -47,7 +65,7 @@ function Categorie({ f, ouverte, bascule }: { f: Famille; ouverte: boolean; basc
   );
 }
 
-/** TOUTES LES PLAYLISTS (docs/COMPOSANTS.md) : une recherche, puis les categories depliees. */
+/** TOUTES LES PLAYLISTS (docs/COMPOSANTS.md) : une recherche, puis les categories depliees, chacune sous sa banniere. */
 export default function Playlists() {
   const { t } = useTranslation();
   const [q, setQ] = useState(memoire.q);
