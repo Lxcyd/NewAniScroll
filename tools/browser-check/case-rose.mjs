@@ -29,7 +29,7 @@ if (!nb) { rates++; console.log("RATE", W, chemin, "aucune case rose", await ev(
 for (let g = 0; g < nb; g++) for (const quel of ["dernier", "premier"]) {
   const r = await ev(`(async () => { const g = __g[${g}]; g.scrollIntoView({ block: "center", behavior: "instant" }); await new Promise((r) => setTimeout(r, 300));
     const b = [...g.querySelectorAll(":scope > button")], c = b.${quel === "dernier" ? "at(-1)" : "at(0)"}; const ou = () => { const e = g.querySelector(".as-seg-rose")?.getBoundingClientRect(); return e ? [e.left, e.right].map(Math.round) : null; };
-    if (c.querySelector(".as-seg-rose")) return { deja: true };
+    if (c.disabled || c.closest("[inert]") || c.querySelector(".as-seg-rose")) return { deja: true };
     const avant = ou(), suite = []; c.click(); const t0 = performance.now();
     await new Promise((f) => { const x = () => { suite.push([Math.round(performance.now() - t0), ...(ou() ?? ["absente"])]); performance.now() - t0 < 900 ? requestAnimationFrame(x) : f(); }; requestAnimationFrame(x); });
     const k = c.getBoundingClientRect(); return { nom: c.innerText, avant, but: [k.left, k.right].map(Math.round), suite }; })()`);
