@@ -58,11 +58,13 @@ if (tel) {
   await glisse(330, 80); dit("glisser a gauche : le mois d'apres", (await ev(nom)) === nom2, await ev(nom));
 }
 const NOM = `document.querySelector(".as-so-nom").click()`;
+const haut = `Math.round(document.querySelector(".as-so-grille").getBoundingClientRect().top + scrollY)`, avant = await ev(haut);
 console.log("     pire image a l'ouverture", await ev(`new Promise((ok) => { const l = []; let p = performance.now(); const t0 = p; const f = (t) => { l.push(t - p); p = t; t - t0 > 900 ? ok(Math.round(Math.max(...l.slice(1)))) : requestAnimationFrame(f) }; requestAnimationFrame(f); ${NOM} })`), "ms");
 await ev(NOM); await dors(500); await ev(NOM); await dors(120); await photo("roue-ouvre"); await dors(900);
 const milieu = `(() => { const e = document.querySelector(".as-so-rouleau > [role=listbox]"); return e.querySelectorAll("button")[Math.round(e.scrollTop / 44)].textContent })()`;
 const PIRE = (x, ms = 1500) => ev(`new Promise((ok) => { const l = []; let p = performance.now(); const t0 = p; const f = (t) => { l.push(t - p); p = t; t - t0 > ${ms} ? ok(Math.round(Math.max(...l.slice(1)))) : requestAnimationFrame(f) }; requestAnimationFrame(f); ${x} })`);
 const roue = async () => { const [a, b] = [await ev(milieu), await ev(nom)]; return [a === b, `${a} / ${b}`]; };
+dit("elle passe par-dessus, rien ne descend", (await ev(haut)) === avant && (await ev(`(() => { const r = document.querySelector(".as-so-rouleau").getBoundingClientRect(); return [20, 100, 180].every((y) => !!document.elementFromPoint(r.left + 40, r.top + y)?.closest(".as-so-rouleau")) })()`)));
 dit("la roulette s'ouvre sur le mois choisi", (await ev(`document.querySelector(".as-so-roue").offsetHeight > 190`)) && (await roue())[0], (await roue())[1]);
 await clique('.as-so-roue [data-mois="4"]'); await dors(140); await photo("roue-pendant"); await dors(1300);
 dit("un clic dans la roulette", /avril|april/i.test(await ev(nom)) && (await roue())[0], (await roue())[1]);
@@ -86,6 +88,8 @@ if (tel) {
 await photo("roue");
 await ev(`document.querySelector('.as-so-roue [aria-selected="true"]').click()`); await dors(600);
 dit("toucher le mois choisi la referme", await ev(`document.querySelector(".as-so-roue").offsetHeight === 0`), await ev(`document.querySelector(".as-so-roue").offsetHeight`));
+await ev(NOM); await dors(600); await ev(`document.querySelector(".as-so-page h1").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }))`); await dors(600);
+dit("toucher a cote la referme", await ev(`document.querySelector(".as-so-roue").offsetHeight === 0`));
 await clique('[data-vue="inconnu"]'); await dors(1300); await photo("inconnu");
 dit("mois inconnu : aucune date", await ev(`(() => { const l = [...document.querySelectorAll(".as-so-quoi")]; return l.length > 50 && l.every((e) => !e.textContent.includes("•")) })()`), await ev(`document.querySelectorAll(".as-so-ban").length`));
 // La case rose glisse, d'une ligne a l'autre aussi : son animation part d'ou elle etait.

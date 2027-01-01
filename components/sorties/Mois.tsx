@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/24/outline";
 import Roulette, { LES_MOIS } from "./Roulette";
@@ -20,6 +20,7 @@ type Props = {
 export default function Mois({ vides, m, actif, nom, choisit }: Props) {
   const { t } = useTranslation();
   const [ouvert, setOuvert] = useState(false);
+  const bloc = useRef<HTMLDivElement>(null);
   /** Le mois ecrit : celui qui passe au milieu de la roulette pendant qu'elle tourne. `sens` : d'ou il arrive. */
   const [vu, setVu] = useState({ x: m, sens: 0 });
   const passe = (x: number) => setVu((v) => (v.x === x ? v : { x, sens: Math.sign(x - v.x) }));
@@ -30,8 +31,14 @@ export default function Mois({ vides, m, actif, nom, choisit }: Props) {
     if (!actif) return setOuvert(false);
     if (!ouvert) return;
     const echap = (e: globalThis.KeyboardEvent) => e.key === "Escape" && setOuvert(false);
+    // Elle couvre les bannieres : toucher a cote la referme.
+    const dehors = (e: PointerEvent) => !bloc.current?.parentElement?.contains(e.target as Node) && setOuvert(false);
     window.addEventListener("keydown", echap);
-    return () => window.removeEventListener("keydown", echap);
+    window.addEventListener("pointerdown", dehors);
+    return () => {
+      window.removeEventListener("keydown", echap);
+      window.removeEventListener("pointerdown", dehors);
+    };
   }, [ouvert, actif]);
 
   const fleche = (d: 1 | -1) => (
@@ -47,7 +54,7 @@ export default function Mois({ vides, m, actif, nom, choisit }: Props) {
   };
   return (
     <>
-      <div className="as-seg">
+      <div ref={bloc} className="as-seg">
         <div className="as-so-mois" data-vue="mois" data-actif={actif || undefined} onKeyDown={clavier}>
               {actif && <span className="as-seg-rose" aria-hidden />}
               {fleche(-1)}

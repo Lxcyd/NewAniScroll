@@ -69,7 +69,7 @@
 /* « Tous » et « Mois inconnu », puis le mois entre ses deux fleches (components/sorties/Mois.tsx) : deux blocs de
    la meme taille, une seule boite avec une toute petite vague entre les deux (Luc, 01/01/2027). */
 .as-so-choix { position: relative; z-index: 5; }
-.as-so-vues { --joint: #1c1e25; isolation: isolate; display: grid; grid-template-columns: 236px 3px 236px; }
+.as-so-vues { --joint: #1c1e25; position: relative; z-index: 1; display: grid; grid-template-columns: 236px 3px 236px; }
 /* Ni fond ni rognage sur les blocs : la case rose passe de l'un a l'autre, au-dessus du joint. */
 .as-so-vues > .as-seg { position: relative; overflow: visible; background: none; }
 .as-so-vues > .as-seg::before { content: ""; position: absolute; inset: 0 10px 0 0; z-index: -2; border-radius: 12px 0 0 12px; background: var(--joint); }
@@ -89,12 +89,14 @@
 @keyframes as-so-nom { from { opacity: 0.2; transform: translateY(calc(var(--sens, 0) * 13px)); } }
 .as-so-nom > svg { transition: rotate 0.3s; }
 .as-so-nom > svg[data-ouvert] { rotate: 180deg; }
-/* La roulette (components/sorties/Roulette.tsx), sous le bloc du mois : elle pousse les bannieres, ne couvre rien. */
-.as-so-roue { grid-column: 3; display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows 0.42s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.42s; }
+/* La roulette (components/sorties/Roulette.tsx), sous le bloc du mois : elle passe PAR-DESSUS le tri et les
+   bannieres, rien ne descend (Luc, 01/01/2027). */
+.as-so-roue { position: absolute; top: 100%; left: 0; right: 0; grid-column: 3; display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows 0.42s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.42s; }
 .as-so-roue[data-ouverte] { grid-template-rows: 1fr; visibility: visible; }
-.as-so-roue > div { overflow: hidden; }
+/* La marge du bas laisse la place a l'ombre. */
+.as-so-roue > div { overflow: hidden; margin-inline: -24px; padding-inline: 24px; }
 /* Elle se deplie depuis le bouton, et y rentre. */
-.as-so-rouleau { --barre: 16px; position: relative; isolation: isolate; height: 200px; margin-top: 8px; border-radius: 14px; background: #1c1e25; opacity: 0; transform: translateY(-14px) scale(0.95); transform-origin: 50% 0; transition: opacity 0.22s, transform 0.42s cubic-bezier(0.22, 1, 0.36, 1); }
+.as-so-rouleau { --barre: 16px; position: relative; isolation: isolate; height: 200px; margin: 8px 0 32px; border-radius: 14px; background: #1c1e25; box-shadow: 0 10px 24px #000000b3; opacity: 0; transform: translateY(-14px) scale(0.95); transform-origin: 50% 0; transition: opacity 0.22s, transform 0.42s cubic-bezier(0.22, 1, 0.36, 1); }
 .as-so-roue[data-ouverte] .as-so-rouleau { opacity: 1; transform: none; }
 /* La case rose se resserre tant que les mois tournent, et se rouvre sur celui qui s'arrete. */
 .as-so-rouleau::before { content: ""; position: absolute; inset: 78px var(--barre) 78px 4px; z-index: -1; border-radius: 9px; background: var(--brand-primary, #e94560); transition: transform 0.38s cubic-bezier(0.34, 1.7, 0.5, 1); }
