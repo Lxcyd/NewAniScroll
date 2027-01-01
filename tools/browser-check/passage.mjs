@@ -19,6 +19,8 @@ const ev = async (expression) => { const r = await cdp("Runtime.evaluate", { exp
 ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id) return wait.get(d.id)?.(d.result ?? d); if (d.method === "Runtime.exceptionThrown") errs.push(d.params.exceptionDetails?.exception?.description?.slice(0, 300)); };
 const dit = (ok, ...x) => { if (!ok) rates++; console.log(ok ? "ok  " : "RATE", W, ...x); };
 await cdp("Runtime.enable"); await cdp("Page.enable");
+// Le WAF Cloudflare defie « HeadlessChrome » (cf. hydration-check.mjs).
+await cdp("Network.setUserAgentOverride", { userAgent: (await cdp("Browser.getVersion")).userAgent.replace("HeadlessChrome", "Chrome"), acceptLanguage: "fr" });
 await cdp("Emulation.setDeviceMetricsOverride", { width: W, height: tel ? 844 : 900, deviceScaleFactor: 1, mobile: tel });
 if (tel) await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
 // Une liste sur l'appareil : sans elle, « Pour toi » n'a pas d'onglets.

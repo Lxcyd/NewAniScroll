@@ -41,12 +41,19 @@ export function glisseCase(c: HTMLElement | null | undefined, avant: DOMRect | n
     const va = (x: number, y: number, devant: boolean) => (x - y) * (1 - allure(ms, devant ? 300 : DUREE));
     return [va(a0, a, a0 > a), b - a + va(b0, b, b0 < b)];
   };
+  const rond = parseFloat(getComputedStyle(c).borderTopLeftRadius) || 0;
+  const coins: Keyframe[] = [];
   const k = Array.from({ length: 27 }, (_, i) => {
     const [g, d] = bords((i * DUREE) / 26, avant.left, avant.right, r.left, r.right);
     const [h, b] = bords((i * DUREE) / 26, avant.top, avant.bottom, r.top, r.bottom);
-    return { transform: `translate(${g}px, ${h}px) scale(${(d - g) / r.width}, ${(b - h) / r.height})`, transformOrigin: "0 0" };
+    const x = (d - g) / r.width;
+    const y = (b - h) / r.height;
+    coins.push({ borderRadius: `${rond / x}px / ${rond / y}px` });
+    return { transform: `translate(${g}px, ${h}px) scale(${x}, ${y})`, transformOrigin: "0 0" };
   });
   c.animate(k, { duration: DUREE });
+  // A part : les coins ne s'etirent pas avec elle, sans retirer le glissement a la carte graphique.
+  c.animate(coins, { duration: DUREE });
 }
 
 /** L'ancien panneau s'en va, le nouveau arrive. Rend la promesse du depart : l'ancien peut alors etre demonte. */
