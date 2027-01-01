@@ -11,7 +11,8 @@ import { profileHref } from "@/lib/profile/href";
 import { touchHistory } from "@/lib/profile/history";
 import { formatCountdownCourt } from "@/lib/utils/getTimes";
 import { finishedEnough, getProgress } from "@/lib/watch/progress";
-import BoutonDensite, { useDensite } from "@/components/shared/Densite";
+import CaseRose from "@/components/shared/CaseRose";
+import { useDensite } from "@/components/shared/Densite";
 import { Affiche, Large } from "./Cartes";
 import FicheCours from "./FicheCours";
 import Rangee, { useDesTablette, useMaintenant } from "./Rangee";
@@ -91,8 +92,8 @@ export function Vus({ historique, user, change }: { historique: any[]; user: any
 
 /**
  * EN COURS : tout ce que tu regardes, et rien d'autre ; le dernier regarde d'abord (Luc, 01/01/2027).
- * Peu d'animes : des bannieres (FicheCours), qui remplissent la largeur. Beaucoup : des affiches, et un bouton pour les
- * bannieres, une seule ligne qui defile. Au telephone, des la deuxieme.
+ * Peu d'animes : des bannieres (FicheCours), qui remplissent la largeur. Beaucoup : des affiches, et le choix
+ * « Affiches / Bannieres » a cote du titre (bannieres : une seule ligne qui defile). Au telephone, des la deuxieme.
  */
 export function EnCours({ liste, historique, user }: { liste: MaListe; historique: any[]; user: any }) {
   const { t, i18n } = useTranslation();
@@ -112,7 +113,22 @@ export function EnCours({ liste, historique, user }: { liste: MaListe; historiqu
       {...(user && { lien: `${profileHref(user)}#current`, texteLien: t("home.toutVoir") })}
       n={l.length}
       className={bannieres ? `as-rg-cours ${beaucoup ? "" : `as-par-${l.length}`}` : undefined}
-      action={beaucoup && <BoutonDensite d={bannieres ? 1 : 2} max={2} onChange={setChoix} label={t(bannieres ? "home.enAffiches" : "home.enBannieres")} className="h-9 w-9 max-lg:h-11 max-lg:w-11" />}
+      action={
+        beaucoup && (
+          <div className="as-seg as-formes" role="group" aria-label={t("home.affichage")}>
+            {([2, 1] as const).map((d) => {
+              const choisi = bannieres === (d === 1);
+              return (
+                <button key={d} type="button" aria-pressed={choisi} onClick={() => setChoix(d)}>
+                  {choisi && <CaseRose />}
+                  <i data-forme={d} aria-hidden />
+                  {t(d === 1 ? "home.bannieres" : "home.affiches")}
+                </button>
+              );
+            })}
+          </div>
+        )
+      }
     >
       {l.map((a) => {
         if (bannieres) return <FicheCours key={a.id} a={a} {...fiche} />;
