@@ -576,15 +576,16 @@ html[data-dock-moyen] body:has(.as-pl-puces) { overflow-x: clip; overflow-y: vis
 .as-ms-fonds > div, .as-ms-fonds > div > div { position: absolute; inset: 0; overflow: hidden; background-size: cover; background-position: 50% 25%; }
 .as-ms-fonds > div > div { transform-origin: 50% 40%; }
 .as-ms-fonds img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; }
-/* Les quatre bords se fondent dans la page, les cotes comme le haut et le bas (Luc, 01/01/2027). */
-.as-ms-fonds::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, #0c0d10 0, #0c0d10b3 10px, #0c0d1000 36px, #0c0d1000 calc(100% - 36px), #0c0d10b3 calc(100% - 10px), #0c0d10 100%), linear-gradient(180deg, #0c0d10 0, #0c0d10b3 90px, #0c0d1000 190px), linear-gradient(0deg, #0c0d10 2%, #0c0d1000 26%), linear-gradient(0deg, #0c0d1000 6%, #0c0d10d9 30%, #0c0d1000 74%); }
+/* Un seul contour, de la meme largeur sur les quatre bords et dans les coins, et un voile egal partout : des degrades par
+   cote s'additionnaient dans les coins (Luc, 01/01/2027). */
+.as-ms-fonds::after { content: ""; position: absolute; inset: 0; background: #0c0d1059; box-shadow: inset 0 0 30px 32px #0c0d10; }
 .as-ms-une { display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: 10px; min-width: 0; min-height: 440px; padding: 4px; }
 .as-ms-duo { display: flex; align-items: center; gap: 16px; max-width: 100%; }
 .as-ms-rang { flex: none; padding-right: 18px; box-shadow: 3px 0 var(--brand-primary, #e94560); font: 900 84px/0.74 Outfit, sans-serif; letter-spacing: -0.05em; color: #fff; }
 .as-ms-titre { display: flex; align-items: center; min-width: 0; height: 70px; font: 700 28px/1.1 Outfit, sans-serif; color: #fff; text-shadow: 0 2px 14px #000c; }
 .as-ms-titre span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .as-ms-titre img { width: auto; max-width: min(250px, 100%); height: 100%; object-fit: contain; object-position: 0 50%; filter: drop-shadow(0 2px 14px #000c); }
-.as-ms .as-resume { min-height: 2.9em; -webkit-line-clamp: 2; }
+.as-ms .as-resume { text-shadow: 0 1px 3px #0c0d10, 0 0 12px #0c0d10, 0 0 24px #0c0d10; min-height: 2.9em; -webkit-line-clamp: 2; }
 .as-ms .as-boutons { margin-top: 0; }
 .as-ms .as-bouton { padding-inline: 14px; }
 .as-ms-liste { display: grid; grid-auto-rows: minmax(0, 1fr); gap: 6px; }
@@ -654,7 +655,7 @@ html[data-dock-moyen] body:has(.as-pl-puces) { overflow-x: clip; overflow-y: vis
   .as-ms > .as-rg-tete { padding-inline: 0; }
   .as-ms-fonds { height: 100%; }
   .as-ms .as-bouton { padding-inline: 24px; }
-  .as-ms-fonds::after { background: linear-gradient(90deg, #0c0d10 0, #0c0d10b3 5vw, #0c0d1000 14vw, #0c0d1000 calc(100% - 14vw), #0c0d10b3 calc(100% - 5vw), #0c0d10 100%), linear-gradient(180deg, #0c0d10 0, #0c0d10b3 90px, #0c0d1000 230px), linear-gradient(0deg, #0c0d10 1%, #0c0d10a6 34%, #0c0d1000 70%), linear-gradient(90deg, #0c0d1059, #0c0d1000 34%, #0c0d1000 46%, #0c0d1099 62%, #0c0d1073); }
+  .as-ms-fonds::after { box-shadow: inset 0 0 90px 96px #0c0d10; }
   .as-ms-une { gap: 12px; min-height: 640px; padding: 10px 0; }
   .as-ms-duo { gap: 24px; }
   .as-ms-rang { padding-right: 24px; font-size: 116px; }

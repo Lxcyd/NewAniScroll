@@ -383,7 +383,7 @@ variante, on l'ajoute au composant.
 - **Le grand carrousel tout en haut suit Hayase à l'identique, avec 3 animés de plus (8 au lieu de 5)** (Luc, 30/12/2026) : les 15 mieux notés
   de la saison, déjà sortis, avec une bannière ou une bande-annonce, dans l'ordre fixe de Hayase (`pickHeroRotation`, [index.tsx](../pages/en/index.tsx)).
   Ce ne sont pas les tendances, et c'est voulu.
-- **« Les meilleurs de la saison »** ([MeilleursSaison](../components/home/MeilleursSaison.tsx) ; Luc, 30/12/2026 ; les quatre bords de l'image se fondent dans le noir, côtés compris, 01/01/2027) : un vrai classement,
+- **« Les meilleurs de la saison »** ([MeilleursSaison](../components/home/MeilleursSaison.tsx) ; Luc, 30/12/2026 ; les quatre bords de l'image se fondent dans le noir **de la même largeur partout, coins compris** : un seul `box-shadow` intérieur, jamais un dégradé par côté, 01/01/2027) : un vrai classement,
   du n° 1 au n° 9, avec une bannière par rang (petite affiche, titre, note), grise, qui prend ses couleurs au survol et quand elle est choisie.
   Sous le logo, **ni note ni nombre d'épisodes** (Luc, 01/01/2027) : la note est dans le classement.
   **Au clic**, jamais au survol, son image arrive en **fondu de cinéma** (choix de Luc, n° 10 sur 15, 30/12/2026) : fondu de 0,52 s
