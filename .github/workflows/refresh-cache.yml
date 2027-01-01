@@ -52,9 +52,15 @@ on:
         description: "warm-fiches : titres à parcourir, par popularité décroissante"
         required: false
         default: "30000"
+      playlists_seul:
+        description: "Seulement les classements des playlists"
+        required: false
+        type: boolean
+        default: false
 
 jobs:
   refresh:
+    if: ${{ !inputs.playlists_seul }}
     runs-on: ubuntu-latest
     # The TTL job stops itself at 20 minutes (--max-minutes), so this is only
     # the outer guard: airing window + discovery + that budget, with room for a
@@ -110,7 +116,7 @@ jobs:
   # commande Upstash, aucun appel a Vercel.
   warm-fiches:
     needs: refresh
-    if: ${{ !cancelled() && !inputs.persos_minutes }}
+    if: ${{ !cancelled() && !inputs.persos_minutes && !inputs.playlists_seul }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
 
@@ -134,3 +140,28 @@ jobs:
           TURSO_FANARTS_AUTH_TOKEN: ${{ secrets.TURSO_FANARTS_AUTH_TOKEN }}
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
         run: npx --yes tsx tools/cache/warm-fiches.ts --limit=${{ inputs.fiches_limit || '30000' }} --max-minutes=100 --reprendre
+
+  # Tendances, Mieux notes, Nouveautes et la suite de « Pour toi » de chaque
+  # playlist (tools/playlists/rangs.ts) : ~50 min a 20 demandes AniList par
+  # minute, sur sa propre machine, donc sans gener les autres jobs. ~370 lignes
+  # Turso lues et ecrites. Coupe : il reprend par les plus vieux.
+  playlists:
+    if: ${{ !inputs.persos_minutes }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - run: npm ci --ignore-scripts
+
+      - name: Classements des playlists
+        env:
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+        run: npx --yes tsx tools/playlists/rangs.ts --max-minutes=100

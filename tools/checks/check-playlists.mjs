@@ -18,6 +18,6 @@ for (const p of cat) {
 }
 /* 350 Ko : seulement dans getStaticProps / getServerSideProps, que Next retire du navigateur. */
 const pages = execSync('git grep -l --untracked "playlists/contenu" -- "*.ts" "*.tsx" || true').toString().split("\n").filter(Boolean);
-for (const f of pages) dit(/^pages\//.test(f), `${f} importe contenu.ts : a lire dans une page, cote serveur`);
+for (const f of pages) dit(/^(pages|tools)\//.test(f), `${f} importe contenu.ts : a lire dans une page, cote serveur`);
 if (fautes.length) { console.error(fautes.join("\n")); process.exit(1); }
 console.log(`playlists : ${cat.length} listes, ${Object.keys(animes).length} animes, tout est la`);

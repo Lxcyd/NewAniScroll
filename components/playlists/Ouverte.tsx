@@ -10,7 +10,11 @@ import PageScrollbar from "@/components/shared/PageScrollbar";
 import { Affiche } from "@/components/home/Cartes";
 import { deFamille, image, langue, type AnimePlaylist, type Playlist } from "@/lib/playlists";
 import { enVol, ferme, pose, quitte } from "@/lib/playlists/envol";
-import { aUneSuite, depart, epuise, suite, type Curseur, type Tri } from "@/lib/playlists/suite";
+import { aUneSuite, depart, epuise, prepare, suite, type Curseur, type Tri, type TriAnilist } from "@/lib/playlists/suite";
+import type { RangsPage } from "@/lib/db/playlistRangs";
+import { prechargeAffiches } from "@/lib/images/precharge";
+import { whenLoaded } from "@/lib/ui/afterLoad";
+import { saveData } from "@/lib/fiche/store";
 import { useUnderAsleep } from "@/lib/fiche/popupLinks";
 import { useGel } from "@/lib/mobile/gel";
 import { useVoileBanniere } from "@/lib/mobile/useVoileBanniere";
@@ -34,6 +38,18 @@ type Vue = { tri: Tri; par: Partial<Record<Tri, Rang>> };
 const vues: Record<string, Vue> = {};
 const rang = (liste: AnimePlaylist[], c = depart()): Rang => ({ liste, n: liste.length, c });
 const ids = (l: AnimePlaylist[]) => new Set(l.map((a) => a.id));
+/** Les ordres deja dans la page (calcules la nuit, lib/db/playlistRangs.ts) ; les autres se demandent au clic. */
+function deLaPage(animes: AnimePlaylist[], premier: Tri, rangs?: RangsPage): Vue["par"] {
+  const m = new Map([...animes, ...(rangs?.autres ?? [])].map((a) => [a.id, a]));
+  const par: Vue["par"] = { [premier]: rang(range(animes, premier)) };
+  for (const [k, r] of Object.entries(rangs?.tris ?? {}) as [TriAnilist, NonNullable<RangsPage["tris"][TriAnilist]>][]) {
+    const liste = k === "toi" ? range(animes, k) : r.l.map((x) => (typeof x === "number" ? m.get(x)! : { ...m.get(x[0])!, annee: x[1] }));
+    par[k] = rang(liste, { ...depart(), fini: r.fini, nuit: !r.fini, bas: liste.at(-1) });
+  }
+  return par;
+}
+/** Les affiches qu'on voit en arrivant : autant que la grille en montre a l'ecran. */
+const aLEcran = () => [...document.querySelectorAll(".as-pl-grille > *")].filter((e) => e.getBoundingClientRect().top < innerHeight).length;
 /** L'image du haut, son degrade, et l'ombre qui monte quand on defile. */
 function Fond({ p, voile }: { p: Playlist; voile?: RefObject<HTMLDivElement> }) {
   return (
@@ -47,7 +63,7 @@ function Fond({ p, voile }: { p: Playlist; voile?: RefObject<HTMLDivElement> }) 
 }
 
 /** LA PLAYLIST OUVERTE (docs/COMPOSANTS.md) : grande image, titre, puis tous les animes a la suite. */
-export default function Ouverte({ p, animes }: { p: Playlist; animes: AnimePlaylist[] }) {
+export default function Ouverte({ p, animes, rangs }: { p: Playlist; animes: AnimePlaylist[]; rangs?: RangsPage }) {
   const { t, i18n } = useTranslation();
   const l = langue(i18n.language);
   const tete = useRef<HTMLDivElement>(null);
@@ -56,10 +72,11 @@ export default function Ouverte({ p, animes }: { p: Playlist; animes: AnimePlayl
   const tris = trisDe(p);
   const [vue, retient] = useState<Vue>(() => {
     const v = typeof window !== "undefined" && vues[p.cle];
-    if (!v) return { tri: tris[0], par: { [tris[0]]: rang(range(animes, tris[0])) } };
+    const page = deLaPage(animes, tris[0], rangs);
+    if (!v) return { tri: tris[0], par: page };
     // Au retour, tout est deja la : rien ne rejoue son arrivee.
     const par = Object.fromEntries(Object.entries(v.par).map(([k, r]) => [k, { ...r, n: r.liste.length }]));
-    return (vues[p.cle] = { tri: v.tri, par });
+    return (vues[p.cle] = { tri: v.tri, par: { ...page, ...par } });
   });
   const { tri } = vue;
   const { liste, n, c: curseur } = vue.par[tri]!;
@@ -73,8 +90,11 @@ export default function Ouverte({ p, animes }: { p: Playlist; animes: AnimePlayl
   const demande = useRef<Tri | null>(null);
   const [charge, setCharge] = useState<"" | "oui" | "rate" | "haut">("");
   const veut = (k: Tri | null) => setVoulu((demande.current = k));
+  /* L'ordre qu'on vient de toucher : ses affiches se posent vite (playlists.css). */
+  const [touche, setTouche] = useState<Tri | null>(null);
   const trie = async (k: Tri) => {
     if (k === (voulu ?? tri)) return;
+    setTouche(k);
     setCharge("");
     veut(null);
     if (k === tri || vue.par[k]) return garde(k);
@@ -101,6 +121,33 @@ export default function Ouverte({ p, animes }: { p: Playlist; animes: AnimePlayl
       setCharge("rate");
     }
   };
+
+  /* Les affiches d'un autre ordre, avant le clic : quand la souris ou le doigt arrive dessus, puis toutes quand la page est calme. */
+  const precharge = (k: Tri) => k !== tri && vue.par[k] && prechargeAffiches(vue.par[k]!.liste.slice(0, Math.min(aLEcran() || 9, 16)));
+  const avance = useRef(precharge);
+  avance.current = precharge;
+  useEffect(() => {
+    const co = (navigator as any).connection;
+    if (etat === "vol" || saveData() || co?.type === "cellular" || /3g/.test(co?.effectiveType ?? "")) return;
+    let t = 0;
+    let la = true;
+    void whenLoaded().then(() => {
+      if (la) t = window.setTimeout(() => trisDe(p).forEach((k) => avance.current(k)), 1500);
+    });
+    return () => {
+      la = false;
+      clearTimeout(t);
+    };
+  }, [p, etat]);
+  /* « Voir plus » approche : la suite de cet ordre arrive avant l'appui. */
+  const bas = useRef<HTMLDivElement>(null);
+  const suiteDeNuit = !!curseur.nuit && tri !== "sortie";
+  useEffect(() => {
+    if (!suiteDeNuit || !bas.current) return;
+    const vu = new IntersectionObserver(([e]) => void (e.isIntersecting && prepare(p.cle, tri as TriAnilist).catch(() => {})), { rootMargin: "600px" });
+    vu.observe(bas.current);
+    return () => vu.disconnect();
+  }, [p, tri, suiteDeNuit]);
 
   const voisines = useMemo(() => {
     const f = deFamille(p.famille);
@@ -182,7 +229,7 @@ export default function Ouverte({ p, animes }: { p: Playlist; animes: AnimePlayl
           <span>{t("playlists.compte", { count: liste.length })}</span>
           <div className="as-seg scrollbar-hide" role="group" aria-label={t("playlists.trier")}>
             {tris.map((k) => (
-              <button key={k} type="button" aria-pressed={(voulu ?? tri) === k} onClick={() => void trie(k)}>
+              <button key={k} type="button" aria-pressed={(voulu ?? tri) === k} onPointerEnter={() => precharge(k)} onClick={() => void trie(k)}>
                 {(voulu ?? tri) === k && <CaseRose />}
                 {t(`playlists.tri.${k}`)}
               </button>
@@ -191,13 +238,13 @@ export default function Ouverte({ p, animes }: { p: Playlist; animes: AnimePlayl
           <p role="status">{charge === "haut" && t("playlists.rate")}</p>
         </div>
         {/* `key` : un nouveau tri repasse les affiches en cascade. */}
-        <div className="as-pl-grille" key={tri} data-trie={tri !== tris[0] || undefined} data-charge={!!voulu || undefined} aria-busy={!!voulu}>
+        <div className="as-pl-grille" key={tri} data-trie={tri !== tris[0] || undefined} data-touche={touche === tri || undefined} data-charge={!!voulu || undefined} aria-busy={!!voulu}>
           {liste.map((a, i) => (
-            <Affiche key={a.id} a={a} className={`as-pl-carte${i >= n ? " as-pl-neuve" : ""}`} style={{ ["--i" as any]: Math.min(i >= n ? i - n : i, 24) }} sous={a.annee} />
+            <Affiche key={a.id} a={a} vite={touche === tri && i < 9} className={`as-pl-carte${i >= n ? " as-pl-neuve" : ""}`} style={{ ["--i" as any]: Math.min(i >= n ? i - n : i, 24) }} sous={a.annee} />
           ))}
         </div>
         {aUneSuite(p) && !epuise(curseur) && !voulu && (
-          <div className="as-pl-plus as-pl-entre">
+          <div ref={bas} className="as-pl-plus as-pl-entre">
             <button type="button" className="as-bouton" aria-disabled={charge === "oui"} onClick={() => charge !== "oui" && void plus()}>
               {t(charge === "oui" ? "playlists.charge" : "playlists.voirPlus")}
               <ChevronDownIcon className="h-5 w-5" strokeWidth={2.4} aria-hidden />

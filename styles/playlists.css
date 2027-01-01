@@ -199,6 +199,8 @@
 .as-pl[data-etat="pose"] .as-pl-carte,
 .as-pl:not([data-etat="vol"]) .as-pl-grille[data-trie] .as-pl-carte { animation: as-pl-entre 0.46s calc(var(--i, 0) * 32ms) cubic-bezier(0.22, 1, 0.36, 1) both; }
 .as-pl-grille .as-pl-neuve { animation: as-pl-entre 0.46s calc(var(--i, 0) * 32ms) cubic-bezier(0.22, 1, 0.36, 1) both; }
+/* Changer d'ordre : tout ce qu'on voit est pose en 0,35 s (Luc, 01/01/2027 : « accelerer grandement »). */
+.as-pl:not([data-etat="vol"]) .as-pl-grille[data-touche] .as-pl-carte:not(.as-pl-neuve) { animation: as-pl-entre 0.25s calc(min(var(--i, 0), 8) * 12ms) cubic-bezier(0.22, 1, 0.36, 1) both; }
 /* Un classement demande laisse l'ancien en retrait. */
 .as-pl-grille { transition: opacity 0.2s; }
 .as-pl-grille[data-charge] { opacity: 0.4; }

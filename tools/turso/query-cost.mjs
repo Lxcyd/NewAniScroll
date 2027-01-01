@@ -177,6 +177,23 @@ const CASES = [
     max: 2_500,
   },
   {
+    /* A la fabrication d'une page de playlist, une fois par jour. */
+    name: "classements d'une playlist, pour sa page (pourLaPage)",
+    db: "cache",
+    source: ["lib/db/playlistRangs.ts", "SELECT tri, maj, data FROM playlist_rangs WHERE cle = ?"],
+    sql: "SELECT tri, maj, data FROM playlist_rangs WHERE cle = ?",
+    args: ["action"],
+    max: 10,
+  },
+  {
+    name: "un classement de playlist, « Voir plus » (rangDe)",
+    db: "cache",
+    source: ["lib/db/playlistRangs.ts", "SELECT tri, maj, data FROM playlist_rangs WHERE cle = ? AND tri = ?"],
+    sql: "SELECT tri, maj, data FROM playlist_rangs WHERE cle = ? AND tri = ?",
+    args: ["action", "note"],
+    max: 4,
+  },
+  {
     name: "fiches de 12 animés (getCachedAnimeMany, paquet de fiches)",
     db: "cache",
     source: ["lib/db/anime.ts", "FROM anime WHERE id IN (${ids.map(() => \"?\").join(\",\")})"],

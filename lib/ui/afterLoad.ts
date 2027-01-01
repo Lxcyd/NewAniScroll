@@ -25,7 +25,7 @@ function slowDevice(): boolean {
   return MOBILE_UA.test(navigator.userAgent) || !!c?.saveData || /(^|-)(2g|3g)$/.test(c?.effectiveType || "");
 }
 
-function whenLoaded(): Promise<void> {
+export function whenLoaded(): Promise<void> {
   if (ready) return Promise.resolve();
   if (!waiting) {
     waiting = new Promise<void>((resolve) => {

@@ -29,6 +29,8 @@ type Props = {
   /** Sous la carte, hors du lien : un bouton. */
   pied?: ReactNode;
   titre?: boolean;
+  /** A l'ecran des son arrivee : son image n'attend pas. */
+  vite?: boolean;
   /** Une autre destination que la fiche ou la lecture. */
   href?: string;
   className?: string;
@@ -40,7 +42,7 @@ export const couleur = (a: Anime) => a.color || (typeof a.coverImage === "object
 /** La couleur d'attente, sous une image arrondie (`as-clip-bg`) : jamais en `background`, elle depasserait dans les coins. */
 export const fondClip = (c: string) => ({ "--clip-bg": c }) as CSSProperties;
 
-function Carte({ a, sous, sur, sans, pied, titre = true, href, className = "", style, large }: Props & { large?: boolean }) {
+function Carte({ a, sous, sur, sans, pied, titre = true, vite, href, className = "", style, large }: Props & { large?: boolean }) {
   const pref = useTitlePref();
   const cible = useClickTarget();
   const nom = pickTitle(a.title, pref);
@@ -56,7 +58,8 @@ function Carte({ a, sous, sur, sans, pied, titre = true, href, className = "", s
               src={(large && a.large) || coverUrl(cover, large ? "full" : "card") || ""}
               srcSet={large ? undefined : cardSrcSet(cover)}
               alt=""
-              loading="lazy"
+              loading={vite ? "eager" : "lazy"}
+              {...(vite ? { fetchpriority: "high" } : {})}
               decoding="async"
               draggable={false}
             />

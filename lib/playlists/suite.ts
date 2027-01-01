@@ -1,6 +1,7 @@
 /**
  * LES CLASSEMENTS D'UNE PLAYLIST et « Voir plus » (Luc, 01/01/2027) : tout le genre, le theme, le studio…, dans le vrai ordre
- * d'AniList, et pas seulement nos 24 animes remis en ordre. Demandes par le navigateur, sans passer par Vercel.
+ * d'AniList, et pas seulement nos 24 animes remis en ordre. Calcules chaque nuit (tools/playlists/rangs.ts) : les 24 premiers
+ * de chaque ordre sont deja dans la page, 72 dans /api/v2/playlist-rangs. Plus loin, ou sans eux : le navigateur demande a AniList.
  * Un univers est deja complet : pas de suite.
  */
 import { ANILIST_ENDPOINT } from "@/lib/anilist/endpoint";
@@ -124,35 +125,64 @@ export const secours = (cle: string, tri: Exclude<Tri, "sortie">, base: any[]): 
     .map((m) => versCarte(m, tri));
 
 /** Ou l'on en est, pour une playlist et un classement. `k` : son rang, pour ceux qui attendent leur tour ; `seuil` : voir `page` ;
-    `bas` : le dernier montre. */
+    `bas` : le dernier montre ; `nuit` : la suite est dans le classement calcule la nuit (lib/db/playlistRangs.ts). */
 type Attend = { a: AnimePlaylist; k: number };
-export type Curseur = { page: number; reste: Attend[]; fini: boolean; seuil: number; bas?: AnimePlaylist };
+export type Curseur = { page: number; reste: Attend[]; fini: boolean; seuil: number; bas?: AnimePlaylist; nuit?: boolean };
+export type TriAnilist = Exclude<Tri, "sortie">;
 export const depart = (): Curseur => ({ page: 1, reste: [], fini: false, seuil: -1 });
 /** Plus rien a montrer : ni chez AniList (`fini`), ni en attente. */
 export const epuise = (c: Curseur) => c.fini && !c.reste.length;
+/** Combien de ceux qui attendent ont deja leur place definitive. */
+const surs = (c: Curseur) => (c.fini ? c.reste.length : c.reste.filter((x) => x.k >= c.seuil).length);
+
+/** Demande a AniList, trois pages au plus (il compte les demandes), jusqu'a ce que `n` animes attendent a leur place. Leve s'il est muet. */
+export async function remplis(cle: string, tri: TriAnilist, c: Curseur, montres: Set<number>, n: number): Promise<Curseur> {
+  const pris = new Set(montres);
+  const reste = c.reste.filter((x) => !pris.has(x.a.id));
+  reste.forEach((x) => pris.add(x.a.id));
+  const r: Curseur = { page: c.page, reste, fini: c.fini, seuil: c.seuil, bas: c.bas };
+  for (let i = 0; i < 3 && !r.fini && surs(r) < n; i++) {
+    const recu = await page(FILTRES[cle], tri, r.page++);
+    r.fini = !recu.encore;
+    for (const m of recu.media) {
+      if (pris.has(m.id) || !garde(m, tri)) continue;
+      pris.add(m.id);
+      reste.push({ a: versCarte(m, tri), k: RANG[tri](m) });
+    }
+    r.seuil = recu.seuil;
+    if ((FILTRES[cle].tag_in as string[] | undefined)?.[1]) reste.sort((a, b) => b.k - a.k);
+  }
+  return r;
+}
+/** Les `n` suivants, et ou l'on en est apres. */
+export function tire(c: Curseur, n = 24): { l: AnimePlaylist[]; c: Curseur } {
+  const montre = Math.min(n, surs(c) || c.reste.length);
+  const l = c.reste.slice(0, montre).map((x) => x.a);
+  return { l, c: { ...c, reste: c.reste.slice(montre), bas: l.at(-1) ?? c.bas } };
+}
+
+/** Le classement de la nuit, demande une fois par page ouverte ; le bord de Vercel le garde un jour. */
+const nuits = new Map<string, Promise<Curseur>>();
+export function prepare(cle: string, tri: TriAnilist): Promise<Curseur> {
+  const id = `${cle} ${tri}`;
+  let p = nuits.get(id);
+  if (!p) {
+    p = fetch(`/api/v2/playlist-rangs?cle=${cle}&tri=${tri}`, { signal: timeoutSignal(8_000) }).then(async (r) => {
+      const c = r.ok && (await r.json()).c;
+      if (!c) throw new Error("pas de classement de la nuit");
+      return c;
+    });
+    nuits.set(id, p);
+    p.catch(() => nuits.delete(id));
+  }
+  return p;
+}
 
 /** Les `n` animes suivants du classement, sans ceux deja montres (`montres`, dans l'ordre). Leve si ni AniList ni notre base ne repondent. */
-export async function suite(p: Playlist, tri: Exclude<Tri, "sortie">, c: Curseur, montres: Set<number>, n = 24): Promise<{ l: AnimePlaylist[]; c: Curseur }> {
-  let { page: k, fini, seuil } = c;
-  const pris = new Set(montres);
-  const l = c.reste.filter((x) => !pris.has(x.a.id));
-  l.forEach((x) => pris.add(x.a.id));
-  const surs = () => (fini ? l.length : l.filter((x) => x.k >= seuil).length);
-  let prets = surs();
+export async function suite(p: Playlist, tri: TriAnilist, c: Curseur, montres: Set<number>, n = 24): Promise<{ l: AnimePlaylist[]; c: Curseur }> {
   try {
-    // Trois pages au plus par appui : AniList compte les demandes.
-    for (let i = 0; i < 3 && prets < n && !fini; i++) {
-      const r = await page(FILTRES[p.cle], tri, k++);
-      fini = !r.encore;
-      for (const m of r.media) {
-        if (pris.has(m.id) || !garde(m, tri)) continue;
-        pris.add(m.id);
-        l.push({ a: versCarte(m, tri), k: RANG[tri](m) });
-      }
-      seuil = r.seuil;
-      if ((FILTRES[p.cle].tag_in as string[] | undefined)?.[1]) l.sort((a, b) => b.k - a.k);
-      prets = surs();
-    }
+    const ici = c.nuit ? { ...(await prepare(p.cle, tri).catch(depart)), bas: c.bas } : c;
+    return tire(await remplis(p.cle, tri, ici, montres, n), n);
   } catch {
     const r = await fetch(`/api/v2/playlist-secours?cle=${p.cle}&tri=${tri}`, { signal: timeoutSignal(15_000) });
     const base: AnimePlaylist[] = r.ok ? (await r.json()).animes : [];
@@ -163,6 +193,4 @@ export async function suite(p: Playlist, tri: Exclude<Tri, "sortie">, c: Curseur
     const suivants = base.slice(dernier + 1).filter((a) => !montres.has(a.id) && apres(a));
     return { l: suivants.slice(0, n), c: { seuil: -1, page: 1, reste: suivants.slice(n).map((a) => ({ a, k: 0 })), fini: true } };
   }
-  const montre = Math.min(n, prets || l.length);
-  return { l: l.slice(0, montre).map((x) => x.a), c: { page: k, reste: l.slice(montre), fini, seuil, bas: l[montre - 1]?.a ?? c.bas } };
 }
