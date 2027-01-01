@@ -1,6 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { redis } from "@/lib/redis";
 import { anilistFetch } from "@/lib/anilist/anilistFetch";
+import { catalogueRepli, range } from "@/lib/db/catalogueRepli";
 import { setEdgeCache, setEdgeErrorCache } from "@/lib/http/edgeCache";
 
 /**
@@ -92,6 +93,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
        "there is nothing here", a distinction the 503 carried in principle and
        that nothing was reading in practice. */
     setEdgeErrorCache(res);
+    const base = range(await catalogueRepli(), sort);
+    if (base.length) return res.status(200).json({ media: base.slice((page - 1) * PER_PAGE, page * PER_PAGE), hasNextPage: base.length > page * PER_PAGE, degraded: true });
     return res
       .status(200)
       .json({ media: [], hasNextPage: false, degraded: true, error: "AniList unavailable" });

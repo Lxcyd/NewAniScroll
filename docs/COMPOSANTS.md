@@ -289,7 +289,7 @@ variante, on l'ajoute au composant.
   à AniList par le navigateur ([suite.ts](../lib/playlists/suite.ts) ; une nouvelle playlist y met son filtre). Pas pour un univers, déjà complet, ni pour ADN, qu'AniList ne connaît pas.
 - **Ordres** (Luc, 01/01/2027) : **Pour toi** (notre sélection de bons animes, la même pour tous : ranger selon les goûts du visiteur a été essayé et refusé),
   **Tendances**, **Mieux notés**, **Nouveautés**. Les trois derniers sont le vrai classement d'AniList pour tout le sujet, et « Voir plus » continue le même : jamais nos 24 animes remis en ordre.
-  Univers : Ordre de sortie, Mieux notés. Refusés : « Notre ordre », « Popularité », « Moins connus ». Tout part du navigateur vers AniList, rien vers Vercel ni Turso.
+  Univers : Ordre de sortie, Mieux notés. Refusés : « Notre ordre », « Popularité », « Moins connus ». Tout part du navigateur vers AniList ; s'il est muet, notre base prend le relais ([playlist-secours](../pages/api/v2/playlist-secours.ts)).
 - **Aucun saut d'un pixel à la fin d'une animation** (Luc, 01/01/2027) : largeur, hauteur et place d'une tuile sont des **nombres entiers de pixels** (« PIXELS ENTIERS » dans
   [playlists.css](../styles/playlists.css)), et le vol vise l'endroit exact où le navigateur pose l'image (`entiere`, envol.ts).
 - **Chargement** : titres et logos attendent d'être près de l'écran, comme les images (220 d'un coup pesaient 6 Mo) ; la couleur moyenne de l'image (`c`) tient sa place.

@@ -169,6 +169,14 @@ const CASES = [
     max: 10,
   },
   {
+    name: "catalogue de secours, AniList muet (catalogueRepli)",
+    db: "cache",
+    source: ["lib/db/catalogueRepli.ts", "SELECT data, br FROM anime WHERE is_adult = 0 ORDER BY popularity DESC LIMIT ?"],
+    sql: "SELECT data, br FROM anime WHERE is_adult = 0 ORDER BY popularity DESC LIMIT ?",
+    args: [1500],
+    max: 2_500,
+  },
+  {
     name: "fiches de 12 animés (getCachedAnimeMany, paquet de fiches)",
     db: "cache",
     source: ["lib/db/anime.ts", "FROM anime WHERE id IN (${ids.map(() => \"?\").join(\",\")})"],

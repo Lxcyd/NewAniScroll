@@ -1,6 +1,9 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { clientIp, memoryThrottle } from "@/lib/auth/throttle";
 import { aniAdvanceSearch } from "@/lib/anilist/aniAdvanceSearch";
+import { searchAnime } from "@/lib/db/anime";
+import { catalogueRepli, pageRepli } from "@/lib/db/catalogueRepli";
+import { setEdgeErrorCache } from "@/lib/http/edgeCache";
 
 /**
  * Server-side wrapper around `aniAdvanceSearch` so the search page can
@@ -39,7 +42,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(429).json({ error: "rate" });
     }
     const borne = (v: unknown, max: number) => (v == null ? undefined : Math.min(max, Math.max(1, Math.floor(Number(v)) || 1)));
-    const page = await aniAdvanceSearch({
+    const demande = {
       search: typeof body.search === "string" ? body.search.slice(0, 200) : undefined,
       type: body.type,
       genres: Array.isArray(body.genres) ? body.genres.slice(0, 60).filter((g: any) => g && typeof g === "object") : undefined,
@@ -50,7 +53,16 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       seasonYear: body.seasonYear,
       perPage: borne(body.perPage, 50),
       adult: body.adult === true,
-    });
+    };
+    const page = await aniAdvanceSearch(demande);
+    /* AniList muet : notre base (01/01/2027). Une minute au bord : AniList reprend la main des son retour. */
+    if (!page && (!body.type || body.type === "ANIME")) {
+      const l = demande.search ? (await searchAnime(demande.search, 40)).filter((m) => m && (demande.adult || !m.isAdult)) : await catalogueRepli();
+      if (l.length) {
+        setEdgeErrorCache(res);
+        return res.status(200).json(pageRepli(l, demande, !!demande.search));
+      }
+    }
     // Un echec (null) n'est pas une reponse : ne pas le garder au bord.
     if (!page) {
       res.setHeader("Cache-Control", "no-store");

@@ -6,6 +6,22 @@ crons de rafraichissement, usage-monitor, analytics, et les releases
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 01/01/2027 - AniList dit stop : une pause, et notre base
+
+Luc : « on arrive aux limites, pas de fallback sur notre DB ». Mesure (compte simule, gestes rapides, ~1 000 requetes par
+visite) : 4 annulees seulement, presque toutes des bouts de video. Le gaspillage etait ailleurs : pendant un 429, chaque fiche
+ouverte redemandait toute la liste et tous les favoris. **20 demandes a AniList par visite en panne, 1 apres.**
+
+- `lib/anilist/garde.ts`, pose sur `fetch` : pause partagee entre onglets apres un stop, lectures en double reunies, copie
+  de 10 min des lectures sans compte, page quittee = reponse gardee. Les ecritures passent toujours.
+- `lib/db/catalogueRepli.ts` : les 1 500 animes les plus suivis, lus une fois par instance et par 6 h, seulement si AniList est
+  muet (plafond dans query-cost.mjs). Sert la recherche, Decouvrir, Populaires / Tendances et les classements des playlists
+  (`/api/v2/playlist-secours`). Decouvrir gardait une page VIDE 30 min au bord en cas de panne.
+- Liste et favoris AniList : relus au plus toutes les 15 min (5 avant), une minute de repos apres un refus.
+- Piege AniList : `tag_in: [a, b]` et `genre_in` veulent dire a ET b.
+- Chez nous : les ~100 `/api/v2/fiche` d'une visite sont presque toutes servies par Cloudflare ; les doublons vus dans l'onglet
+  Reseau viennent du cache du navigateur (0 octet). Rien a y gagner.
+
 ## 2027-01-01 (2) — Audit des taches GitHub : « pas de reponse » n'est pas « rien »
 
 - Tout part a l'heure, presque tout est vert, mais trois taches vertes ecrivaient une panne comme un resultat :

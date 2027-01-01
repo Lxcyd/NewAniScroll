@@ -85,6 +85,8 @@ jobs:
 
       - name: Memoire de l'accueil
         run: npx --yes tsx tools/checks/check-accueil.ts
+      - name: Garde AniList (un stop coupe les lectures)
+        run: npx --yes tsx tools/checks/check-garde-anilist.ts
       - name: Le doigt sur la barre du profil
         run: npx --yes tsx tools/checks/check-doigt.ts
       - name: Le profil garde sur le telephone

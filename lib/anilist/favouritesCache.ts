@@ -16,7 +16,10 @@
 import { timeoutSignal } from "@/lib/net/timeoutSignal";
 import { useEffect, useState } from "react";
 
-const TTL_MS = 5 * 60 * 1000;
+/* Comme userListCache.ts : 15 min, et une minute de repos apres un refus. */
+const TTL_MS = 15 * 60 * 1000;
+const ECHEC_MS = 60_000;
+let echec = 0;
 const SS_KEY = "aniscroll.favourites";
 export const FAVOURITES_EVENT = "aniscroll:favourites:change";
 
@@ -103,6 +106,8 @@ export function loadFavourites(token: string, opts?: { force?: boolean }): Promi
     return Promise.resolve(ids);
   }
 
+  if (!force && Date.now() - echec < ECHEC_MS) return Promise.resolve(ids ?? new Set(fromSession?.ids ?? []));
+
   const run = (async () => {
     const set = new Set<number>();
     let ok = false;
@@ -127,8 +132,10 @@ export function loadFavourites(token: string, opts?: { force?: boolean }): Promi
       }
       ids = set;
       loadedAt = Date.now();
+      echec = 0;
       writeSession(set);
     } catch {
+      echec = Date.now();
       /* AniList muet : la dernière copie connue, même périmée, plutôt que des
          cœurs tous vides. Sans copie, `ids` reste null et la prochaine
          ouverture réessaie. */

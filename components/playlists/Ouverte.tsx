@@ -8,7 +8,7 @@ import Footer from "@/components/shared/footer";
 import { Affiche, Note } from "@/components/home/Cartes";
 import { deFamille, image, langue, type AnimePlaylist, type Playlist } from "@/lib/playlists";
 import { enVol, ferme, pose, quitte } from "@/lib/playlists/envol";
-import { aUneSuite, depart, suite, type Curseur, type Tri } from "@/lib/playlists/suite";
+import { aUneSuite, depart, epuise, suite, type Curseur, type Tri } from "@/lib/playlists/suite";
 import { useUnderAsleep } from "@/lib/fiche/popupLinks";
 import { useGel } from "@/lib/mobile/gel";
 import { useVoileBanniere } from "@/lib/mobile/useVoileBanniere";
@@ -192,7 +192,7 @@ export default function Ouverte({ p, animes }: { p: Playlist; animes: AnimePlayl
             <Affiche key={a.id} a={a} className={`as-pl-carte${i >= n ? " as-pl-neuve" : ""}`} style={{ ["--i" as any]: Math.min(i >= n ? i - n : i, 24) }} sur={<Note note={a.note} l={i18n.language} />} sous={a.annee} />
           ))}
         </div>
-        {aUneSuite(p) && !curseur.fini && !voulu && (
+        {aUneSuite(p) && !epuise(curseur) && !voulu && (
           <div className="as-pl-plus as-pl-entre">
             <button type="button" className="as-bouton" aria-disabled={charge === "oui"} onClick={() => charge !== "oui" && void plus()}>
               {t(charge === "oui" ? "playlists.charge" : "playlists.voirPlus")}

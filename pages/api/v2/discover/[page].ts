@@ -1,7 +1,8 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { redis } from "@/lib/redis";
 import { anilistFetch } from "@/lib/anilist/anilistFetch";
-import { setEdgeCache } from "@/lib/http/edgeCache";
+import { catalogueRepli, range } from "@/lib/db/catalogueRepli";
+import { setEdgeCache, setEdgeErrorCache } from "@/lib/http/edgeCache";
 
 /**
  * GET /api/v2/discover/<page>
@@ -75,7 +76,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     // `discover:v2:` below keeps the payload 30 min — see cacheSuccess.
     cacheSuccess: false,
   });
-  const media = json?.data?.Page?.media || [];
+  if (!json?.data?.Page) {
+    /* AniList muet (01/01/2027) : notre base, une minute au bord. Une page vide y restait 30 min. */
+    const base = range((await catalogueRepli()).filter((m) => m.status === "RELEASING"), "TRENDING_DESC");
+    setEdgeErrorCache(res);
+    return res.status(200).json({ media: base.slice((page - 1) * 20, page * 20) });
+  }
+  const media = json.data.Page.media || [];
   /* No TMDB enrichment here, deliberately: TMDB backdrops are scoped to the
      home page's recommendation hero (user decision, 2026-08-08). The discover
      deck keeps AniList's banner. */

@@ -47,6 +47,7 @@ import type { SyncDirection } from "@/components/shared/SyncDirectionModal";
 import { useTranslation } from "react-i18next";
 import type { AppProps } from "next/app";
 import type { i18n as I18n } from "i18next";
+import { poseGardeAnilist } from "@/lib/anilist/garde";
 import { installAnilistWriteGuard } from "@/lib/anilist/writeGuard";
 import { installPopupLinks, onSheetWanted } from "@/lib/fiche/popupLinks";
 import { AfterLoad, apresChargement, useAfterLoadAll } from "@/lib/ui/afterLoad";
@@ -67,6 +68,8 @@ redemandeMorceaux();
 /* Hors de aniscroll.com, aucune mutation ne part vers AniList (localhost,
    dev, previews) — posé avant tout effet, au chargement du module. */
 if (typeof window !== "undefined") installAnilistWriteGuard();
+/* Un stop d'AniList arrete toutes les lectures, dans tous les onglets. */
+poseGardeAnilist();
 
 /*
  * Everything below is mounted by _app on EVERY page, and none of it renders a

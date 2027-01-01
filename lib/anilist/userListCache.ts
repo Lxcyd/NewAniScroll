@@ -45,7 +45,11 @@ function announce(modif = false): void {
   }
 }
 
-const TTL_MS = 5 * 60 * 1000;
+/* 15 min (5 avant le 01/01/2027) : ce qu'on change ici s'ecrit aussitot dans la copie (patchListEntry). */
+const TTL_MS = 15 * 60 * 1000;
+/** Apres un refus (jeton perime, reponse vide…), pas de nouvel essai a chaque fiche ouverte. */
+const ECHEC_MS = 60_000;
+let echec = 0;
 const SS_KEY = (userName: string) => `aniscroll.userList.${userName}`;
 
 // Per-userName in-memory state.
@@ -204,6 +208,7 @@ export async function getUserList(
     }
     const pending = inflight.get(userName);
     if (pending) return pending;
+    if (Date.now() - echec < ECHEC_MS) return lastKnown(userName);
   }
 
   const p = (async () => {
@@ -218,19 +223,21 @@ export async function getUserList(
         },
         body: JSON.stringify({ query: LIST_QUERY, variables: { userName } }),
       });
-      if (!res.ok) return lastKnown(userName);
+      if (!res.ok) return (echec = Date.now()), lastKnown(userName);
       const json = await res.json();
       /* Un 200 sans collection (erreur GraphQL, AniList qui vacille) n'est pas
          une liste vide : l'écrire effaçait la copie et annonçait « pas dans la
          liste » partout. */
-      if (!json?.data?.MediaListCollection) return lastKnown(userName);
+      if (!json?.data?.MediaListCollection) return (echec = Date.now()), lastKnown(userName);
       const entries = parseCollection(json);
       const map = entriesToMap(entries);
       memCache.set(userName, { map, ts: Date.now() });
       writeSession(userName, entries);
       announce();
+      echec = 0;
       return map;
     } catch {
+      echec = Date.now();
       return lastKnown(userName);
     } finally {
       inflight.delete(userName);
