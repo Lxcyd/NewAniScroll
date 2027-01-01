@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { fondClip } from "@/components/home/Cartes";
-import { ANNEE, type Sortie } from "@/lib/sorties";
+import { ANNEE, image, type Sortie } from "@/lib/sorties";
 
 /** « Saison 3 • 10 janv. » : ce que c'est, puis le jour ou le mois s'ils sont annonces. */
 export function useQuand() {
@@ -22,10 +22,10 @@ export default function Banniere({ s, petite, sur }: { s: Sortie; petite?: boole
   return (
     <span className="as-so-ban as-clip-bg" style={{ ...fondClip(s.fond), "--c": s.couleur, "--r": s.ratio } as CSSProperties}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img className="as-so-fond" src={`/sorties/${petite ? "m" : "b"}/${s.id}.webp`} alt="" loading={petite ? "eager" : "lazy"} decoding="async" draggable={false} />
+      <img className="as-so-fond" src={image(s, petite ? "m" : "b")} alt="" loading={petite ? "eager" : "lazy"} decoding="async" draggable={false} />
       {!petite && (
         // eslint-disable-next-line @next/next/no-img-element
-        <img className="as-so-logo" src={`/sorties/l/${s.id}.webp`} alt="" loading="lazy" decoding="async" draggable={false} />
+        <img className="as-so-logo" src={image(s, "l")} alt="" loading="lazy" decoding="async" draggable={false} />
       )}
       <span className="as-so-date">
         <span className="as-so-quoi">{sur ?? quand(s)}</span>

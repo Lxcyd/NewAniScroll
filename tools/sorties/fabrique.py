@@ -6,7 +6,7 @@ Le dossier contient `choix.py` (image, place du visage, logo de chaque titre), `
 Les titres deja au depot et absents du dossier y restent ; un titre du dossier remplace le sien.
 Ecrit : b/ = fonds 960 x 290, l/ = logos, m/ = petites bannieres 480 x 145 logo compris, pour le bandeau de l'accueil.
 """
-import io, json, math, os, re, shutil, sys, urllib.request
+import hashlib, io, json, math, os, re, shutil, sys, urllib.request
 from PIL import Image, ImageDraw, ImageFont
 
 T = os.path.abspath(sys.argv[1])
@@ -104,7 +104,7 @@ for r in R:
         p.paste(g, (round(480 * 0.18 - w / 2), round((145 - g.height) / 2)), g)
         p.save(f"public/sorties/m/{i}.webp", quality=74, method=6)
     d = m["startDate"]
-    S.append(dict(id=i, title=m["title"], quoi=cle(r["q"]), an=d["year"], mois=d["month"], jour=d["day"], pop=m["popularity"], note=m["averageScore"] or avant(m), ratio=round(k, 3), fond=r["f"], couleur=r["c"]))
+    S.append(dict(id=i, title=m["title"], quoi=cle(r["q"]), an=d["year"], mois=d["month"], jour=d["day"], pop=m["popularity"], note=m["averageScore"] or avant(m), ratio=round(k, 3), fond=r["f"], couleur=r["c"], v=hashlib.md5(b"".join(open(f"public/sorties/{x}/{i}.webp", "rb").read() for x in "bl")).hexdigest()[:6]))  # v : une image refaite change d'adresse
 S = [s for s in json.load(open(F)) if s["id"] not in M] + S
 open(F, "w").write("[\n" + ",\n".join(json.dumps(s, ensure_ascii=False) for s in S) + "\n]\n")
 print(len(S), "titres ; sans note :", [s["title"]["romaji"][:30] for s in S if not s["note"]])

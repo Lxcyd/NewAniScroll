@@ -11,7 +11,7 @@ import Banniere, { useQuand } from "@/components/sorties/Banniere";
 import Mois from "@/components/sorties/Mois";
 import { LES_MOIS } from "@/components/sorties/Roulette";
 import { glisseCase } from "@/lib/home/passage";
-import { ANNEE, parDate, parNote, type Sortie } from "@/lib/sorties";
+import { ANNEE, image, parDate, parNote, type Sortie } from "@/lib/sorties";
 import { range, retient, type Avant } from "@/lib/sorties/rangement";
 import { useSwipeTabs } from "@/lib/mobile/useSwipeTabs";
 import { regrille } from "@/lib/ui/regrille";
@@ -19,7 +19,7 @@ import { animeHref, useClickTarget } from "@/lib/prefs/clickTarget";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
 
 const charge = (l: Sortie[]) => {
-  for (const s of l) for (const d of ["b", "l"]) new Image().src = `/sorties/${d}/${s.id}.webp`;
+  for (const s of l) for (const d of ["b", "l"] as const) new Image().src = image(s, d);
 };
 const useAvantPeinture = typeof window === "undefined" ? useEffect : useLayoutEffect;
 

@@ -16,9 +16,14 @@ export type Sortie = {
   ratio: number;
   fond: string;
   couleur: string;
+  /** Change avec ses images : elles restent une semaine dans le navigateur, une image refaite doit arriver tout de suite. */
+  v: string;
   /** Peu attendu : sur la page, apres les autres ; jamais a l'accueil. */
   moins?: true;
 };
+
+/** L'adresse d'une de ses images : `b` le fond, `l` le logo, `m` la petite banniere. */
+export const image = (s: Pick<Sortie, "id" | "v">, d: "b" | "l" | "m") => `/sorties/${d}/${s.id}.webp?v=${s.v}`;
 
 /** L'annee montree par l'accueil et par la page des sorties. */
 export const ANNEE = 2027;

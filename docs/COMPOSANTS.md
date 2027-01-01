@@ -368,6 +368,7 @@ variante, on l'ajoute au composant.
   D'abord les plus attendus, puis les moins connus (`moins`, [autres.json](../lib/sorties/autres.json)), **tous en bannière : sans bannière, un titre n'est pas affiché**
   (Luc, 01/01/2027), jamais d'affiche à la place. Avant de renoncer, chercher vraiment une image ; une belle affiche suffit, recadrée sur le visage.
   **Une image trop courte est prolongée** par son reflet de plus en plus flou ([bande.py](../tools/sorties/bande.py)), jamais coupée par une couleur unie.
+  Une image refaite **change d'adresse** (`v`, posé par `fabrique.py`) : sinon le navigateur garde l'ancienne une semaine (JoJo, 01/01/2027).
   **Trois boutons, jamais une barre de mois** (Luc, 01/01/2027) : « Tous », « Mois inconnu » et [le mois](../components/sorties/Mois.tsx) entre deux flèches, en **une seule boîte
   avec une toute petite vague entre les deux compartiments** (4 px de creux, jamais plus) ; au doigt, l'un sous l'autre.
   Toucher le mois ouvre **[la roulette](../components/sorties/Roulette.tsx)** (Luc, 01/01/2027, n° 3 sur 20 ; **plus de menu déroulant**) : un tambour en relief des douze mois,
