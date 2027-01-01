@@ -81,7 +81,7 @@ if (tel) {
   const barre = await tire(pouce[0], pouce[1], pouce[1] - 150); dit("tiree par sa barre jusqu'en haut", pouce[2] > 20 && /janvier|january/i.test(barre) && (await roue())[0], barre);
   await clique('.as-so-roue [data-mois="4"]'); await dors(1400);
   const l = []; for (let i = 0; i < 5; i++) l.push(await cran(100));
-  dit("un cran de molette = un mois, les vides sautes", l.length === 5 && /octobre|october/i.test(l[4]) && (await roue())[0] && (await ev("scrollY")) === 0, l.join(" "));
+  dit("un cran de molette = un mois, les vides aussi", l.length === 5 && /septembre|september/i.test(l[4]) && (await ev(`!!document.querySelector(".as-so-vide") && !document.querySelector(".as-so-corps .as-so-ban")`)) && (await roue())[0] && (await ev("scrollY")) === 0, l.join(" "));
 }
 await photo("roue");
 await ev(`document.querySelector('.as-so-roue [aria-selected="true"]').click()`); await dors(600);
@@ -106,7 +106,7 @@ dit("par note, de la meilleure a la moins bonne", notes.length > 40 && notes.eve
 await clique('[data-tri="date"]'); await dors(1100);
 dit("de nouveau dans l'ordre des dates", JSON.stringify(await ev(ids)) === JSON.stringify(tous));
 // On ouvre une fiche, on revient : la page comme on l'a laissee.
-await clique(".as-so-nom"); await dors(900); const avantFiche = await ev(nom);
+await clique(".as-so-nom"); await dors(900); await clique('[data-pas="1"]'); await dors(900); const avantFiche = await ev(nom);
 await clique(".as-so-grille > li a"); await dors(3500); await ev("history.back()"); await attend(`/releases$/.test(location.pathname) && !!document.querySelector(".as-so-nom")`); await dors(900);
 dit("revenir d'une fiche garde le mois", (await ev(nom)) === avantFiche, await ev(nom));
 dit("la page ne deborde pas", await ev(`document.documentElement.scrollWidth <= innerWidth`));

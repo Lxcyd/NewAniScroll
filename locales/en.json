@@ -3718,6 +3718,8 @@
     "avant": "Previous month",
     "apres": "Next month",
     "choisirMois": "Pick a month",
+    "vide": "Nothing planned for now",
+    "videSous": "No anime has been announced for {{mois}} yet.",
     "montrer": "Show",
     "moinsTitre_one": "{{count}} lesser-known anime",
     "moinsTitre_other": "{{count}} lesser-known anime",

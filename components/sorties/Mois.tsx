@@ -1,11 +1,11 @@
 import { useEffect, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/24/outline";
-import Roulette from "./Roulette";
+import Roulette, { LES_MOIS } from "./Roulette";
 
 type Props = {
-  /** Les mois ou quelque chose sort. */
-  mois: number[];
+  /** Les mois ou rien n'est annonce : on y va aussi, un peu plus pales dans la roulette. */
+  vides: number[];
   m: number;
   /** C'est la vue choisie : case rose. */
   actif: boolean;
@@ -17,10 +17,9 @@ type Props = {
  * LE BOUTON DU MOIS de la page des sorties (docs/COMPOSANTS.md ; Luc, 01/01/2027) : une fleche de chaque cote, et au
  * milieu le mois, qui ouvre la roulette des autres.
  */
-export default function Mois({ mois, m, actif, nom, choisit }: Props) {
+export default function Mois({ vides, m, actif, nom, choisit }: Props) {
   const { t } = useTranslation();
   const [ouvert, setOuvert] = useState(false);
-  const rang = mois.indexOf(m);
   /** Le mois ecrit : celui qui passe au milieu de la roulette pendant qu'elle tourne. `sens` : d'ou il arrive. */
   const [vu, setVu] = useState({ x: m, sens: 0 });
   const passe = (x: number) => setVu((v) => (v.x === x ? v : { x, sens: Math.sign(x - v.x) }));
@@ -36,15 +35,15 @@ export default function Mois({ mois, m, actif, nom, choisit }: Props) {
   }, [ouvert, actif]);
 
   const fleche = (d: 1 | -1) => (
-    <button type="button" data-pas={d} disabled={mois[rang + d] === undefined} aria-label={t(d > 0 ? "sorties.apres" : "sorties.avant")} onClick={() => choisit(mois[rang + d])}>
+    <button type="button" data-pas={d} disabled={!LES_MOIS.includes(m + d)} aria-label={t(d > 0 ? "sorties.apres" : "sorties.avant")} onClick={() => choisit(m + d)}>
       {d > 0 ? <ChevronRightIcon className="h-5 w-5" strokeWidth={2.6} /> : <ChevronLeftIcon className="h-5 w-5" strokeWidth={2.6} />}
     </button>
   );
   const clavier = (e: KeyboardEvent) => {
     const x = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-    if (!x || mois[rang + x] === undefined) return;
+    if (!x || !LES_MOIS.includes(m + x)) return;
     e.preventDefault();
-    choisit(mois[rang + x]);
+    choisit(m + x);
   };
   return (
     <>
@@ -60,7 +59,7 @@ export default function Mois({ mois, m, actif, nom, choisit }: Props) {
               {fleche(1)}
         </div>
       </div>
-      <Roulette ouverte={ouvert && actif} mois={mois} m={m} nom={nom} choisit={choisit} passe={passe} ferme={() => setOuvert(false)} />
+      <Roulette ouverte={ouvert && actif} vides={vides} m={m} nom={nom} choisit={choisit} passe={passe} ferme={() => setOuvert(false)} />
     </>
   );
 }

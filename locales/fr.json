@@ -3718,6 +3718,8 @@
     "avant": "Mois d'avant",
     "apres": "Mois d'après",
     "choisirMois": "Choisir un mois",
+    "vide": "Rien de prévu pour l'instant",
+    "videSous": "Aucun anime n'est encore annoncé pour {{mois}}.",
     "montrer": "Montrer",
     "moinsTitre_one": "{{count}} anime moins connu",
     "moinsTitre_other": "{{count}} animes moins connus",

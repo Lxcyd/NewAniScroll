@@ -140,6 +140,10 @@
 .as-so-grille a { display: block; border-radius: 12px; }
 .as-so-grille a:focus-visible { outline: 3px solid var(--brand-primary, #e94560); outline-offset: -3px; }
 .as-so-mois > .as-seg-rose { border-radius: 9px; }
+/* Un mois sans rien : assez haut pour y glisser le doigt. */
+.as-so-vide { display: grid; align-content: center; justify-items: center; gap: 8px; min-height: 320px; text-align: center; }
+.as-so-vide h2 { font: 600 26px/1.2 Outfit, sans-serif; color: #fff; }
+.as-so-vide p { font: 17px/1.4 Karla, sans-serif; color: #b0b1bb; }
 /* Les moins connus, a la suite. */
 .as-so-autres { margin-top: 44px; }
 .as-so-autres:first-child { margin-top: 24px; }

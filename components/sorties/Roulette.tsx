@@ -11,12 +11,12 @@ const RAYON = PAS / ((ANGLE * Math.PI) / 180);
 /** Le ressort : il garde son elan d'un cran a l'autre, et se pose avec un leger rebond. */
 const RAIDEUR = 210;
 const FREIN = 23;
-const TOUS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+export const LES_MOIS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 
 type Props = {
   ouverte: boolean;
-  /** Les mois ou quelque chose sort : la roulette ne s'arrete que sur eux. */
-  mois: number[];
+  /** Les mois ou rien n'est annonce : plus pales. */
+  vides: number[];
   m: number;
   nom: (m: number) => string;
   choisit: (m: number) => void;
@@ -30,7 +30,7 @@ type Props = {
  * bouton, celui du milieu est choisi. Doigt : le defilement du telephone ; souris : un cran de molette = un mois,
  * on l'attrape aussi pour la lancer ; barre ; clic ; fleches du clavier.
  */
-export default function Roulette({ ouverte, mois, m, nom, choisit, passe, ferme }: Props) {
+export default function Roulette({ ouverte, vides, m, nom, choisit, passe, ferme }: Props) {
   const { t } = useTranslation();
   const rouleau = useRef<HTMLDivElement>(null);
   const boite = useRef<HTMLDivElement>(null);
@@ -39,7 +39,7 @@ export default function Roulette({ ouverte, mois, m, nom, choisit, passe, ferme 
   const tire = useRef<{ y: number; ou: number; bouge: boolean; t: number; v: number } | null>(null);
   const glisse = useRef(false);
 
-  const proche = (x: number) => mois.reduce((a, b) => (Math.abs(b - x) < Math.abs(a - x) ? b : a));
+  const proche = (x: number) => Math.min(12, Math.max(1, Math.round(x)));
   /** Chaque mois a sa place sur le tambour. */
   const peint = (ou: number) => {
     const e = rouleau.current!;
@@ -53,7 +53,7 @@ export default function Roulette({ ouverte, mois, m, nom, choisit, passe, ferme 
       if (Math.abs(a) > 80) return;
       const rad = (a * Math.PI) / 180;
       s.transform = `translate3d(0,${(RAYON * Math.sin(rad) - (i * PAS - haut)).toFixed(2)}px,${(RAYON * (Math.cos(rad) - 1)).toFixed(2)}px) rotateX(${(-a).toFixed(2)}deg)`;
-      s.opacity = `${Math.max(0, Math.cos(rad) ** 1.6) * (c.hasAttribute("disabled") ? 0.35 : 1)}`;
+      s.opacity = `${Math.max(0, Math.cos(rad) ** 1.6) * (c.hasAttribute("data-vide") ? 0.5 + 0.5 * Math.max(0, 1 - Math.abs(d)) : 1)}`;
     });
     const x = dernier.current.proche(ou);
     if (x !== r.current.vu) dernier.current.passe((r.current.vu = x));
@@ -95,8 +95,7 @@ export default function Roulette({ ouverte, mois, m, nom, choisit, passe, ferme 
     c.image = requestAnimationFrame(avance);
   };
   const pas = (d: number) => {
-    const x = mois[mois.indexOf(r.current.vers) + d];
-    if (x !== undefined) vise(x);
+    vise(proche(r.current.vers + d));
   };
   const dernier = useRef({ m, choisit, passe, pas, proche });
   useLayoutEffect(() => {
@@ -178,9 +177,8 @@ export default function Roulette({ ouverte, mois, m, nom, choisit, passe, ferme 
     }
     let ou = d.ou - (e.clientY - d.y) / PAS;
     // Au bout, elle resiste.
-    const [a, b] = [mois[0], mois[mois.length - 1]];
-    if (ou < a) ou = a - (a - ou) * 0.3;
-    if (ou > b) ou = b + (ou - b) * 0.3;
+    if (ou < 1) ou = 1 - (1 - ou) * 0.3;
+    if (ou > 12) ou = 12 + (ou - 12) * 0.3;
     const dt = Math.max(1, e.timeStamp - d.t) / 1000;
     d.v = d.v * 0.6 + ((ou - r.current.ou) / dt) * 0.4;
     d.t = e.timeStamp;
@@ -229,9 +227,9 @@ export default function Roulette({ ouverte, mois, m, nom, choisit, passe, ferme 
             onTouchEnd={() => ((r.current.doigt = false), arret())}
             onTouchCancel={() => ((r.current.doigt = false), arret())}
           >
-            {TOUS.map((x) => (
+            {LES_MOIS.map((x) => (
               // Toucher le mois deja choisi referme la roulette.
-              <button key={x} type="button" role="option" tabIndex={-1} data-mois={x} aria-selected={x === m} disabled={!mois.includes(x)} onClick={() => glisse.current || (x === m && !r.current.image ? ferme() : vise(x))}>
+              <button key={x} type="button" role="option" tabIndex={-1} data-mois={x} aria-selected={x === m} data-vide={vides.includes(x) || undefined} onClick={() => glisse.current || (x === m && !r.current.image ? ferme() : vise(x))}>
                 {nom(x)}
               </button>
             ))}

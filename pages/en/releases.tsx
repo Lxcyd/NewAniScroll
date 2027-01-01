@@ -7,6 +7,7 @@ import { Navbar } from "@/components/shared/NavBar";
 import Footer from "@/components/shared/footer";
 import Banniere, { useQuand } from "@/components/sorties/Banniere";
 import Mois from "@/components/sorties/Mois";
+import { LES_MOIS } from "@/components/sorties/Roulette";
 import { glisseCase } from "@/lib/home/passage";
 import { ANNEE, parDate, parNote, type Sortie } from "@/lib/sorties";
 import { range, retient, type Avant } from "@/lib/sorties/rangement";
@@ -35,15 +36,9 @@ const memoire = { cle: "", tri: "date" as Tri, vue: "mois" as Vue, mois: 0 };
 /** TOUTES LES SORTIES DE L'ANNEE (docs/COMPOSANTS.md) : les plus attendus, puis les moins connus, tous en banniere ; un mois a la fois, tous, ou ceux dont le mois est inconnu. */
 export default function Releases({ sorties, ceMois }: { sorties: Sortie[]; ceMois: number }) {
   const { t, i18n } = useTranslation();
-  const compte = useMemo(() => {
-    const c = new Map<number, number>();
-    for (const s of sorties) c.set(s.mois ?? 0, (c.get(s.mois ?? 0) ?? 0) + 1);
-    return c;
-  }, [sorties]);
-  const lesMois = useMemo(() => [...compte.keys()].filter(Boolean).sort((a, b) => a - b), [compte]);
-  /** Rien ce mois-la : le suivant ou il y a quelque chose. */
-  const proche = (m: number) => lesMois.find((x) => x >= m) ?? lesMois[0];
-  const [etat, setEtat] = useState(() => ({ tri: "date" as Tri, vue: "mois" as Vue, mois: proche(ceMois) }));
+  /** Rien d'annonce ces mois-la : on y va quand meme, la page le dit. */
+  const vides = useMemo(() => LES_MOIS.filter((m) => !sorties.some((s) => s.mois === m)), [sorties]);
+  const [etat, setEtat] = useState(() => ({ tri: "date" as Tri, vue: "mois" as Vue, mois: ceMois }));
   const { tri, vue, mois } = etat;
   const pref = useTitlePref();
   const cible = useClickTarget();
@@ -64,7 +59,7 @@ export default function Releases({ sorties, ceMois }: { sorties: Sortie[]; ceMoi
   useAvantPeinture(() => {
     const cle = window.history.state?.key ?? "";
     const { cle: la, ...vu } = memoire;
-    setEtat((e) => (la && la === cle && lesMois.includes(vu.mois) ? vu : { ...e, mois: proche(new Date().getMonth() + 1) }));
+    setEtat((e) => (la && la === cle && vu.mois ? vu : { ...e, mois: new Date().getMonth() + 1 }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const pose = (x: Partial<typeof etat>) => {
@@ -80,7 +75,7 @@ export default function Releases({ sorties, ceMois }: { sorties: Sortie[]; ceMoi
     pose(x);
   };
   /* Au doigt, glisser sur les bannieres change de mois, comme les jours du programme. */
-  useSwipeTabs(corps, lesMois.map(String), String(mois), (m) => pose({ mois: +m }), vue === "mois");
+  useSwipeTabs(corps, LES_MOIS.map(String), String(mois), (m) => pose({ mois: +m }), vue === "mois");
   /* La souris ou le doigt s'approche d'un tri : les bannieres du haut se chargent, elles arriveront entieres. */
   const prepare = (x: Tri) => {
     if (x === tri) return;
@@ -101,7 +96,7 @@ export default function Releases({ sorties, ceMois }: { sorties: Sortie[]; ceMoi
       // D'une ligne a l'autre (telephone), elle ne glisse pas.
       if (e && r && Math.abs(r.top - e.getBoundingClientRect().top) < 8) glisseCase(e, r);
     });
-    const sens = vue === "mois" && a.etat.vue === "mois" ? Math.sign(lesMois.indexOf(mois) - lesMois.indexOf(a.etat.mois)) : 0;
+    const sens = vue === "mois" && a.etat.vue === "mois" ? Math.sign(mois - a.etat.mois) : 0;
     range(p, a.cartes, a.etat.tri !== tri, sens);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [l, suite, tri]);
@@ -109,11 +104,10 @@ export default function Releases({ sorties, ceMois }: { sorties: Sortie[]; ceMoi
   useEffect(() => {
     if (vue !== "mois") return;
     const t = setTimeout(() => {
-      const k = lesMois.indexOf(mois);
-      for (const m of [lesMois[k + 1], lesMois[k - 1]]) charge(sorties.filter((s) => m !== undefined && (s.mois ?? 0) === m).sort(tri === "date" ? parDate : parNote).slice(0, 4));
+      for (const m of [mois + 1, mois - 1]) charge(sorties.filter((s) => s.mois === m).sort(tri === "date" ? parDate : parNote).slice(0, 4));
     }, 900);
     return () => clearTimeout(t);
-  }, [vue, mois, tri, lesMois, sorties]);
+  }, [vue, mois, tri, sorties]);
 
   const grille = (x: Sortie[]) => (
     <ul className="as-so-grille">
@@ -150,7 +144,7 @@ export default function Releases({ sorties, ceMois }: { sorties: Sortie[]; ceMoi
               ))}
             </div>
             <i className="as-so-joint" aria-hidden />
-            <Mois mois={lesMois} m={mois} actif={vue === "mois"} nom={nomMois} choisit={(m) => choisit({ vue: "mois", mois: m })} />
+            <Mois vides={vides} m={mois} actif={vue === "mois"} nom={nomMois} choisit={(m) => choisit({ vue: "mois", mois: m })} />
           </div>
           <div className="as-seg as-so-tri" role="group" aria-label={t("playlists.trier")}>
             {(["date", "note"] as const).map((x) => (
@@ -163,6 +157,12 @@ export default function Releases({ sorties, ceMois }: { sorties: Sortie[]; ceMoi
         </div>
         {tri === "note" && <p>{t("sorties.noteSous")}</p>}
         <div ref={corps} className="as-so-corps">
+          {!l.length && !suite.length && (
+            <div key={mois} data-sortie={`vide${mois}`} className="as-so-vide">
+              <h2>{t("sorties.vide")}</h2>
+              <p>{t("sorties.videSous", { mois: i18n.language.startsWith("fr") ? nomMois(mois).toLowerCase() : nomMois(mois) })}</p>
+            </div>
+          )}
           {!!l.length && grille(l)}
           {!!suite.length && (
             <section className="as-so-autres">
