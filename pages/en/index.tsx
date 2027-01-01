@@ -1,4 +1,3 @@
-import { completeEnCours } from "@/lib/home/enCours";
 import { aniListHomepageBatch, saisonNotee } from "@/lib/anilist/AniList";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import Head from "next/head";
@@ -1214,31 +1213,6 @@ export default function Home(pageProps: HomeProps) {
     }
   }, [userSession?.version]);
 
-  const [releaseData, prog] = useMemo(() => {
-    const releasingAnime: any[] = [];
-    const progress: any[] = [];
-    const seenIds = new Set<number>();
-    ((release || []) as any[]).forEach((list: any) => {
-      list.entries.forEach((entry: any) => {
-        if (entry.media.status === "RELEASING" && !seenIds.has(entry.media.id)) {
-          releasingAnime.push(entry.media);
-          seenIds.add(entry.media.id);
-        }
-        progress.push(entry);
-      });
-    });
-    return [releasingAnime, progress];
-  }, [release]);
-
-  /* 15 cartes au moins (26/12/2026, Luc : « 3, ca fait de la peine »), une fois la liste arrivee :
-     rien ne change de place sous les yeux. Rien suivi : pas d'onglet « En cours ». */
-  const enCours = useMemo(() => {
-    const vu = new Map((prog || []).map((e: any) => [e.mediaId, e.progress || 0]));
-    const siens = anilist
-      ? releaseData.map((a) => ({ ...a, progress: vu.get(a.id) }))
-      : maListe.suivis.map((a) => ({ ...a, nextAiringEpisode: a.prochain && { episode: a.prochain.episode, timeUntilAiring: a.prochain.airingAt - Math.floor(Date.now() / 1000) } }));
-    return siens.length && !releaseLoading ? completeEnCours(siens, airing?.data) : siens;
-  }, [anilist, releaseLoading, releaseData, prog, maListe.suivis, airing]);
   const attend = statut === "loading" || (anilist && (releaseLoading || !release?.length));
 
   const [user, setUser] = useState<any[] | null>(() => (dejaVenu() ? readLocalHistory() : null));
@@ -1371,7 +1345,7 @@ export default function Home(pageProps: HomeProps) {
         <ImagesApres>
           <div className="as-accueil">
             <Vus historique={vus} user={userSession} change={setRemoved} />
-            <EnCours suivis={maListe.suivis} enCours={enCours} user={userSession} />
+            <EnCours suivis={maListe.suivis} historique={vus} user={userSession} />
             <PourToi liste={maListe} saison={saison.l} attend={attend} />
             <BlocPlaylists />
             <EnCeMoment tendances={detail?.data ?? []} aVenir={aVenir} finies={finies} />

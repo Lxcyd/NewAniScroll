@@ -357,8 +357,9 @@ variante, on l'ajoute au composant.
   un anime déjà montré plus haut ne revient pas dans les genres. Ni « Incontournables », ni « Un film ce soir », ni genre de la semaine.
 - **« Vu récemment » sert à reprendre** : pas de grande carte « Reprendre » à côté, c'était deux fois la même chose. Épisode entamé :
   il reprend là ; fini : la carte mène au suivant.
-- **Épisodes = cartes larges, séries = affiches.** « Tes amis regardent » montre des épisodes, « En cours » des affiches ; un épisode
-  sorti et pas vu y passe devant, avec le point rose.
+- **Épisodes = cartes larges, séries = affiches.** « Tes amis regardent » montre des épisodes, « En cours » des affiches.
+- **« En cours » : seulement ce que la personne regarde** (Luc, 01/01/2027) : toute sa liste « En cours », que la série sorte encore (One Piece)
+  ou soit finie, **le dernier regardé d'abord**. Jamais complétée par des animés populaires. Un épisode sorti et pas vu garde son point rose, à sa place.
 - **La grande carte « Pour toi »** ([PourToi](../components/home/PourToi.tsx), choix : [propositions.ts](../lib/home/propositions.ts)) propose
   la suite d'un anime fini, un conseil, un anime laissé en route ou un « À voir ». **Aucune ligne n'explique pourquoi** (« Parce que tu as aimé… » retiré par Luc, 31/12/2026). Le réglage (Tout, La suite,
   Recommandés, À reprendre, À voir) reste sur l'appareil. **On passe d'une proposition à l'autre** en glissant (doigt, souris) ou par les

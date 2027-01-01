@@ -7,7 +7,8 @@ import type { Anime } from "@/components/home/Cartes";
 import { useLocalList } from "@/lib/list/localList";
 import { LACHE_JOURS } from "./homeStore";
 
-export type Suivi = Anime & { progress: number; prochain: { episode: number; airingAt: number } | null };
+/** `vuLe` : sa derniere activite dans la liste, en ms. */
+export type Suivi = Anime & { progress: number; prochain: { episode: number; airingAt: number } | null; vuLe: number };
 export type Aime = Anime & { note: number };
 /** Laisse en route apres `progress` episodes. */
 export type Lache = Anime & { progress: number };
@@ -35,7 +36,8 @@ export function useMaListe(listes: any[], ids: number[], prevus: number[], anili
       const suivis = new Map<number, Suivi>();
       for (const e of de("CURRENT").concat(de("REPEATING"))) {
         const n = e.media.nextAiringEpisode;
-        suivis.set(e.media.id, { ...carte(e), progress: e.progress || 0, prochain: n ? { episode: n.episode, airingAt: s + n.timeUntilAiring } : null });
+        const prochain = n ? { episode: n.episode, airingAt: s + n.timeUntilAiring } : null;
+        suivis.set(e.media.id, { ...carte(e), status: e.media.status, episodes: e.media.episodes, nextAiringEpisode: prochain, progress: e.progress || 0, prochain, vuLe: (e.updatedAt || 0) * 1000 });
       }
       return {
         suivis: [...suivis.values()],
@@ -53,8 +55,12 @@ export function useMaListe(listes: any[], ids: number[], prevus: number[], anili
     const carte = (e: (typeof locale)[number]): Anime => ({ id: e.mediaId, title: e.title ?? {}, coverImage: e.coverImage ?? undefined });
     return {
       suivis: locale
-        .filter((e) => e.status === "CURRENT" && airs.has(e.mediaId))
-        .map((e) => ({ ...carte(e), coverImage: airs.get(e.mediaId).coverImage, progress: e.progress || 0, prochain: airs.get(e.mediaId).nextAiringEpisode })),
+        .filter((e) => e.status === "CURRENT" || e.status === "REPEATING")
+        .map((e) => {
+          const d = airs.get(e.mediaId);
+          const prochain = d?.nextAiringEpisode ?? null;
+          return { ...carte(e), ...(d && { coverImage: d.coverImage }), status: d?.status ?? e.mediaStatus ?? undefined, episodes: e.total ?? undefined, nextAiringEpisode: prochain, progress: e.progress || 0, prochain, vuLe: e.activityAt ?? e.updatedAt };
+        }),
       aVoir: locale.filter((e) => e.status === "PLANNING" && e.mediaStatus !== "NOT_YET_RELEASED").map(carte).reverse().slice(0, 16),
       aimes: locale
         .filter((e) => e.status === "COMPLETED" && (e.score ?? 0) >= 8)
@@ -75,6 +81,20 @@ export function useMaListe(listes: any[], ids: number[], prevus: number[], anili
       commences: new Set(locale.filter((e) => e.status !== "PLANNING").map((e) => e.mediaId)),
     };
   }, [listes, ids, prevus, anilist, diffusion, locale]);
+}
+
+/**
+ * « EN COURS » (Luc, 01/01/2027) : TOUT ce qui est « En cours » dans sa liste, en diffusion ou non, et rien d'autre ;
+ * le dernier regarde d'abord. `historique` : les lectures de cet appareil, connues avant que la liste le soit.
+ */
+export function parVisionnage(suivis: Suivi[], historique: { aniId?: any; createdAt?: any }[]): Suivi[] {
+  const ici = new Map<number, number>();
+  for (const h of historique) {
+    const le = new Date(h.createdAt || 0).getTime() || 0;
+    ici.set(Number(h.aniId), Math.max(le, ici.get(Number(h.aniId)) ?? 0));
+  }
+  const quand = (a: Suivi) => Math.max(a.vuLe || 0, ici.get(a.id) ?? 0);
+  return [...suivis].sort((a, b) => quand(b) - quand(a));
 }
 
 /** Le dernier episode sorti de chaque anime suivi, il y a une semaine au plus, le plus recent d'abord. */

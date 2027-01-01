@@ -3,8 +3,7 @@ import dynamic from "next/dynamic";
 import { useTranslation } from "react-i18next";
 import { ChevronRightIcon } from "@heroicons/react/24/outline";
 import { PlayIcon } from "@heroicons/react/24/solid";
-import { PLACES } from "@/lib/home/enCours";
-import { dernieresSorties, type Suivi } from "@/lib/home/maListe";
+import { dernieresSorties, parVisionnage, type Suivi } from "@/lib/home/maListe";
 import { ilYA } from "@/lib/home/temps";
 import { notify } from "@/lib/notifications/noticeStore";
 import { watchHref } from "@/lib/prefs/clickTarget";
@@ -20,9 +19,6 @@ const HistoryOptions = dynamic(() => import("./historyOptions"), { ssr: false })
 
 /* L'etiquette le dit deja. */
 const DATES = ["dates"] as const;
-
-/** Episodes sortis et pas encore vus. */
-const retard = (a: any) => (a.nextAiringEpisode && a.progress != null ? Math.max(0, a.nextAiringEpisode.episode - a.progress - 1) : 0);
 
 /**
  * VU RECEMMENT : la premiere rangee, c'est elle qui sert a reprendre (30/12/2026, Luc). Un episode
@@ -88,46 +84,54 @@ export function Vus({ historique, user, change }: { historique: any[]; user: any
   );
 }
 
-/** EN COURS : les affiches de ce que tu suis. Un episode sorti cette semaine et pas vu passe devant. */
-export function EnCours({ suivis, enCours, user }: { suivis: Suivi[]; enCours: any[]; user: any }) {
+/** EN COURS : tout ce que tu regardes, et rien d'autre ; le dernier regarde d'abord (Luc, 01/01/2027). */
+export function EnCours({ suivis, historique, user }: { suivis: Suivi[]; historique: any[]; user: any }) {
   const { t, i18n } = useTranslation();
   const m = useMaintenant();
-  const nouveaux = m ? dernieresSorties(suivis, m).filter((x) => !x.vu) : [];
-  const devant = new Set(nouveaux.map((x) => x.a.id));
-  const suite = enCours.filter((a) => !devant.has(a.id)).slice(0, Math.max(0, PLACES - nouveaux.length));
+  const l = parVisionnage(suivis, historique);
+  const neufs = new Map((m ? dernieresSorties(suivis, m) : []).filter((x) => !x.vu).map((x) => [x.a.id, x]));
   return (
-    <Rangee id="encours" titre={t("home.enCours")} {...(user && { lien: `${profileHref(user)}#current`, texteLien: t("home.toutVoir") })} n={nouveaux.length + suite.length}>
-      {nouveaux.map(({ a, episode, sortLe }) => {
-        // Le prochain a voir : le nouveau, ou celui ou tu en es reste.
-        const num = Math.min(episode, a.progress + 1);
-        return (
-          <Affiche
-            key={a.id}
-            a={a}
-            href={watchHref(a.id, num)}
-            sous={<span className="as-retard">{num < episode ? t("home.retard", { count: episode - a.progress }) : t("home.sorti", { quand: ilYA(sortLe, m!, i18n.language) })}</span>}
-            sur={
-              <>
-                <em className="as-etiquette">{t("home.episodeNum", { num })}</em>
-                <u className="as-point" title={t("home.pasVu")} />
-              </>
-            }
-          />
-        );
-      })}
-      {suite.map((a) => {
-        const n = a.nextAiringEpisode;
-        const r = retard(a);
+    <Rangee id="encours" titre={t("home.enCours")} {...(user && { lien: `${profileHref(user)}#current`, texteLien: t("home.toutVoir") })} n={l.length}>
+      {l.map((a) => {
+        const neuf = neufs.get(a.id);
+        if (neuf) {
+          const { episode, sortLe } = neuf;
+          // Le prochain a voir : le nouveau, ou celui ou tu en es reste.
+          const num = Math.min(episode, a.progress + 1);
+          return (
+            <Affiche
+              key={a.id}
+              a={a}
+              href={watchHref(a.id, num)}
+              sous={<span className="as-retard">{num < episode ? t("home.retard", { count: episode - a.progress }) : t("home.sorti", { quand: ilYA(sortLe, m!, i18n.language) })}</span>}
+              sur={
+                <>
+                  <em className="as-etiquette">{t("home.episodeNum", { num })}</em>
+                  <u className="as-point" title={t("home.pasVu")} />
+                </>
+              }
+            />
+          );
+        }
+        const n = a.prochain;
+        const r = n ? Math.max(0, n.episode - a.progress - 1) : 0;
+        const reste = n && m ? Math.floor(n.airingAt - m / 1000) : 0;
         return (
           <Affiche
             key={a.id}
             a={a}
             sans={DATES}
-            sous={r > 0 && <span className="as-retard">{t("home.retard", { count: r })}</span>}
+            sous={
+              r > 0 ? (
+                <span className="as-retard">{t("home.retard", { count: r })}</span>
+              ) : (
+                a.progress > 0 && (a.episodes ? t("profile.blocks.season.progress", { progress: a.progress, total: a.episodes }) : t("profile.blocks.season.progressOpen", { progress: a.progress }))
+              )
+            }
             sur={
-              n && (
+              reste > 0 && (
                 <em className="as-etiquette">
-                  {t("home.episodeNum", { num: n.episode })} {t("home.dansTemps", { temps: formatCountdownCourt(n.timeUntilAiring, i18n.language) })}
+                  {t("home.episodeNum", { num: n!.episode })} {t("home.dansTemps", { temps: formatCountdownCourt(reste, i18n.language) })}
                 </em>
               )
             }

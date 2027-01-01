@@ -52,19 +52,13 @@ async function main() {
   Date.now = () => vrai() + 31 * 60_000;
   assert.equal(h.propsAccueil(), null, "30 min au plus");
   Date.now = vrai;
-  const { completeEnCours } = await import("../../lib/home/enCours");
-  const t0 = 1_800_000_000_000;
-  const pop = Array.from({ length: 15 }, (_, i) => ({ id: i + 1, nextAiringEpisode: { episode: 4, airingAt: t0 / 1000 + (i === 5 ? -60 : 3600) } }));
-  const siens = [{ id: 2 }, { id: 900 }, { id: 7 }];
-  const r = completeEnCours(siens, pop, t0);
-  assert.equal(r.length, 15, "3 suivis : la rangee est completee");
-  assert.deepEqual(r.slice(0, 3), siens, "les siens d'abord, inchanges");
-  assert.equal(new Set(r.map((m) => m.id)).size, 15, "aucun doublon");
-  assert.equal(r.find((m) => m.id === 1).nextAiringEpisode.timeUntilAiring, 3600);
-  assert.equal(r.find((m) => m.id === 6).nextAiringEpisode, null, "episode deja sorti : pas de compte a rebours");
-  const plein = Array.from({ length: 16 }, (_, i) => ({ id: 100 + i }));
-  assert.equal(completeEnCours(plein, pop, t0), plein, "deja pleine : aucun ajout");
-  assert.equal(completeEnCours(siens, undefined, t0), siens, "ancienne copie du cache");
+  const { parVisionnage } = await import("../../lib/home/maListe");
+  const suivi = (id: number, vuLe: number) => ({ id, vuLe, title: {}, progress: 1, prochain: null });
+  const ordre = (histo: any[]) => parVisionnage([suivi(1, 100), suivi(2, 300), suivi(3, 200)] as any, histo).map((x) => x.id);
+  assert.deepEqual(ordre([]), [2, 3, 1], "En cours : le dernier regarde d'abord");
+  assert.deepEqual(ordre([{ aniId: "1", createdAt: new Date(400).toISOString() }, { aniId: 99, createdAt: 900 }]), [1, 2, 3], "une lecture sur cet appareil compte, un anime hors de la liste n'entre pas");
+  const cours = Array.from({ length: 30 }, (_, i) => e(i + 1, "FINISHED"));
+  assert.equal(h.allege([{ status: "CURRENT", name: "c", entries: cours }])[0].entries.length, 30, "tous ceux « En cours » sont gardes, meme finis de sortir");
 
   /* La grande carte « Pour toi ». */
   const { compose, lis } = await import("../../lib/home/propositions");

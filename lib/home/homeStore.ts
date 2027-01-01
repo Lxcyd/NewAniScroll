@@ -19,6 +19,8 @@ const PROPS_MS = 30 * 60_000;
 export const FRAIS_MS = 5 * 60_000;
 /** Cartes gardees par rangee : content.tsx en montre 15, et une case « Voir plus ». */
 const CARTES = 16;
+/** La rangee « En cours » les montre tous. */
+const EN_COURS = 50;
 const CLE = "aniscroll.home";
 
 /** `ids` : tout ce qui est dans la liste, pour ne pas le proposer ; `prevus` : ce qui y est « A voir ». */
@@ -75,7 +77,7 @@ export function allege(lists: any[]): any[] {
       if (sort || aimes.has(e)) return true;
       if (l.status === "PLANNING") return i >= l.entries.length - CARTES;
       // « A reprendre » : en pause, ou sans episode vu depuis un mois. « La suite » : les derniers finis.
-      if (l.status === "CURRENT") return i < CARTES || (e.updatedAt < vieux && laches++ < CARTES);
+      if (l.status === "CURRENT" || l.status === "REPEATING") return i < EN_COURS || (e.updatedAt < vieux && laches++ < CARTES);
       return (l.status === "PAUSED" || l.status === "COMPLETED") && i < CARTES;
     };
     return { status: l.status, name: l.name, entries: (l.entries || []).filter(garde) };
