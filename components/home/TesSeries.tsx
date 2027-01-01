@@ -19,7 +19,7 @@ import Rangee, { useMaintenant } from "./Rangee";
 const HistoryOptions = dynamic(() => import("./historyOptions"), { ssr: false });
 
 /* L'etiquette le dit deja. */
-const PROCHAIN = ["prochain"] as const;
+const MOMENT = ["moment"] as const;
 
 /** Episodes sortis et pas encore vus. */
 const retard = (a: any) => (a.nextAiringEpisode && a.progress != null ? Math.max(0, a.nextAiringEpisode.episode - a.progress - 1) : 0);
@@ -122,7 +122,7 @@ export function EnCours({ suivis, enCours, user }: { suivis: Suivi[]; enCours: a
           <Affiche
             key={a.id}
             a={a}
-            sans={PROCHAIN}
+            sans={MOMENT}
             sous={r > 0 && <span className="as-retard">{t("home.retard", { count: r })}</span>}
             sur={
               n && (

@@ -90,14 +90,12 @@ type Props = {
   a?: Connu;
   /** Ce que la rangee dit deja. */
   sans?: readonly Info[];
-  /** Les parametres : l'info que l'on regarde ressort, les autres palissent. */
-  vise?: Info | null;
   /** Ce qui n'est pas l'affiche d'un vrai anime ne demande rien. */
   exemple?: boolean;
 };
 const RIEN: Connu = {};
 
-export default function InfosAffiche({ id: brut, a = RIEN, sans, vise, exemple }: Props) {
+export default function InfosAffiche({ id: brut, a = RIEN, sans, exemple }: Props) {
   const { t, i18n } = useTranslation();
   const l = i18n.language;
   const id = Number(brut);
@@ -124,39 +122,35 @@ export default function InfosAffiche({ id: brut, a = RIEN, sans, vise, exemple }
     p === undefined &&
     ((on("pastille") && !sien) ||
       (on("note") && noteSue === undefined) ||
-      (on("episodes") && epsSus === undefined) ||
-      (on("prochain") && sien !== "FINISHED" && !a.nextAiringEpisode?.airingAt) ||
-      (on("date") && (!sien || (sien === "NOT_YET_RELEASED" && !a.startDate))) ||
+      (on("moment") && (!sien || (sien === "NOT_YET_RELEASED" ? !a.startDate : sien === "RELEASING" ? !a.nextAiringEpisode?.airingAt : epsSus === undefined))) ||
       on("nouveau") ||
       on("vf"));
 
-  const classe = (k: Info, plus = "") => `as-info ${plus}${vise && vise !== k ? " est-pale" : ""}`;
-  const bas: [Info, string][] = [];
-  if (on("prochain") && m && suivant?.episode && suivant.airingAt && suivant.airingAt * 1000 > m)
-    bas.push(["prochain", t("affiche.prochain", { ep: suivant.episode, temps: dans(suivant.airingAt * 1000 - m, l) })]);
-  const date = on("date") && m && status === "NOT_YET_RELEASED" ? dateSortie(debut, l, m) : null;
-  if (date) bas.push(["date", date]);
-  if (on("episodes") && episodes) bas.push(["episodes", episodes === 1 && (a.format ?? p?.format) === "MOVIE" ? t("affiche.film") : t("home.nbEpisodes", { count: episodes })]);
+  /* « Nouveau » prend la place de la pastille pendant 48 h (Luc, 01/01/2027). */
+  const nouveau = on("nouveau") && !!m && estNouveau(status, suivant, debut, fin, m);
+
+  /* Une seule de ces trois infos, selon ou en est l'anime (Luc, 01/01/2027). */
+  let moment: string | null = null;
+  if (on("moment") && m && status) {
+    if (status === "NOT_YET_RELEASED") moment = dateSortie(debut, l, m);
+    else if (status === "RELEASING") {
+      if (suivant?.episode && suivant.airingAt && suivant.airingAt * 1000 > m) moment = t("affiche.prochain", { ep: suivant.episode, temps: dans(suivant.airingAt * 1000 - m, l) });
+    } else if (episodes) moment = episodes === 1 && (a.format ?? p?.format) === "MOVIE" ? t("affiche.film") : t("home.nbEpisodes", { count: episodes });
+  }
 
   return (
     <span className="as-infos" data-infos-manque={manque ? id : undefined}>
       <span className="as-infos-hg">
-        {on("pastille") && <PastilleDiffusion status={status} className={vise && vise !== "pastille" ? "est-pale" : ""} />}
-        {on("nouveau") && m && estNouveau(status, suivant, debut, fin, m) && <em className={classe("nouveau", "est-rose")}>{t("affiche.nouveau")}</em>}
+        {nouveau ? <em className="as-info est-rose">{t("affiche.nouveau")}</em> : on("pastille") && <PastilleDiffusion status={status} />}
       </span>
       {on("note") && !!note && (
         <span className="as-infos-hd">
-          <em className={classe("note", "as-note")}>{(note / 10).toLocaleString(l, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</em>
+          <em className="as-info as-note">{(note / 10).toLocaleString(l, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</em>
         </span>
       )}
       <span className="as-infos-bas">
-        {/* Deux au plus : au-dela, on ne voit plus l'image. */}
-        <span>
-          {bas.slice(0, 2).map(([k, texte]) => (
-            <em key={k} className={classe(k)}>{texte}</em>
-          ))}
-        </span>
-        {on("vf") && vf && <em className={classe("vf")}>{t("affiche.vf")}</em>}
+        {moment && <em className="as-info">{moment}</em>}
+        {on("vf") && vf && <em className="as-info est-vf">{t("affiche.vf")}</em>}
       </span>
     </span>
   );

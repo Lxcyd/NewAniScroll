@@ -33,9 +33,14 @@ dit("d'office : note et pastille, rien d'autre", (await N(".as-infos .as-note"))
 
 await va("/fr/settings", "#posters .as-reg-affiche"); await ev(`document.querySelector("#posters").scrollIntoView()`); await dors(700); await photo("reglages");
 const INT = (k) => `document.querySelector('[data-info="${k}"] [role=switch]')`, E = "#posters .as-reg-affiche .as-infos ";
-for (const k of ["nouveau", "prochain", "episodes", "vf"]) { await ev(`${INT(k)}.click()`); await dors(120); }
-dit("en cours : tout se voit en direct", (await N(E + ".est-rose")) === 1 && (await N(E + ".as-infos-bas em")) === 3, await ev(`document.querySelector("${E}").innerText.replace(/\\n/g, " | ")`)); await photo("reglages-tout");
-await ev(`${INT("date")}.click()`); await dors(200); dit("allumer la date montre l'affiche a venir", (await N(E + ".est-a-venir")) === 1, await ev(`document.querySelector("${E}").innerText.replace(/\\n/g, " | ")`)); await photo("reglages-avenir");
+const texte = () => ev(`document.querySelector("${E}").innerText.replace(/\\s+/g, " ")`), etat = async (i) => { await ev(`document.querySelectorAll("#posters [data-etat]")[${i}].click()`); await dors(400); return texte(); };
+for (const k of ["nouveau", "moment", "vf"]) { await ev(`${INT(k)}.click()`); await dors(120); }
+const vus = [await texte()]; await photo("reglages-tout"); dit("Nouveau remplace la pastille", (await N(E + ".est-rose")) === 1 && (await N(E + ".as-diffusion")) === 0);
+vus.push(await etat(1)); dit("a venir : pastille rouge", (await N(E + ".est-a-venir")) === 1); await photo("reglages-avenir"); vus.push(await etat(2)); await etat(1);
+dit("une seule info en bas, selon l'etat", /Ép\. 13/.test(vus[0]) && !/épisodes/.test(vus[0]) && !/Ép\.|épisodes/.test(vus[1]) && /20\d\d|[a-zéû]{3,}/.test(vus[1]) && /28 épisodes/.test(vus[2]) && !/Ép\./.test(vus[2]), vus.join(" / "));
+const r0 = await ev(`(() => { const r = document.querySelector('[data-info="note"]').getBoundingClientRect(); return [r.left + 60, r.top + 20] })()`);
+await cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: r0[0], y: r0[1] }); await dors(300);
+dit("survoler une ligne ne change rien", await ev(`[...document.querySelectorAll("${E} *")].every((e) => e.classList.contains("as-diffusion") || getComputedStyle(e).opacity === "1")`));
 dit("la pastille brille, animations reduites comprises", await ev(`document.querySelector("${E} .as-diffusion").getAnimations({ subtree: true }).some((a) => a.playState === "running")`));
 await ev(`document.querySelector('[data-info="vf"]').scrollIntoView({ block: "end" })`); await dors(500); await photo("reglages-colle");
 dit("l'affiche reste sous les yeux", await ev(`(() => { const r = document.querySelector("#posters .as-reg-affiche").getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight })()`));

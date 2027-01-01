@@ -698,6 +698,8 @@
     "affiches": {
       "title": "Affiches",
       "desc": "Choisis ce qui s'affiche sur les affiches des animes.",
+      "exemple": "Exemple",
+      "exempleDesc": "Juste pour voir : ces boutons ne changent rien sur le site.",
       "montrer": "Montrer l'affiche comme un anime",
       "etats": {
         "enCours": "En cours",
@@ -709,13 +711,9 @@
       "note": "Note",
       "noteDesc": "La note moyenne, sur 10.",
       "nouveau": "Nouveau",
-      "nouveauDesc": "Un épisode est sorti il y a moins de 48 h.",
-      "prochain": "Prochain épisode",
-      "prochainDesc": "Son numéro, et dans combien de temps.",
-      "date": "Date de sortie",
-      "dateDesc": "Pour ceux qui ne sont pas encore sortis.",
-      "episodes": "Nombre d'épisodes",
-      "episodesDesc": "Le total de la saison, ou « Film ».",
+      "nouveauDesc": "Un épisode est sorti il y a moins de 48 h. Remplace la pastille.",
+      "moment": "Date ou épisodes",
+      "momentDesc": "À venir : la date de sortie. En cours : le prochain épisode. Terminé : le nombre d'épisodes.",
       "vf": "VF disponible",
       "vfDesc": "Quand une version française existe.",
       "remettre": "Remettre comme au début"

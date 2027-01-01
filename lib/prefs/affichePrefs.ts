@@ -9,12 +9,12 @@ import { useSyncExternalStore } from "react";
 const CLE = "aniscroll:affiche:infos";
 export const AFFICHE_PREFS_EVENT = "aniscroll:affiche:infos:change";
 
-/** L'ordre des parametres. */
-export const INFOS = ["pastille", "note", "nouveau", "prochain", "date", "episodes", "vf"] as const;
+/** L'ordre des parametres. `moment` : date de sortie, prochain episode ou nombre d'episodes, selon ou en est l'anime. */
+export const INFOS = ["pastille", "note", "nouveau", "moment", "vf"] as const;
 export type Info = (typeof INFOS)[number];
 export type InfosAllumees = Readonly<Record<Info, boolean>>;
 
-export const INFOS_OFFICE: InfosAllumees = { pastille: true, note: true, nouveau: false, prochain: false, date: false, episodes: false, vf: false };
+export const INFOS_OFFICE: InfosAllumees = { pastille: true, note: true, nouveau: false, moment: false, vf: false };
 
 /* Lu une fois, pas une fois par affiche : la page en montre cent. */
 let lu: InfosAllumees | null = null;

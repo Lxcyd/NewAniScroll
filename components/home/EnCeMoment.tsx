@@ -40,8 +40,7 @@ function Rappel({ a }: { a: any }) {
 }
 
 /* Leur etiquette le dit deja (components/shared/InfosAffiche). */
-const DATE = ["date", "prochain"] as const;
-const EPISODES = ["episodes"] as const;
+const MOMENT = ["moment"] as const;
 
 type Props = { tendances: any[]; aVenir: any[]; finies: any[] };
 
@@ -80,7 +79,7 @@ export default function EnCeMoment({ tendances, aVenir, finies }: Props) {
           rend: () => (
             <Defile id="prochainement" n={bientot.length}>
               {bientot.map((a) => (
-                <Affiche key={a.id} a={a} className="as-avec-pied" sans={DATE} sur={m && <em className="as-etiquette">{jourMois(a.nextAiringEpisode.airingAt * 1000, l)}</em>} pied={<Rappel a={a} />} />
+                <Affiche key={a.id} a={a} className="as-avec-pied" sans={MOMENT} sur={m && <em className="as-etiquette">{jourMois(a.nextAiringEpisode.airingAt * 1000, l)}</em>} pied={<Rappel a={a} />} />
               ))}
             </Defile>
           ),
@@ -92,7 +91,7 @@ export default function EnCeMoment({ tendances, aVenir, finies }: Props) {
           rend: () => (
             <Defile id="finies" n={finies.length}>
               {finies.map((a) => (
-                <Affiche key={a.id} a={a} sans={EPISODES} sur={<em className="as-etiquette">{t("home.nbEpisodes", { count: a.episodes })}</em>} sous={a.duration ? t("home.dureeTotale", { duree: duree(a.episodes * a.duration, l) }) : undefined} />
+                <Affiche key={a.id} a={a} sans={MOMENT} sur={<em className="as-etiquette">{t("home.nbEpisodes", { count: a.episodes })}</em>} sous={a.duration ? t("home.dureeTotale", { duree: duree(a.episodes * a.duration, l) }) : undefined} />
               ))}
             </Defile>
           ),

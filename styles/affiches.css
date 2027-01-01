@@ -31,13 +31,12 @@ html[data-tire-barre] .as-diffusion::after { animation-play-state: paused; }
 
 .as-infos { position: absolute; inset: 0; z-index: 2; pointer-events: none; container-type: inline-size; font-style: normal; text-align: left; }
 .as-infos > span { position: absolute; display: flex; gap: 4px; }
-.as-infos-hg { left: 6px; top: 6px; flex-direction: column; align-items: flex-start; }
+.as-infos-hg { left: 6px; top: 6px; }
 .as-infos-hg > .as-diffusion { margin: 5px; }
 .as-infos-hd { right: 6px; top: 6px; }
 /* Trop etroit pour les deux : « VF » passe au-dessus. */
 .as-infos-bas { inset: auto 6px 6px; flex-wrap: wrap-reverse; align-items: flex-start; }
-.as-infos-bas > span { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; max-width: 100%; }
-.as-infos-bas > em { margin-left: auto; }
+.as-infos-bas > .est-vf { margin-left: auto; }
 .as-info {
   overflow: hidden;
   max-width: 100%;
@@ -48,11 +47,9 @@ html[data-tire-barre] .as-diffusion::after { animation-play-state: paused; }
   font: 700 14px/1.35 Karla, sans-serif;
   white-space: nowrap;
   text-overflow: ellipsis;
-  transition: opacity 0.15s;
 }
 .as-info.as-note { color: #ffd700; }
 .as-info.est-rose { background: var(--brand-primary, #e94560); }
-.as-infos .est-pale { opacity: 0.28; }
 @container (max-width: 150px) {
   .as-info { padding: 1px 5px; font-size: 12.5px; }
 }
@@ -78,13 +75,19 @@ html[data-tire-barre] .as-diffusion::after { animation-play-state: paused; }
 /* LES PARAMETRES. L'affiche reste sous les yeux pendant qu'on parcourt les reglages. */
 .as-reg-affiches { container-type: inline-size; }
 .as-reg-affiches > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
-.as-reg-vitrine { position: sticky; top: var(--as-reg-haut, 0px); z-index: 5; display: flex; align-items: center; gap: 16px; padding-block: 10px; background: var(--as-reg-fond, #0c0d10); }
-.as-reg-affiche { position: relative; display: block; flex: none; width: 128px; aspect-ratio: 230 / 325; overflow: hidden; border-radius: 8px; }
+.as-reg-vitrine { position: sticky; top: var(--as-reg-haut, 0px); z-index: 5; display: grid; grid-template: "image dit" 1fr "image etats" auto / 112px minmax(0, 1fr); gap: 10px 14px; border: 1px dashed #ffffff40; border-radius: 12px; padding: 12px; background: #15161d; }
+.as-reg-dit { grid-area: dit; }
+.as-reg-dit b { font-size: 15px; }
+.as-reg-dit p { margin-top: 2px; font-size: 13px; line-height: 1.35; color: #ffffffa6; }
+.as-reg-etats { grid-area: etats; display: grid; grid-template-columns: repeat(3, auto); border-radius: 8px; background: #ffffff0f; }
+.as-reg-etats button { min-height: 44px; border-radius: 8px; padding: 0 2px; font-size: 13px; white-space: nowrap; color: #ffffffa6; transition: color 0.15s, background-color 0.15s; }
+.as-reg-etats button[aria-pressed="true"] { color: #fff; background: #ffffff2e; }
+@media (hover: hover) { .as-reg-etats button:hover { color: #fff; } }
+.as-reg-affiche { position: relative; display: block; grid-area: image; align-self: start; width: 100%; aspect-ratio: 230 / 325; overflow: hidden; border-radius: 8px; }
 .as-reg-affiche > img { width: 100%; height: 100%; object-fit: cover; }
 @container (min-width: 600px) {
   .as-reg-affiches > div { grid-template-columns: 230px minmax(0, 1fr); gap: 24px; align-items: start; }
-  .as-reg-vitrine { flex-direction: column; align-items: stretch; gap: 12px; padding-block: 0; background: none; }
-  .as-reg-affiche { width: 100%; }
+  .as-reg-vitrine { grid-template: "dit" "image" "etats" / minmax(0, 1fr); }
 }
 /* `overflow-x: hidden` fait de <body> un conteneur : rien n'y colle (meme regle que les playlists). */
 @media (max-width: 1023px) { body:has(.as-reg-vitrine) { overflow-x: clip !important; overflow-y: visible !important; } }

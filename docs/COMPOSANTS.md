@@ -83,8 +83,12 @@ variante, on l'ajoute au composant.
 ## Infos sur l'affiche
 
 - **Sur toutes les affiches qui jouent la bande-annonce au survol** (`previewAnchor`), jamais sur le poster d'une fiche (Luc, 01/01/2027).
-  Chacun choisit dans Paramètres, Affiches. D'office : la note et la pastille. Au choix : Nouveau (moins de 48 h), prochain épisode, date de sortie, nombre d'épisodes, VF.
-- `InfosAffiche` est **le seul à les dessiner**. Pastille en haut à gauche, « Nouveau » dessous ; note en haut à droite ; le reste en bas, **deux à gauche au plus**, VF à droite.
+  Chacun choisit dans Paramètres, Affiches. D'office : la note et la pastille. Au choix : Nouveau (moins de 48 h), « Date ou épisodes », VF.
+- **« Date ou épisodes » : une seule info à la fois**, selon où en est l'anime (Luc, 01/01/2027). À venir : la date de sortie ; en cours : le prochain épisode ; terminé : le nombre d'épisodes.
+- **« Nouveau » prend la place de la pastille** pendant 48 h, puis elle revient (Luc, 01/01/2027).
+- **L'affiche des paramètres est un exemple, et ça se voit** : cadre en pointillés titré « Exemple », une phrase, et trois boutons gris, jamais roses. Le rose veut dire « réglage » (Luc, 01/01/2027).
+- Dans les paramètres, survoler une ligne ne change rien à l'affiche : essayé et refusé (Luc, 01/01/2027).
+- `InfosAffiche` est **le seul à les dessiner**. Pastille ou « Nouveau » en haut à gauche ; note en haut à droite ; « Date ou épisodes » en bas à gauche, VF en bas à droite.
 - Ce que la rangée pose déjà (étiquette, bouton, ruban) garde sa place : les infos se décalent (affiches.css). Ce qu'elle dit déjà ne se répète pas (`sans`).
 - Il se pose **après** ce qui est déjà sur l'image. La carte passe ce qu'elle sait ; le reste vient de l'aperçu, demandé seulement si une info allumée en manque.
 - Images larges (épisodes) : pastille et note seulement. Programme, 50 px : la pastille seule. Bandes du profil : ta note remplace la note générale.

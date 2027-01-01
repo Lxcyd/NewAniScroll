@@ -698,6 +698,8 @@
     "affiches": {
       "title": "Posters",
       "desc": "Choose what shows on anime posters.",
+      "exemple": "Example",
+      "exempleDesc": "Just a preview: these buttons change nothing on the site.",
       "montrer": "Show the poster as an anime that is",
       "etats": {
         "enCours": "Airing",
@@ -709,13 +711,9 @@
       "note": "Score",
       "noteDesc": "The average score, out of 10.",
       "nouveau": "New",
-      "nouveauDesc": "An episode came out less than 48 hours ago.",
-      "prochain": "Next episode",
-      "prochainDesc": "Its number, and how long until it airs.",
-      "date": "Release date",
-      "dateDesc": "For anime that are not out yet.",
-      "episodes": "Episode count",
-      "episodesDesc": "The season's total, or “Movie”.",
+      "nouveauDesc": "An episode came out less than 48 hours ago. Replaces the dot.",
+      "moment": "Date or episodes",
+      "momentDesc": "Upcoming: the release date. Airing: the next episode. Finished: the episode count.",
       "vf": "French dub available",
       "vfDesc": "When a French version exists.",
       "remettre": "Reset to default"
