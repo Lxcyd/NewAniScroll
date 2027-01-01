@@ -202,14 +202,31 @@
 .as-pl-cherche input::placeholder { color: #b0b1bb; opacity: 1; }
 .as-pl-cherche input::-webkit-search-cancel-button { display: none; }
 .as-pl-cherche button { display: grid; flex: none; place-items: center; width: 48px; height: 48px; border-radius: 12px; color: #fff; }
-.as-pl-toutes > section:first-of-type { margin-top: 24px; }
+.as-pl-corps > section:first-of-type { margin-top: 12px; }
 .as-pl-cat-nom { font: 700 34px/1.15 Outfit, sans-serif; color: #fff; }
-/* UN BLOC PAR SECTION : sa couleur d'un bord a l'autre de l'ecran, vive derriere le nom, sombre derriere les tuiles. */
-.as-pl-bloc { --vif: color-mix(in srgb, var(--c) 82%, #0c0d10); margin: 0 calc(-1 * var(--as-bord)); padding: 0 var(--as-bord) 36px; background: color-mix(in srgb, var(--c) 24%, #0c0d10); }
+/* Sur le noir de la page, sans couleur ; ce qui separe les sections, c'est l'espace (n° 7 sur 30, Luc, 01/01/2027). */
+.as-pl-bloc { scroll-margin-top: calc(var(--as-nav-h) + 74px); }
+.as-pl-bloc + .as-pl-bloc { margin-top: 100px; }
+.as-pl-corps { min-width: 0; padding-bottom: 72px; }
+/* Ou l'on est (components/shared/Sommaire.tsx) : des puces qui collent en haut, une colonne a gauche des 1280 px. */
+.as-pl-rail { display: none; }
+/* `overflow-x: hidden` fait de <body> un conteneur : rien n'y colle (meme regle que le Programme, mobile.css). */
+@media (max-width: 1023px) {
+  body:has(.as-pl-puces) { overflow-x: clip !important; overflow-y: visible !important; }
+}
+/* Sur PC, sans `!important` : une fenetre ouverte doit pouvoir bloquer la page. */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  body:has(.as-pl-puces) { overflow-x: clip; overflow-y: visible; }
+}
+html[data-dock-moyen] body:has(.as-pl-puces) { overflow-x: clip; overflow-y: visible; }
+.as-pl-puces { position: sticky; top: var(--as-nav-h); z-index: 30; display: flex; gap: 8px; margin: 16px calc(-1 * var(--as-bord)) 0; padding: 8px var(--as-bord); overflow-x: auto; background: var(--as-fond); }
+.as-pl-puces[data-colle] { box-shadow: 0 calc(-1 * var(--as-nav-h)) 0 var(--as-fond), 0 1px 0 #ffffff1a; }
+.as-pl-puces.hidden { display: none; }
+.as-pl-puces button { min-height: 44px; font-size: 15px; }
 /* La banniere en bandes penchees. Elles commencent apres le nom : jamais d'image dessous. */
-.as-pl-ban { position: relative; display: block; width: calc(100% + 2 * var(--as-bord)); height: 210px; margin: 0 calc(-1 * var(--as-bord)) 16px; overflow: hidden; background: var(--vif); text-align: left; }
-.as-pl-bandes { position: absolute; inset: 0 0 62px; overflow: hidden; }
-.as-pl-bandes::after { content: ""; position: absolute; inset: 0 0 -1px; background: linear-gradient(0deg, var(--vif), transparent 34%); }
+.as-pl-ban { position: relative; display: block; width: 100%; height: 210px; margin-bottom: 16px; overflow: hidden; border-radius: 16px; text-align: left; }
+.as-pl-bandes { position: absolute; inset: 0 0 62px; overflow: hidden; border-radius: 16px; }
+.as-pl-bandes::after { content: ""; position: absolute; inset: 0 0 -1px; background: linear-gradient(0deg, var(--as-fond), transparent 34%); }
 .as-pl-bandes > span { position: absolute; inset: 0 -24px; display: flex; gap: 6px; transform: skewX(-12deg); }
 .as-pl-bandes > span > span { display: grid; flex: 1; min-width: 0; place-items: center; overflow: hidden; }
 .as-pl-bandes > span > span:nth-child(n + 5) { display: none; }
@@ -220,14 +237,14 @@
 .as-pl-logos > span { inset: 0; }
 .as-pl-logos > span > span:first-child { margin-left: -24px; padding-left: 24px; }
 .as-pl-logos > span > span:nth-child(4) { margin-right: -24px; padding-right: 24px; }
-.as-pl-ban-nom { position: absolute; left: var(--as-bord); bottom: 10px; z-index: 1; font: 700 clamp(34px, 17vw - 18px, 64px)/1.05 Outfit, sans-serif; letter-spacing: -0.02em; color: #fff; }
-.as-pl-ban-action { position: absolute; right: var(--as-bord); bottom: 9px; z-index: 1; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; min-height: 44px; border-radius: 99px; background: #0c0d10c7; font: 700 16px/1.2 Karla, sans-serif; color: #fff; }
+.as-pl-ban-nom { position: absolute; left: 0; bottom: 10px; z-index: 1; font: 700 clamp(34px, 17vw - 18px, 64px)/1.05 Outfit, sans-serif; letter-spacing: -0.02em; color: #fff; }
+.as-pl-ban-action { position: absolute; right: 0; bottom: 9px; z-index: 1; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; min-height: 44px; border-radius: 99px; background: #0c0d10c7; font: 700 16px/1.2 Karla, sans-serif; color: #fff; }
 .as-pl-ban-action > svg { transition: transform 0.2s ease-out; }
 [aria-expanded="true"] > .as-pl-ban-action > svg { transform: rotate(180deg); }
 .as-pl-toutes section[data-rangee="recherche"] { padding-bottom: 72px; }
 .as-pl-toutes section[data-rangee="recherche"] h2 { margin-bottom: 10px; }
 .as-pl-toutes .as-pl-cherche button:focus-visible { outline: 2px solid var(--brand-primary, #e94560); outline-offset: 2px; }
-/* Sur un fond de couleur, le rose ne se verrait pas : au clavier, le bouton passe au blanc. */
+/* Sur les images, le rose ne se verrait pas toujours : au clavier, le bouton passe au blanc. */
 .as-pl-ban:focus-visible { outline: none; }
 .as-pl-ban:focus-visible > .as-pl-ban-action { background: #fff; color: #0c0d10; }
 .as-pl-toutes .as-tuiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -237,11 +254,11 @@
 @media (min-width: 640px) {
   .as-pl-toutes .as-tuiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
   .as-pl-cherche { width: 340px; }
-  /* Le nom a gauche, au milieu ; les bandes prennent toute la place qui reste, jusqu'au bord de l'ecran. */
-  .as-pl-ban { display: flex; align-items: center; height: 230px; padding-left: var(--as-bord); }
+  /* Le nom a gauche, au milieu ; les bandes prennent toute la place qui reste, jusqu'au bord de la banniere. */
+  .as-pl-ban { display: flex; align-items: center; height: 230px; }
   .as-pl-ban-nom { position: static; flex: none; padding-bottom: 0.08em; font-size: 88px; }
   .as-pl-bandes { position: relative; inset: auto; flex: 1; align-self: stretch; margin-left: 20px; }
-  .as-pl-bandes::after { inset: 0; background: linear-gradient(90deg, var(--vif), transparent 24%); }
+  .as-pl-bandes::after { inset: 0; background: linear-gradient(90deg, var(--as-fond), transparent 24%); }
   .as-pl-bandes > span { inset: 0 -40px 0 30px; gap: 8px; }
   .as-pl-bandes > span > span:nth-child(-n + 5) { display: grid; }
   .as-pl-logos::after { content: none; }
@@ -250,7 +267,7 @@
   .as-pl-logos > span > span:nth-child(4) { margin-right: 0; padding-right: 0; }
   .as-pl-logos > span > span:last-child { margin-right: -40px; padding-right: 40px; }
   .as-pl-bandes img { width: calc(100% + 72px); margin-left: -36px; }
-  .as-pl-ban-action { bottom: 18px; padding: 0 14px 0 18px; }
+  .as-pl-ban-action { right: 18px; bottom: 18px; padding: 0 14px 0 18px; }
 }
 @media (min-width: 640px) and (max-width: 1023px) {
   .as-pl-toutes [data-pliee] .as-tuile:nth-child(4) { display: none; }
@@ -262,15 +279,28 @@
   .as-pl-toutes { padding: calc(var(--as-nav-h) + 32px) var(--as-bord) 0; }
   .as-pl-toutes h1 { font-size: 46px; }
   .as-pl-cherche { width: 400px; }
-  .as-pl-toutes > .as-pl-bloc { padding-bottom: 64px; }
+  .as-pl-bloc { scroll-margin-top: calc(var(--as-nav-h) + 82px); }
+  .as-pl-bloc + .as-pl-bloc { margin-top: 200px; }
+  .as-pl-corps { padding-bottom: 120px; }
   .as-pl-ban { height: clamp(260px, 17vw, 320px); margin-bottom: 24px; }
   .as-pl-ban-nom { font-size: clamp(92px, 7.4vw, 140px); }
-  .as-pl-ban-action { bottom: 22px; }
+  .as-pl-ban-action { right: 22px; bottom: 22px; }
   .as-pl-bandes { margin-left: 40px; }
   .as-pl-bandes > span > span:nth-child(n) { display: grid; }
-  .as-pl-toutes > section:first-of-type { margin-top: 28px; }
+  .as-pl-corps > section:first-of-type { margin-top: 20px; }
   .as-pl-cat-nom { font-size: 42px; }
   .as-pl-toutes .as-tuiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
+}
+
+@media (min-width: 1280px) {
+  /* La colonne prend sur la marge de gauche : la banniere et les tuiles gardent presque toute leur largeur.
+     Panneau de droite ouvert et moins de 1280 px de page : les puces. */
+  html:not([data-dock-moyen]) .as-pl-toutes { padding-inline: calc(2.5vw + 208px) calc(2.5vw + 20px); }
+  html:not([data-dock-moyen]) .as-pl-rail { display: flex; left: calc(2.5vw + 4px); top: calc(var(--as-nav-h) + 32px); width: 176px; }
+  .as-pl-rail button { font-size: 17px; line-height: 24px; }
+  html:not([data-dock-moyen]) .as-pl-puces { display: none; }
+  html:not([data-dock-moyen]) .as-pl-bloc { scroll-margin-top: calc(var(--as-nav-h) + 24px); }
+  html:not([data-dock-moyen]) .as-pl-corps > section:first-of-type { margin-top: 28px; }
 }
 
 /* ── Un choix parmi quelques-uns : le choisi en rose, comme `Choix` des parametres ── */

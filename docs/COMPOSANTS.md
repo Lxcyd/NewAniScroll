@@ -47,6 +47,7 @@ variante, on l'ajoute au composant.
 | Amis qui regardent un anime, sur sa fiche | [AmisFiche](../components/anime/v2/AmisFiche.tsx) : sous « Partager », PC et téléphone. Un ami : son épisode et depuis quand ; plusieurs : leurs photos, la liste au clic ; aucun : rien. Les mêmes portes fermées que l'accueil, sans limite de date (Luc, 30/12/2026) | |
 | Boutons « Lancer » et « Plus d'infos » de l'accueil | `.as-bouton` et `.as-bouton-doux` dans [playlists.css](../styles/playlists.css) : ceux du haut de la page, **ronds, rose et transparent**, jamais blancs (Luc, 30/12/2026) | |
 | Affiche, image large (accueil et playlists) | `Affiche` et `Large` dans [Cartes](../components/home/Cartes.tsx) | |
+| Sommaire d'une longue page : où l'on est, un clic pour aller ailleurs (paramètres, Toutes les playlists) | [Sommaire.tsx](../components/shared/Sommaire.tsx) : `useSommaire`, `ColonneSommaire` à gauche dès 1280 px, `PucesSommaire` en barre ailleurs. La section en cours est en rose (Luc, 01/01/2027) | |
 | Choix en ligne (onglets d'un bloc, tri d'une playlist, Personnages ou Voix d'une fiche) | `.as-seg` dans [playlists.css](../styles/playlists.css), au doigt aussi : **le choisi est une case rose**, texte blanc, comme dans les paramètres (Luc, 30/12/2026) | |
 | Fenêtre d'un personnage ou d'une voix (clic sur une carte de l'onglet Personnages) | [FenetrePerso](../components/anime/v2/FenetrePerso.tsx), données : [notre base](../lib/db/distribution.ts), refaite chaque nuit, sinon [AniList](../lib/anilist/distribution.ts). **En haut, toujours la même bannière, avec les deux ; à gauche, celui de la section d'où l'on vient** (Personnages : le personnage ; Voix : le comédien). Bas de bannière en dégradé vers la fenêtre, mais **bord des photos net** (dégradé essayé et refusé) ; derrière, `as-voile-flou` (Luc, 30/12/2026). Dessous, ses animés, ou les autres personnages du comédien (un personnage = une carte). La carte de l'onglet ne se retourne pas : essayé et refusé (Luc, 30/12/2026) | |
 | Protection d'un élément global (fenêtre, bandeau, aperçu posé dans `_app`) | [Isole](../components/shared/Isole.tsx) : s'il plante, il disparaît et la page reste. Une page qui plante : [_error](../pages/_error.tsx), qui recharge une fois | |
@@ -289,13 +290,13 @@ variante, on l'ajoute au composant.
 - **`transform` et `opacity` seulement** pour ce vol, jamais `clip-path` : il saccadait. Voile et fondu suivent le cadre, sans bord visible.
 - **Aucune ligne entre l'image et le noir** (Luc, 30/12/2026) : coupés au même bord, entre deux pixels, image et dégradé en laissaient
   une, claire. L'image de la page s'arrête 2 px plus haut, sous le noir plein ; pendant le vol, `.as-envol-bord` couvre le bord.
-- **« Toutes les playlists »** ([playlists.tsx](../pages/en/playlists.tsx) ; Luc, 30/12/2026) : chaque section est **un bloc à sa couleur, d'un bord à
-  l'autre de l'écran** (`.as-pl-bloc`, `BANNIERES` ; Luc, 01/01/2027 : « on a du mal à voir quand on change de thème »), vive derrière le nom, sombre derrière les
-  tuiles. En tête, **une bannière en bandes penchées** (n° 4 sur 20) et le nom en très grand, **ni nombre, ni phrase, ni filet**. **Aucune image sous le nom** : les
+- **« Toutes les playlists »** ([playlists.tsx](../pages/en/playlists.tsx) ; Luc, 30/12/2026) : sections **sur le noir de la page, sans aucune couleur** (refusées : « tu as juste
+  rendu moche avec les couleurs »), séparées par **beaucoup d'espace** : 200 px sur PC, 100 au doigt (n° 7 sur 30, Luc, 01/01/2027). **À gauche, le sommaire des
+  paramètres** dit où l'on est et mène aux autres sections ([Sommaire.tsx](../components/shared/Sommaire.tsx)) ; sous 1280 px, des puces collées en haut. En tête de section, **une bannière en bandes penchées** (n° 4 sur 20) et le nom en très grand, **ni nombre, ni phrase, ni filet**. **Aucune image sous le nom** : les
   bandes commencent après lui. **Jamais les images des tuiles d'en dessous**, et un sujet propre à la section : vrais logos sur leurs couleurs pour Plateformes, crayon
   et couleur pour Studios (`public/playlists/b/`). 7 bandes sur PC, 5 sur tablette, 4 au téléphone (logos : 5, 3, 4, toujours entiers). **Tout est déplié à l'arrivée**, 4 grandes tuiles par ligne (3 sur tablette, 2 au téléphone) ;
-  « Tout voir / Réduire » **dans la bannière, en bas à droite** (toute la bannière se clique), rien sous les tuiles, **aucun raccourci** d'une catégorie à l'autre.
-  En tête : titre, recherche, puis les sections.
+  « Tout voir / Réduire » **dans la bannière, en bas à droite** (toute la bannière se clique), rien sous les tuiles.
+  En tête : titre, recherche, puis les sections. Pendant une recherche, le sommaire s'efface.
   Recherche ([recherche.ts](../lib/playlists/recherche.ts)) par nom, catégorie et phrase, sans accents. Ce qui est réduit et cherché est retenu
   au retour, sinon l'image ne retrouve pas sa tuile.
 - Test ciblé : `tools/browser-check/playlists.mjs` (`RETOUR=croix|echap|retour`, `DEFILE=1`, `ARRIVEE=/fr/schedule`,

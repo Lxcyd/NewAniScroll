@@ -1,11 +1,13 @@
 import Head from "next/head";
-import { useMemo, useRef, useState, type CSSProperties } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronDownIcon, MagnifyingGlassIcon, XMarkIcon } from "@heroicons/react/24/outline";
+import { ChevronDownIcon, ClockIcon, GlobeAltIcon, HeartIcon, MagnifyingGlassIcon, PaintBrushIcon, SparklesIcon, TagIcon, TvIcon, XMarkIcon } from "@heroicons/react/24/outline";
 import { Navbar } from "@/components/shared/NavBar";
 import Footer from "@/components/shared/footer";
+import { ColonneSommaire, PucesSommaire, useSommaire } from "@/components/shared/Sommaire";
 import Tuile from "@/components/playlists/Tuile";
 import { deFamille, FAMILLES, image, playlist, type Famille } from "@/lib/playlists";
+import { useColle } from "@/lib/mobile/useColle";
 import { cherche } from "@/lib/playlists/recherche";
 
 /** Retenu dans l'onglet : en revenant d'une playlist, sa tuile est la et l'image y retourne (envol.ts). */
@@ -15,21 +17,29 @@ const memoire = { q: "", reduites: [] as Famille[] };
 type Bande = string | { logo: string; fond: string };
 const logo = (cle: string, fond: string): Bande => ({ logo: cle, fond });
 
-/** La couleur de chaque section, et ses bandes : jamais les images des tuiles juste en dessous (Luc, 01/01/2027).
+/** Les bandes de chaque section : jamais les images des tuiles juste en dessous (Luc, 01/01/2027).
     Au telephone, seulement les quatre premieres. */
-const BANNIERES: Record<Famille, { couleur: string; bandes: Bande[] }> = {
-  genres: { couleur: "#c93650", bandes: ["jjk", "kaguya", "konosuba", "tokyoghoul", "haikyu", "oshinoko", "geass"] },
-  envies: { couleur: "#c4690f", bandes: ["spy", "frieren", "mob", "comix", "onepiece", "steinsgate", "assclass"] },
-  themes: { couleur: "#12767f", bandes: ["kenshin", "fairytail", "psychopass", "foodwars", "hellsparadise", "gundam", "abyss"] },
+const BANNIERES: Record<Famille, Bande[]> = {
+  genres: ["jjk", "kaguya", "konosuba", "tokyoghoul", "haikyu", "oshinoko", "geass"],
+  envies: ["spy", "frieren", "mob", "comix", "onepiece", "steinsgate", "assclass"],
+  themes: ["kenshin", "fairytail", "psychopass", "foodwars", "hellsparadise", "gundam", "abyss"],
   // Du crayon a la couleur : le metier des studios.
-  studios: { couleur: "#5646a6", bandes: ["b/hxh-crayon", "demonslayer", "b/naruto-crayon", "jjk", "b/mha-crayon", "vinland", "b/kaguya-crayon"] },
-  univers: { couleur: "#1577b8", bandes: ["sailormoon", "pokemon", "eva", "bluelock", "inuyasha", "yugioh", "bleach"] },
-  plateformes: {
-    couleur: "#23785c",
-    bandes: [logo("crunchyroll", "#1b1b1f"), logo("netflix", "#0b0b0b"), logo("prime", "#1377c9"), logo("disney", "#0e2a6b"), logo("adn", "#e9eef5")],
-  },
-  epoques: { couleur: "#b5461f", bandes: ["dragonball", "slamdunk", "sakura", "naruto", "fma", "aot", "demonslayer"] },
+  studios: ["b/hxh-crayon", "demonslayer", "b/naruto-crayon", "jjk", "b/mha-crayon", "vinland", "b/kaguya-crayon"],
+  univers: ["sailormoon", "pokemon", "eva", "bluelock", "inuyasha", "yugioh", "bleach"],
+  plateformes: [logo("crunchyroll", "#1b1b1f"), logo("netflix", "#0b0b0b"), logo("prime", "#1377c9"), logo("disney", "#0e2a6b"), logo("adn", "#e9eef5")],
+  epoques: ["dragonball", "slamdunk", "sakura", "naruto", "fma", "aot", "demonslayer"],
 };
+
+const ICONES: Record<Famille, typeof TagIcon> = {
+  genres: TagIcon,
+  envies: HeartIcon,
+  themes: SparklesIcon,
+  studios: PaintBrushIcon,
+  univers: GlobeAltIcon,
+  plateformes: TvIcon,
+  epoques: ClockIcon,
+};
+const laSection = (f: string) => document.querySelector<HTMLElement>(`.as-pl-bloc[data-rangee="${f}"]`);
 
 /** Une categorie : sa banniere en bandes penchees, ses tuiles. Toutes, ou une ligne si on la reduit (Luc, 01/01/2027). */
 function Categorie({ f, ouverte, bascule }: { f: Famille; ouverte: boolean; bascule: () => void }) {
@@ -41,7 +51,7 @@ function Categorie({ f, ouverte, bascule }: { f: Famille; ouverte: boolean; basc
       <span className="as-pl-ban-nom">{t(`playlists.familles.${f}`)}</span>
       <span className={`as-pl-bandes${f === "plateformes" ? " as-pl-logos" : ""}`} aria-hidden>
         <span>
-          {BANNIERES[f].bandes.map((b, i) =>
+          {BANNIERES[f].map((b, i) =>
             typeof b === "string" ? (
               <span key={i}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -59,7 +69,7 @@ function Categorie({ f, ouverte, bascule }: { f: Famille; ouverte: boolean; basc
     </>
   );
   return (
-    <section data-rangee={f} data-pliee={(pliable && !ouverte) || undefined} className="as-pl-bloc" style={{ "--c": BANNIERES[f].couleur } as CSSProperties}>
+    <section data-rangee={f} data-pliee={(pliable && !ouverte) || undefined} className="as-pl-bloc">
       <h2>
         {pliable ? (
           <button type="button" className="as-pl-ban" aria-expanded={ouverte} aria-controls={`liste-${f}`} onClick={bascule}>
@@ -82,7 +92,7 @@ function Categorie({ f, ouverte, bascule }: { f: Famille; ouverte: boolean; basc
   );
 }
 
-/** TOUTES LES PLAYLISTS (docs/COMPOSANTS.md) : une recherche, puis les categories depliees, chacune sous sa banniere. */
+/** TOUTES LES PLAYLISTS (docs/COMPOSANTS.md) : une recherche, puis les categories depliees, chacune sous sa banniere, et un sommaire. */
 export default function Playlists() {
   const { t } = useTranslation();
   const [q, setQ] = useState(memoire.q);
@@ -91,6 +101,10 @@ export default function Playlists() {
   const ecrit = (v: string) => setQ((memoire.q = v));
   const bascule = (f: Famille) => setReduites((memoire.reduites = reduites.includes(f) ? reduites.filter((x) => x !== f) : [...reduites, f]));
   const trouvees = useMemo(() => (q.trim() ? cherche(q, (f) => t(`playlists.familles.${f}`)) : null), [q, t]);
+  const { active, va } = useSommaire(FAMILLES, laSection, undefined, !trouvees);
+  const sommaire = { sections: FAMILLES.map((f) => ({ id: f, label: t(`playlists.familles.${f}`), Icon: ICONES[f] })), active, va };
+  const barre = useRef<HTMLDivElement>(null);
+  useColle(barre);
   return (
     <>
       <Head>
@@ -98,6 +112,9 @@ export default function Playlists() {
       </Head>
       <Navbar />
       <main className="as-pl-toutes">
+        {/* Ou l'on est, comme dans les parametres (Luc, 01/01/2027) : une colonne a gauche, ou des puces qui collent en haut. */}
+        {!trouvees && <ColonneSommaire {...sommaire} className="as-pl-rail" label={t("playlists.titre")} />}
+        <div className="as-pl-corps">
         <div className="as-pl-entete">
           <h1>{t("playlists.titre")}</h1>
           <div className="as-pl-cherche" role="search">
@@ -123,6 +140,7 @@ export default function Playlists() {
         <p className="sr-only" role="status">
           {trouvees && t("playlists.resultats", { count: trouvees.length })}
         </p>
+        <PucesSommaire {...sommaire} barre={barre} className={`as-pl-puces scrollbar-hide${trouvees ? " hidden" : ""}`} />
         {!trouvees && FAMILLES.map((f) => <Categorie key={f} f={f} ouverte={!reduites.includes(f)} bascule={() => bascule(f)} />)}
         {!!trouvees?.length && (
           <section data-rangee="recherche">
@@ -137,6 +155,7 @@ export default function Playlists() {
           </section>
         )}
         {trouvees?.length === 0 && <p className="as-pl-rien">{t("playlists.aucune", { q: q.trim() })}</p>}
+        </div>
       </main>
       <Footer />
     </>
