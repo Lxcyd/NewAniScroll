@@ -75,8 +75,7 @@
 .as-pl-titre {
   max-width: none;
   height: auto;
-  /* Coloree pour un titre blanc (n° 7 sur 20, a l'essai, Luc, 01/01/2027), noire pour un vrai logo. */
-  filter: drop-shadow(var(--ombre, 0 2px 8px #000a));
+  filter: drop-shadow(0 2px 8px #000a);
 }
 .as-tuile:focus-visible { outline: 3px solid var(--brand-primary, #e94560); outline-offset: -3px; }
 /* Jamais de contour blanc au survol (Luc, 30/12/2026). La tuile entiere grossit : son vol (envol.ts) part de la ou elle est. */
@@ -201,8 +200,7 @@
 .as-pl[data-etat="pose"] .as-pl-carte,
 .as-pl:not([data-etat="vol"]) .as-pl-grille[data-trie] .as-pl-carte { animation: as-pl-entre 0.46s calc(var(--i, 0) * 32ms) cubic-bezier(0.22, 1, 0.36, 1) both; }
 .as-pl-grille .as-pl-neuve { animation: as-pl-entre 0.46s calc(var(--i, 0) * 32ms) cubic-bezier(0.22, 1, 0.36, 1) both; }
-/* « Pour toi » attend les gouts, cache ; un classement demande laisse l'ancien en retrait. */
-.as-pl .as-pl-grille[data-attente] .as-pl-carte { animation: none; opacity: 0; }
+/* Un classement demande laisse l'ancien en retrait. */
 .as-pl-grille { transition: opacity 0.2s; }
 .as-pl-grille[data-charge] { opacity: 0.4; }
 .as-pl .as-fiche-chrome { transition: opacity 0.25s; }

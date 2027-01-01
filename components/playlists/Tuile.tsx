@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { useEffect, useRef, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
-import { adresse, image, langue, ombreTitre, type Playlist } from "@/lib/playlists";
+import { adresse, image, langue, type Playlist } from "@/lib/playlists";
 import { decolle, enCache, prepare } from "@/lib/playlists/envol";
 
 /** Le titre dessine, a la taille voulue : `ref` = largeur de tuile dont il est un pourcentage. */
@@ -19,7 +19,7 @@ export function TitrePlaylist({ p, className = "", ref_ = "100%", tard }: { p: P
       decoding="async"
       loading={tard ? "lazy" : undefined}
       className={className}
-      style={{ width: `calc(${ref_} * ${w / 100})`, aspectRatio: String(ratio), translate: ref_ === "100%" ? `${dx}% ${dy}%` : undefined, ...ombreTitre(p) }}
+      style={{ width: `calc(${ref_} * ${w / 100})`, aspectRatio: String(ratio), translate: ref_ === "100%" ? `${dx}% ${dy}%` : undefined }}
     />
   );
 }

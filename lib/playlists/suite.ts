@@ -3,10 +3,11 @@
  * d'AniList, et pas seulement nos 24 animes remis en ordre. Demandes par le navigateur, sans passer par Vercel.
  * Un univers est deja complet : pas de suite.
  */
-import { anilist, plairait, type Gouts } from "./gouts";
+import { ANILIST_ENDPOINT } from "@/lib/anilist/endpoint";
+import { timeoutSignal } from "@/lib/net/timeoutSignal";
 import type { AnimePlaylist, Playlist } from ".";
 
-/** « Pour toi » (ou « Selection » sans liste), et les vrais classements d'AniList. `sortie` : un univers, dans l'ordre ou le regarder. */
+/** « Pour toi » : notre selection, la meme pour tous (Luc, 01/01/2027) ; puis les vrais classements d'AniList. `sortie` : un univers, dans l'ordre ou le regarder. */
 export type Tri = "toi" | "tendances" | "note" | "recents" | "sortie";
 type Filtre = Record<string, string | number | string[] | number[]> & { studio?: number };
 
@@ -46,40 +47,30 @@ const FILTRES: Record<string, Filtre> = {
 
   a90: ans(1990, 2000), a00: ans(2000, 2010), a10: ans(2010, 2020), a20: ans(2020),
 };
-/** Un anime de notre selection passe devant un autre qui plairait autant. */
-const CHOISI = 0.06;
 export const aUneSuite = (p: Playlist) => p.cle in FILTRES;
 
 const TRIS: Record<Exclude<Tri, "sortie">, string> = { toi: "POPULARITY_DESC", tendances: "TRENDING_DESC", note: "SCORE_DESC", recents: "START_DATE_DESC" };
 const MOTS = new Set(["format_in", "status_in"]);
 const arg = ([k, v]: [string, unknown]) => `${k}:${MOTS.has(k) ? `[${(v as string[]).join()}]` : JSON.stringify(v)}`;
-const CHAMPS = "id title{romaji english}coverImage{extraLarge color}averageScore popularity seasonYear startDate{year}episodes duration format status isAdult genres relations{edges{relationType node{id format}}}";
-/** De quoi juger si un anime ressemble a ceux qu'on a aimes. */
-const GOUTS = `${CHAMPS} tags{name rank isMediaSpoiler}studios(isMain:true){nodes{name}}`;
+const CHAMPS = "id title{romaji english}coverImage{extraLarge color}averageScore popularity seasonYear startDate{year}episodes duration format status isAdult genres relations{edges{relationType node{format}}}";
 /** Un anime trop peu suivi n'a pas de vraie note : il passerait devant tout le monde. */
 const SUIVI: Record<Tri, number> = { toi: 0, tendances: 0, note: 3000, recents: 500, sortie: 0 };
 
-type Page = { media: any[]; encore: boolean; choisis: any[] };
-/** Une seule demande : une page du classement et, pour « Pour toi », les animes de notre selection avec leurs details. */
-async function page(f: Filtre | undefined, tri: Exclude<Tri, "sortie">, n: number, choisis: number[]): Promise<Page> {
-  const champs = tri === "toi" ? GOUTS : CHAMPS;
-  const { studio, ...reste } = f ?? {};
+type Page = { media: any[]; encore: boolean };
+async function page({ studio, ...reste }: Filtre, tri: Exclude<Tri, "sortie">, n: number): Promise<Page> {
   const filtre = { format_in: ["TV", "TV_SHORT", "MOVIE", "ONA"], status_in: ["FINISHED", "RELEASING"], ...(SUIVI[tri] && { popularity_greater: SUIVI[tri] }), ...reste } as Filtre;
-  const query = `{${choisis.length ? `c:Page(perPage:50){media(type:ANIME,id_in:[${choisis.join()}]){${champs}}}` : ""}${
-    !f
-      ? ""
-      : studio
-        ? `Studio(id:${studio}){media(sort:${TRIS[tri]},isMain:true,page:${n},perPage:50){pageInfo{hasNextPage}nodes{type ${champs}}}}`
-        : `Page(page:${n},perPage:50){pageInfo{hasNextPage}media(type:ANIME,isAdult:false,sort:${TRIS[tri]},${Object.entries(filtre).map(arg).join()}){${champs}}}`
-  }}`;
-  const d = await anilist(query);
-  const l = studio ? d.Studio.media : d.Page;
-  return { media: l?.nodes ?? l?.media ?? [], encore: !!l?.pageInfo.hasNextPage, choisis: d.c?.media ?? [] };
+  const query = studio
+    ? `{Studio(id:${studio}){media(sort:${TRIS[tri]},isMain:true,page:${n},perPage:50){pageInfo{hasNextPage}nodes{type ${CHAMPS}}}}}`
+    : `{Page(page:${n},perPage:50){pageInfo{hasNextPage}media(type:ANIME,isAdult:false,sort:${TRIS[tri]},${Object.entries(filtre).map(arg).join()}){${CHAMPS}}}}`;
+  const r = await fetch(ANILIST_ENDPOINT, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query }), signal: timeoutSignal(12_000) });
+  const { data } = await r.json();
+  const l = studio ? data?.Studio?.media : data?.Page;
+  if (!r.ok || !l) throw new Error("AniList muet");
+  return { media: l.nodes ?? l.media ?? [], encore: !!l.pageInfo.hasNextPage };
 }
 
 /** Une deuxieme saison n'est pas un autre anime : la premiere suffit. Sauf dans ce qui vient de sortir ou se regarde en ce moment. */
-const avant = (m: any): number[] => m.relations.edges.filter((e: any) => e.relationType === "PREQUEL" && e.node.format !== "MOVIE").map((e: any) => e.node.id);
-const suiteDe = (m: any) => avant(m).length > 0;
+const suiteDe = (m: any) => m.relations.edges.some((e: any) => e.relationType === "PREQUEL" && e.node.format !== "MOVIE");
 const garde = (m: any, tri: Tri) =>
   (!m.type || m.type === "ANIME") &&
   !m.isAdult &&
@@ -88,36 +79,27 @@ const garde = (m: any, tri: Tri) =>
   m.popularity > SUIVI[tri] &&
   (tri === "tendances" || tri === "recents" || !suiteDe(m));
 
-/** Ou l'on en est, pour une playlist et un classement. `s` : combien il plairait, pour « Pour toi ». */
-export type Curseur = { page: number; reste: (AnimePlaylist & { s?: number })[]; fini: boolean };
+/** Ou l'on en est, pour une playlist et un classement. */
+export type Curseur = { page: number; reste: AnimePlaylist[]; fini: boolean };
 export const depart = (): Curseur => ({ page: 1, reste: [], fini: false });
 
-/**
- * Les `n` animes suivants du classement, sans ceux deja montres. Leve si AniList ne repond pas.
- * « Pour toi » : notre selection (`choisis`) et les plus connus du sujet, ranges selon les gouts, sans ce qui est deja vu.
- */
-export async function suite(p: Playlist, tri: Exclude<Tri, "sortie">, c: Curseur, montres: Set<number>, gouts?: Gouts | null, choisis: number[] = [], n = 24): Promise<{ l: AnimePlaylist[]; c: Curseur }> {
+/** Les `n` animes suivants du classement, sans ceux deja montres. Leve si AniList ne repond pas. */
+export async function suite(p: Playlist, tri: Exclude<Tri, "sortie">, c: Curseur, montres: Set<number>, n = 24): Promise<{ l: AnimePlaylist[]; c: Curseur }> {
   let { page: k, fini } = c;
   const pris = new Set(montres);
-  let l = c.reste.filter((a) => !pris.has(a.id));
+  const l = c.reste.filter((a) => !pris.has(a.id));
   l.forEach((a) => pris.add(a.id));
-  const ajoute = (m: any, choisi: boolean) => {
-    if (pris.has(m.id) || gouts?.vus.has(m.id) || !(choisi || garde(m, tri))) return;
-    // De notre selection, une suite seulement s'il a vu la saison d'avant.
-    if (gouts && choisi && suiteDe(m) && !avant(m).some((id) => gouts.vus.has(id))) return;
-    pris.add(m.id);
-    /* L'annee de sortie, pas celle de la saison : un anime d'hiver sorti fin decembre aurait l'air mal range. */
-    const annee = tri === "recents" ? (m.startDate?.year ?? m.seasonYear) : (m.seasonYear ?? m.startDate?.year);
-    l.push({ id: m.id, title: m.title, cover: m.coverImage.extraLarge, color: m.coverImage.color, note: m.averageScore, pop: m.popularity, annee: annee ?? null, eps: m.episodes, duree: m.duration, format: m.format, status: m.status, genres: m.genres.slice(0, 3), ...(gouts && { s: plairait(gouts, m) + (choisi ? CHOISI : 0) }) });
-  };
   // Trois pages au plus par appui : AniList compte les demandes.
   for (let i = 0; i < 3 && l.length < n && !fini; i++) {
-    const r = await page(FILTRES[p.cle], tri, k, k === 1 ? choisis : []);
-    k++;
+    const r = await page(FILTRES[p.cle], tri, k++);
     fini = !r.encore;
-    r.choisis.forEach((m) => ajoute(m, true));
-    r.media.forEach((m) => ajoute(m, false));
+    for (const m of r.media) {
+      if (pris.has(m.id) || !garde(m, tri)) continue;
+      pris.add(m.id);
+      /* L'annee de sortie, pas celle de la saison : un anime d'hiver sorti fin decembre aurait l'air mal range. */
+      const annee = tri === "recents" ? (m.startDate?.year ?? m.seasonYear) : (m.seasonYear ?? m.startDate?.year);
+      l.push({ id: m.id, title: m.title, cover: m.coverImage.extraLarge, color: m.coverImage.color, note: m.averageScore, pop: m.popularity, annee: annee ?? null, eps: m.episodes, duree: m.duration, format: m.format, status: m.status, genres: m.genres.slice(0, 3) });
+    }
   }
-  if (gouts) l.sort((a, b) => b.s! - a.s!);
   return { l: l.slice(0, n), c: { page: k, reste: l.slice(n), fini: fini && l.length <= n } };
 }

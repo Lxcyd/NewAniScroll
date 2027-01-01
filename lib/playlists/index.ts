@@ -20,8 +20,6 @@ export type Playlist = {
   titre: Deux<Titre>;
   /** La couleur moyenne de l'image : elle tient la place en attendant (ajoute.py). */
   c: string;
-  /** La couleur de l'ombre du titre ; absente pour un vrai logo (couleurs.json). */
-  o?: string;
   /** Empreinte de l'image, posee par ajoute.py. */
   v?: string;
 };
@@ -38,9 +36,6 @@ export const image = (cle: string, taille: "t" | "g") => {
   const v = index.get(cle)?.v;
   return `/playlists/${taille}/${cle}.webp${v ? `?v=${v}` : ""}`;
 };
-
-/** L'ombre du titre, la meme sur la tuile, en vol et sur la page : sinon elle changerait de couleur a l'arrivee. */
-export const ombreTitre = (p: Playlist): Record<string, string> => (p.o ? { "--ombre": `0 2px 9px ${p.o}` } : {});
 
 /** Un anime d'une playlist, tel que les pages le recoivent. */
 export type AnimePlaylist = {
