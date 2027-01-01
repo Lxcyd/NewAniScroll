@@ -75,7 +75,8 @@
 .as-pl-titre {
   max-width: none;
   height: auto;
-  filter: drop-shadow(0 2px 8px #000a);
+  /* Coloree pour un titre blanc (n° 7 sur 20, a l'essai, Luc, 01/01/2027), noire pour un vrai logo. */
+  filter: drop-shadow(var(--ombre, 0 2px 8px #000a));
 }
 .as-tuile:focus-visible { outline: 3px solid var(--brand-primary, #e94560); outline-offset: -3px; }
 /* Jamais de contour blanc au survol (Luc, 30/12/2026). La tuile entiere grossit : son vol (envol.ts) part de la ou elle est. */

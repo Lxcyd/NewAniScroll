@@ -16,7 +16,7 @@
  */
 import Router from "next/router";
 import { gesteVisuel } from "@/lib/mobile/backStack";
-import { image, type Playlist } from ".";
+import { image, ombreTitre, type Playlist } from ".";
 
 const DUREE = 620;
 const RETOUR = 520;
@@ -198,6 +198,7 @@ function construit(p: Playlist, l: "fr" | "en"): Vol {
   titre.src = `/playlists/${f}`;
   titre.alt = "";
   Object.assign(titre.style, { width: `calc(var(--as-pl-ref) * ${w / 100})`, aspectRatio: String(ratio) });
+  for (const [k, c] of Object.entries(ombreTitre(p))) titre.style.setProperty(k, c);
   tete.appendChild(titre);
   document.body.appendChild(couche);
   const [H, T] = [boite(tete), boite(titre)];

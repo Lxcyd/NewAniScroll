@@ -282,6 +282,7 @@ variante, on l'ajoute au composant.
 - **Ajouter un thème** (36 le 01/01/2027) : une entrée dans [themes.json](../tools/playlists/themes.json), puis `ajoute.py`. Un nom court, sur une
   ligne, dessiné avec une police que les autres n'ont pas ([titres.py](../tools/playlists/titres.py)) ; 24 animes au plus, les plus parlants d'abord.
 - Le titre est centré à l'œil, en français et en anglais ; un vrai logo quand il existe.
+- **Ombre des titres blancs** : la couleur du sujet, foncée ([couleurs.json](../tools/playlists/couleurs.json)) ; un vrai logo garde l'ombre noire. À l'essai (Luc, 01/01/2027) ; les gros effets sur les lettres sont refusés (« PowerPoint 2010 »).
 - **Playlist ouverte : une grille d'affiches à la suite, jamais un carrousel**, grande image derrière, titre en bas à gauche.
 - **« Voir plus d’animes »**, gros bouton rose sous les affiches (Luc, 01/01/2027) : 24 animes de plus du même genre, thème, studio, époque ou plateforme, demandés
   à AniList par le navigateur ([suite.ts](../lib/playlists/suite.ts) ; une nouvelle playlist y met son filtre). Pas pour un univers, déjà complet, ni pour ADN, qu'AniList ne connaît pas.

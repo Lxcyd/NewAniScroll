@@ -99,6 +99,14 @@ suite = iter(sorted((c for c in cat if c["famille"] == "univers"), key=lambda c:
 cat = [next(suite) if c["famille"] == "univers" else c for c in cat]
 for c in cat:  # la couleur moyenne de l'image, qui tient sa place pendant qu'elle arrive
     if "c" not in c or c["cle"] in {n["cle"] for n in N}: c["c"] = "#%02x%02x%02x" % Image.open(f"{OUT}/t/{c['cle']}.webp").convert("RGB").resize((1, 1), Image.BOX).getpixel((0, 0))
+# l'ombre des titres blancs : la couleur du sujet (couleurs.json), foncee ; un vrai logo garde l'ombre noire
+def fonce(h, k=.62 ** 3):
+    lin = lambda v: v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4
+    srgb = lambda v: v * 12.92 if v <= .0031308 else 1.055 * v ** (1 / 2.4) - .055
+    return "#" + "".join("%02x" % round(srgb(lin(int(h[i:i + 2], 16) / 255) * k) * 255) for i in (1, 3, 5))
+OMBRES = json.load(open(f"{ICI}/couleurs.json"))
+for c in cat:
+    if c["cle"] in OMBRES: c["o"] = fonce(OMBRES[c["cle"]])
 assert len({c["slug"] for c in cat}) == len(cat), "deux playlists ont la meme adresse"
 json.dump(cat, open(f"{LIB}/catalogue.json", "w"), ensure_ascii=False, indent=0)
 json.dump(cont, open(f"{LIB}/contenu.json", "w"), ensure_ascii=False, separators=(",", ":"))
