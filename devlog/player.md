@@ -21,6 +21,8 @@ Le plus recent en premier. L'index general est dans `README.md`.
 
 - `anizone.to` suspendu le 30/12. `anizone.st` est le vrai site : meme fichier video qu'en base, et leur CDN n'autorise plus que lui (CORS).
 - Le domaine ne s'ecrit plus qu'une fois, `DOMAINE` (lib/anizone/core.mjs) : site, sous-titres, semis, durees et navigateur le lisent la.
+- **Piege** : la detection des generiques tourne sur la branche `oped-lot`, avec SA copie de `core.mjs`. Oubliee le 31/12, corrigee le
+  01/01/2027 : son relais attendait l'ancien site et refusait tout. Au prochain demenagement, changer les deux branches.
 
 ## 31/12/2026 (3) - Salon : l'etat se lisait vide depuis le passage a Upstash REST
 
