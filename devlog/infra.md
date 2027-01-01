@@ -19,7 +19,8 @@ Le plus recent en premier. L'index general est dans `README.md`.
 - **Alarme « ne tourne plus » du panneau** : elle ne comptait que les passages `schedule`, disparus le
   16/12. Creneaux lus dans `dues()` du Worker (`tools/stats/horaires.mjs`, `check-horaires.mjs`), 3 h de
   delai, ticket `horloger`. Limite : si le Worker entier s'arrete, c'est `horloger-filet` qui le dit.
-- Turso : au-dessus du seuil, `stats-site` ecrit dans son journal 7 jours d'usage et les requetes les plus lues.
+- Turso : au-dessus du seuil, `stats-site` ecrit dans son journal 7 jours d'usage et la veille heure par heure
+  (l'API ne donne plus les requetes : `/stats` rend 404).
 - 7 taches d'essai sans fichier desactivees (`gh workflow enable` pour revenir).
 
 ## 2027-01-01 — CPU de dev apres la cure, et voir-anime verifie sur sa copie

@@ -501,11 +501,11 @@ section("moderation", "jour", async () => {
 /* L'ALERTE DES 10 M DE LIGNES (28/12/2026). Elle vivait dans usage-monitor, retire
    le 08/12 : les chiffres arrivaient ici sans que rien ne previenne. Un ticket par
    base, ferme quand la journee redevient normale. Il faut `issues: write`. */
-/** Une base au-dessus du seuil : ses 7 derniers jours et ses requetes les plus lues, dans le
+/** Une base au-dessus du seuil : ses 7 derniers jours, et hier heure par heure, dans le
     journal. Le ticket #70 est reste ouvert 4 jours sans dire qui lisait. */
 async function detailTurso(t) {
   const { TURSO_DAY_FLAG } = await import("../usage-monitor/lib/turso.mjs");
-  const { databaseUsage, topQueries } = await import("../turso/lib.mjs");
+  const { databaseUsage } = await import("../turso/lib.mjs");
   const iso = (n) => `${new Date(maintenant - n * J * 1000).toISOString().slice(0, 10)}T00:00:00Z`;
   for (const d of Object.values(t.perDb)) {
     console.log(`turso ${d.name} : ${d.error ?? `${(d.rowsRead / 1e6).toFixed(1)} M lues le ${t.day}`}`);
@@ -514,8 +514,15 @@ async function detailTurso(t) {
       const u = await peutManquer(databaseUsage(t.org, d.name, iso(n), iso(n - 1)), null);
       if (u) console.log(`  ${iso(n).slice(0, 10)} : ${(u.rowsRead / 1e6).toFixed(1)} M lues, ${(u.rowsWritten / 1e6).toFixed(2)} M ecrites`);
     }
-    const top = await topQueries(t.org, d.name).catch((e) => (console.warn(`  requetes : ${e.message}`), []));
-    for (const q of top.slice(0, 15)) console.log(`  ${(q.rowsRead / 1e6).toFixed(2)} M  ${String(q.sql).replace(/\s+/g, " ").slice(0, 220)}`);
+    /* Heure par heure (UTC) : une tache se reconnait a son creneau (worker-veille, `dues`). */
+    const debut = Date.parse(iso(1));
+    const heure = (h) => new Date(debut + h * 3600_000).toISOString().slice(0, 19) + "Z";
+    const par = [];
+    for (let h = 0; h < 24; h++) {
+      const u = await peutManquer(databaseUsage(t.org, d.name, heure(h), heure(h + 1)), null);
+      par.push(`${String(h).padStart(2, "0")}h ${u ? (u.rowsRead / 1e6).toFixed(2) : "?"}`);
+    }
+    console.log(`  par heure (M) : ${par.join(" · ")}`);
   }
 }
 
