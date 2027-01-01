@@ -624,6 +624,7 @@ async function worker() {
         tally["skipped:transient"] = (tally["skipped:transient"] || 0) + 1;
         const r = `${g.source} : ${raisonDuSaut(inspections[lang].insp)}`;
         sauts[r] = (sauts[r] || 0) + 1;
+        if (DRY) console.log(`SAUTEE ${g.aniId} ${g.source} ${lang} ${inspections[lang].insp?.slug || "—"}`);
         continue;
       }
       const attendu = lireAttendu(PANNEAU_ATTENDU.get(`${g.aniId}:${lang}`));
