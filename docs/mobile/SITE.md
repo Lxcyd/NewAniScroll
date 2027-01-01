@@ -21,6 +21,7 @@ flowchart LR
     vus["Vus récemment"]
     playlists["Toutes les playlists"]
     playlist["Playlist"]
+    sorties["Sorties de l'année"]
     recherche["Recherche"]
     programme["Programme"]
     decouvrir["Découvrir"]
@@ -48,6 +49,7 @@ flowchart LR
   accueil --> lecture
   accueil --> playlists
   accueil --> playlist
+  accueil --> sorties
   accueil --> tendances
   accueil --> vus
   accueil --> recherche
@@ -72,6 +74,7 @@ flowchart LR
   playlist --> fiche
   playlist --> lecture
   playlist --> playlists
+  sorties --> fiche
   recherche --> fiche
   programme --> fiche
   decouvrir --> fiche
@@ -121,6 +124,7 @@ flowchart LR
 | [Vus récemment](../../pages/en/anime/recently-watched.js) | Accueil, titre de rangée | – | vide, rempli | vu |
 | [Toutes les playlists](../../pages/en/playlists.tsx) | Accueil | – | – | à revoir |
 | [Playlist](../../pages/en/playlist/%5Bslug%5D.tsx) | Tuile de l'accueil | – | tri | à revoir |
+| [Sorties de l'année](../../pages/en/releases.tsx) | Bandeau de l'accueil | – | un mois, par note | vu |
 | [Recherche](../../pages/en/search/%5B...param%5D.tsx) | Menu, genres et tags de la fiche | – | résultats, aucun résultat, filtres actifs, chargement | vu |
 | [Programme](../../pages/en/schedule/index.tsx) | Menu du profil | – | jour vide, chargement | vu |
 | [Découvrir](../../pages/en/discover.tsx) | Onglet Découvrir | – | chargement, paysage | vu |

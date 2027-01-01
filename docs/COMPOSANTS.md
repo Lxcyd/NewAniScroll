@@ -308,7 +308,7 @@ variante, on l'ajoute au composant.
   `background` sur la boîte qui découpe l'image, ni de filet blanc posé dessus. **Un voile sombre sur l'image** laisse lui aussi un bord clair s'il
   est coupé par le même arrondi : arrondir l'image et non la boîte (`.as-reco`, `.as-tuile`), ou réunir image et voile (`opacity: 0.999`, `.as-ms-bande`).
 - **Chaque rangée commence pareil** : titre, une phrase, « Tout voir » (`Tete`). **Sauf les rangées d'affiches du bas** : le titre seul et « Tout voir ».
-- **L'ordre** ([index.tsx](../pages/en/index.tsx)) : Vu récemment, En cours, Pour toi, Playlists, En ce moment, Les meilleurs de la saison, Tes amis regardent,
+- **L'ordre** ([index.tsx](../pages/en/index.tsx)) : Vu récemment, En cours, Pour toi, Playlists, En ce moment, le bandeau des sorties, Les meilleurs de la saison, Tes amis regardent,
   Animes populaires, Films populaires, puis trois genres : Action, Romance, Fantastique.
 - **« Animes populaires », « Films populaires » et les genres** (Luc, 31/12/2026) : des affiches, la note en haut à droite, « Tout voir ». **Jamais
   de tuile de playlist à gauche, ni d'image large pour les films.** Les deux premières suivent la popularité d'AniList, comme leur « Tout voir » ;
@@ -344,6 +344,14 @@ variante, on l'ajoute au composant.
   quand elle est choisie ; jamais une couleur unie. **Rien n'y bouge au survol**, ni l'affiche ni l'image. **L'image va d'un bord
   à l'autre de l'écran**, aussi derrière le classement, un peu assombrie ; le titre du bloc est **posé dessus**, jamais seul sur du noir. Seuls
   le haut et le bas se fondent dans la page. Au doigt, les bannières sont sous l'image et toucher un rang y remonte. Test : `tools/browser-check/meilleurs.mjs`.
+- **Le bandeau des sorties** ([Sorties](../components/home/Sorties.tsx) ; Luc, 01/01/2027, n° 18 sur 20) : l'année en très grand, **un gros bouton**
+  « Voir les sorties », et derrière **les mêmes bannières que la page**, en lignes penchées qui défilent sans fin, une sur deux dans l'autre sens.
+  Elles avancent aussi quand l'ordinateur annonce des animations réduites (celui de Luc), s'arrêtent hors de l'écran, et ne se chargent qu'en approchant.
+- **« Les sorties de 2027 »** ([releases.tsx](../pages/en/releases.tsx)) : **toutes les bannières à la suite**, un bouton par mois et « Tous », tri par date ou
+  par note ; au clic, chaque bannière glisse à sa nouvelle place. Pas encore sorti : la note est **celle de la saison d'avant**, la page le dit ; sans note, à la fin.
+  Une [bannière](../components/sorties/Banniere.tsx) : logo à gauche, personnage au centre, pastille et année à droite. Dates et notes relues sur AniList
+  une fois par jour ([aJour.ts](../lib/sorties/aJour.ts)). Image, visage et logo de chaque titre sont **choisis à la main** : `tools/sorties/fabrique.py`.
+  Test : `tools/browser-check/sorties.mjs`.
 - **« Tes amis regardent » montre l'image de l'épisode**, déjà en cache (`readEpisodeStills`), sinon la bannière ; aussi quand
   l'appareil masque les images d'épisodes.
 - **« Tes amis regardent » ne montre que des épisodes vus par tes amis** (Luc, 01/01/2027) : jamais de note, de favori ni d'« aimé par ».

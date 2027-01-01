@@ -1,0 +1,59 @@
+// Usage : node tools/browser-check/sorties.mjs <site> <largeur> <port cdp> [dossier de captures] [langue]
+// LES SORTIES DE L'ANNEE : le bandeau de l'accueil avance (animations reduites annoncees, comme chez Luc),
+// ne saccade pas, mene a la page ; la page filtre par mois et trie. Une visite par execution : ne pas boucler.
+import { spawn } from "node:child_process";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+const [site, larg = "1600", port = "9461", caps = "", lang = "fr"] = process.argv.slice(2);
+const W = +larg, tel = W < 1024, dors = (ms) => new Promise((r) => setTimeout(r, ms));
+const chrome = spawn("/usr/bin/google-chrome-stable", ["--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), "cdp-"))}`, "--no-first-run", "--mute-audio", `--lang=${lang}`, ...(tel ? [] : ["--force-prefers-reduced-motion"])], { stdio: "ignore" });
+setTimeout(() => (console.log("trop long"), chrome.kill(), process.exit(1)), 85_000);
+let tab; for (let i = 0; i < 60 && !tab; i++) { await dors(250); tab = await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: "PUT" }).then((r) => r.json()).catch(() => null); }
+const ws = new WebSocket(tab.webSocketDebuggerUrl); await new Promise((r) => (ws.onopen = r));
+let n = 0, rates = 0; const wait = new Map(), errs = [];
+const cdp = (method, params = {}) => new Promise((res) => { wait.set(++n, res); ws.send(JSON.stringify({ id: n, method, params })); });
+ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id) return wait.get(d.id)?.(d.result ?? d); if (d.method === "Runtime.exceptionThrown" && !/ServiceWorker/.test(d.params.exceptionDetails?.exception?.description)) errs.push(d.params.exceptionDetails?.exception?.description?.slice(0, 300)); };
+const ev = async (expression) => { const r = await cdp("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true }); return r.exceptionDetails ? "EXC " + r.exceptionDetails.exception?.description : r.result?.value; };
+const photo = async (nom) => { if (!caps) return; const c = await Promise.race([cdp("Page.captureScreenshot", { format: "jpeg", quality: 82 }), dors(6000)]); if (c?.data) writeFileSync(join(caps, `${nom}-${W}.jpg`), Buffer.from(c.data, "base64")); };
+const dit = (nom, ok, plus = "") => { if (ok !== true) rates++; console.log(ok === true ? "ok  " : "RATE", nom, plus); };
+const attend = async (x) => { for (let i = 0; i < 100; i++) { if ((await ev(x)) === true) return true; await dors(300); } return false; };
+await cdp("Runtime.enable"); await cdp("Page.enable");
+// Le WAF Cloudflare defie « HeadlessChrome » (cf. hydration-check.mjs).
+await cdp("Network.setUserAgentOverride", { userAgent: (await cdp("Browser.getVersion")).userAgent.replace("HeadlessChrome", "Chrome"), acceptLanguage: lang });
+await cdp("Emulation.setDeviceMetricsOverride", { width: W, height: tel ? 844 : 900, deviceScaleFactor: tel ? 2 : 1, mobile: tel });
+if (tel) await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
+await cdp("Page.navigate", { url: site + "/en" });
+await attend(`!!window.next?.router?.isReady && !!document.querySelector(".as-so-bandeau")`);
+await dors(3500);
+// La fenetre des nouveautes couvre tout.
+for (let i = 0; i < 12 && (await ev(`(() => { const b = [...document.querySelectorAll('[role=dialog] button, .as-sheet-root button')].find((b) => /Compris|Got it/.test(b.innerText)); b?.click(); return !b })()`)); i++) await dors(300);
+await ev(`document.querySelector(".as-so-bandeau").scrollIntoView({ block: "center" })`);
+dit("les bannieres arrivent", await attend(`(() => { const l = [...document.querySelectorAll(".as-so-mur img")]; return l.length > 50 && l.every((i) => i.complete && i.naturalWidth) })()`), await ev(`document.querySelectorAll(".as-so-mur img").length`));
+await ev(`document.querySelector(".as-so-bandeau").scrollIntoView({ block: "center" })`); await dors(600);
+const x = `[...document.querySelectorAll(".as-so-ligne")].map((e) => Math.round(new DOMMatrix(getComputedStyle(e).transform).e * 10) / 10)`;
+const a = await ev(x); await photo("bandeau-1");
+const pire = await ev(`new Promise((ok) => { const l = []; let p = performance.now(); const t0 = p; const f = (t) => { l.push(t - p); p = t; t - t0 > 2000 ? ok(Math.round(Math.max(...l.slice(2)))) : requestAnimationFrame(f) }; requestAnimationFrame(f) })`);
+const b = await ev(x); await photo("bandeau-2");
+dit("toutes les lignes avancent, une sur deux dans l'autre sens", a.every((v, i) => Math.sign(b[i] - v) === (i % 2 ? 1 : -1)), JSON.stringify([a, b]));
+console.log("     pire image du bandeau", pire, "ms");
+dit("la boucle revient sans saut", await ev(`[...document.querySelectorAll(".as-so-ligne")].every((e) => { const c = e.children, n = c.length / 2; const pas = c[n].offsetLeft - c[0].offsetLeft; const k = e.getAnimations()[0].effect.getKeyframes().at(-1).transform; const s = getComputedStyle(e); const u = document.createElement("i"); u.style.cssText = "position:absolute;width:calc(var(--n) * (var(--l) + var(--e)))"; e.append(u); const w = parseFloat(getComputedStyle(u).width); u.remove(); return Math.abs(w - pas) < 1 })`));
+dit("rien ne deborde", await ev(`document.documentElement.scrollWidth <= innerWidth`));
+await ev(`document.querySelector(".as-so-bandeau .as-bouton").click()`);
+dit("le bouton mene a la page", await attend(`/releases$/.test(location.pathname) && document.querySelectorAll(".as-so-grille > li").length > 40`), await ev("location.pathname"));
+await dors(1800); await photo("page");
+const ids = `[...document.querySelectorAll(".as-so-grille > li")].map((e) => e.dataset.id)`;
+const tous = await ev(ids);
+console.log("     bannieres", tous.length, "| mois", await ev(`[...document.querySelectorAll("[data-mois]")].map((b) => b.innerText).join(", ")`));
+dit("pastilles dans la banniere, logos la", await ev(`[...document.querySelectorAll(".as-so-grille .as-so-ban")].every((e) => { const r = e.getBoundingClientRect(), q = e.querySelector(".as-so-quoi").getBoundingClientRect(); return q.right <= r.right && q.left >= r.left + r.width * 0.45 })`));
+await ev(`document.querySelector('[data-tri="note"]').click()`); await dors(160); await photo("page-tri-pendant"); await dors(900); await photo("page-note");
+const notes = await ev(`[...document.querySelectorAll(".as-so-grille .as-so-quoi")].map((e) => e.innerText).filter((x) => x[0] === "★").map((x) => +x.slice(2).replace(",", "."))`);
+dit("par note, de la meilleure a la moins bonne", notes.length > 40 && notes.every((v, i) => !i || v <= notes[i - 1]), notes.slice(0, 6).join(" "));
+await ev(`document.querySelector('[data-mois="1"]').click()`); await dors(900);
+const jan = await ev(ids); await ev(`document.querySelector('[data-tri="date"]').click()`); await dors(900); await photo("page-janvier");
+dit("un seul mois", jan.length > 5 && jan.length < tous.length, jan.length);
+await ev(`document.querySelector('[data-mois="tous"]').click()`); await dors(900);
+dit("tous reviennent, dans l'ordre des dates", JSON.stringify(await ev(ids)) === JSON.stringify(tous));
+dit("la page ne deborde pas", await ev(`document.documentElement.scrollWidth <= innerWidth`));
+dit("aucune erreur", !errs.length, errs.join("\n"));
+chrome.kill(); process.exit(rates ? 1 : 0);

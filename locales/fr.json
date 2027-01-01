@@ -3704,6 +3704,33 @@
     "back": "Retour",
     "home": "Accueil"
   },
+  "sorties": {
+    "titre": "Les sorties de {{an}}",
+    "bandeau": "Tout ce qui arrive cette année",
+    "bandeauSous": "Les animes les plus attendus, avec leur date de sortie.",
+    "voir": "Voir les sorties",
+    "tous": "Tous",
+    "mois": "Mois",
+    "sansMois": "Mois inconnu",
+    "sansDate": "Sans date",
+    "tri": { "date": "Date de sortie", "note": "Note" },
+    "noteSous": "Ils ne sont pas encore sortis : c'est la note de la saison d'avant.",
+    "quoi": {
+      "saison": "Saison {{n}}",
+      "suite": "Saison {{n}} (suite)",
+      "film": "Film",
+      "filmN": "Film {{n}}",
+      "filmFinal": "Film final",
+      "finale": "Saison finale",
+      "nouveau": "Nouveauté",
+      "remake": "Remake",
+      "special": "Spécial",
+      "hors": "Hors-série",
+      "etapes": "Étapes 4 à 6",
+      "arc": "Arc Assassins",
+      "autre": "Suite"
+    }
+  },
   "playlists": {
     "titre": "Playlists",
     "toutes": "Toutes les playlists",

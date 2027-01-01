@@ -24,6 +24,7 @@ import { signOut, useSession } from "next-auth/react";
 import { ImagesApres } from "@/components/home/Rangee";
 import PourToi from "@/components/home/PourToi";
 import EnCeMoment from "@/components/home/EnCeMoment";
+import Sorties from "@/components/home/Sorties";
 import MeilleursSaison, { type Saison } from "@/components/home/MeilleursSaison";
 import Amis from "@/components/home/Amis";
 import { EnCours, Vus } from "@/components/home/TesSeries";
@@ -1372,6 +1373,7 @@ export default function Home(pageProps: HomeProps) {
             <PourToi liste={maListe} saison={saison.l} attend={attend} />
             <BlocPlaylists />
             <EnCeMoment tendances={detail?.data ?? []} aVenir={aVenir} finies={finies} />
+            <Sorties />
             <MeilleursSaison saison={saison} />
             {userSession?.uid && <Amis qui={userSession.uid} moi={{ liste: maListe, historique: vus }} />}
             <Affiches id="populaires" titre={t("home.popularAnime")} lien="/en/anime/popular" l={plusVus} />

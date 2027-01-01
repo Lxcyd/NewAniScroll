@@ -3704,6 +3704,33 @@
     "back": "Go back",
     "home": "Home Page"
   },
+  "sorties": {
+    "titre": "{{an}} releases",
+    "bandeau": "Everything coming this year",
+    "bandeauSous": "The most anticipated anime, with their release dates.",
+    "voir": "See the releases",
+    "tous": "All",
+    "mois": "Month",
+    "sansMois": "Month unknown",
+    "sansDate": "No date yet",
+    "tri": { "date": "Release date", "note": "Score" },
+    "noteSous": "They are not out yet: this is the score of the previous season.",
+    "quoi": {
+      "saison": "Season {{n}}",
+      "suite": "Season {{n}} (cont.)",
+      "film": "Movie",
+      "filmN": "Movie {{n}}",
+      "filmFinal": "Final movie",
+      "finale": "Final season",
+      "nouveau": "New",
+      "remake": "Remake",
+      "special": "Special",
+      "hors": "Spin-off",
+      "etapes": "Stages 4 to 6",
+      "arc": "Assassins Arc",
+      "autre": "Sequel"
+    }
+  },
   "playlists": {
     "titre": "Playlists",
     "toutes": "All playlists",

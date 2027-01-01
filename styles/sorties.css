@@ -1,0 +1,92 @@
+/*
+ * LES SORTIES DE L'ANNEE (01/01/2027, docs/COMPOSANTS.md) : la banniere, le bandeau de l'accueil, la page.
+ * Dans une banniere tout se mesure en `--u`, un centieme de sa largeur.
+ */
+@font-face { font-family: "Barlow Condensed"; font-weight: 600; font-display: swap; src: url("/fonts/barlow/600.woff2") format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 800; font-display: swap; src: url("/fonts/barlow/800.woff2") format("woff2"); }
+
+/* ── La banniere ── */
+.as-so-ban { position: relative; display: block; aspect-ratio: 960 / 290; border-radius: 12px; overflow: hidden; color: #fff; }
+.as-so-fond { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; object-fit: cover; transition: transform 0.35s ease-out; }
+/* Tous les logos ont la meme presence : un logo large est moins haut, un logo carre moins large (calcul repris par fabrique.py). */
+.as-so-logo { position: absolute; left: 18%; top: 50%; width: min(29%, 21% * var(--r), 18.5% * sqrt(var(--r))); max-width: none; transform: translate(-50%, -50%); filter: drop-shadow(0 1px 5px #000a); }
+/* De droite a gauche : une pastille trop longue deborde vers le personnage, jamais hors de la banniere. */
+.as-so-date { position: absolute; right: 2.5%; top: 50%; width: 27%; transform: translateY(-50%); direction: rtl; display: flex; flex-direction: column; align-items: center; gap: calc(1.4 * var(--u)); }
+.as-so-quoi { direction: ltr; align-self: safe center; border-radius: 99px; padding: 0.38em 0.7em 0.42em; font: 600 max(13px, 2.9 * var(--u)) / 1 "Barlow Condensed", Karla, sans-serif; white-space: nowrap; color: #0b0b0e; background: var(--c); }
+.as-so-an { direction: ltr; font: 800 calc(12.4 * var(--u)) / 0.8 "Barlow Condensed", Karla, sans-serif; white-space: nowrap; text-shadow: 0 1px 10px #0008; }
+.as-so-an[data-sans] { font-size: calc(6.2 * var(--u)); line-height: 1; }
+
+/* ── Le bandeau de l'accueil ── */
+.as-so-bandeau { padding-inline: var(--as-bord); }
+/* `opacity` : image, voile et coins coupes ensemble, sans filet clair (COMPOSANTS.md). */
+.as-so-bandeau > a { position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: flex-start; gap: 16px; overflow: hidden; border-radius: 12px; padding: 170px 20px 24px; color: #fff; opacity: 0.999; }
+.as-so-bandeau > a::before { content: ""; position: absolute; inset: -1px; z-index: -1; background: linear-gradient(#0c0d1000 12%, #0c0d10e0 52%, #0c0d10f5); }
+.as-so-mur { --l: 250px; --e: 8px; --u: calc(var(--l) / 100); position: absolute; left: -8%; top: 4px; z-index: -2; width: 116%; display: flex; flex-direction: column; gap: var(--e); transform: rotate(-7deg); transform-origin: 50% 0; /* la largeur compte : les lignes depassent, sans elle il tournerait loin du cadre */ }
+.as-so-ligne { display: flex; gap: var(--e); width: max-content; animation: as-so-avance calc(var(--n) * 9s) linear infinite paused; }
+.as-so-ligne:nth-child(even) { animation-direction: reverse; }
+.as-so-ligne:nth-child(3n) { animation-duration: calc(var(--n) * 11s); }
+[data-joue] .as-so-ligne { animation-play-state: running; }
+.as-so-ligne > .as-so-ban { flex: none; width: var(--l); border-radius: 8px; }
+.as-so-ligne .as-so-quoi { font-size: calc(3.2 * var(--u)); }
+/* Une suite entiere, ses ecarts compris : la seconde prend exactement la place de la premiere. */
+@keyframes as-so-avance { to { transform: translate3d(calc(var(--n) * -1 * (var(--l) + var(--e))), 0, 0); } }
+.as-so-bandeau b { font: 800 104px / 0.78 "Barlow Condensed", Karla, sans-serif; }
+.as-so-texte { font: 16px/1.4 Karla, sans-serif; color: #dcdce3; }
+.as-so-texte h2 { margin-bottom: 4px; font: 600 23px/1.2 Outfit, sans-serif; color: #fff; }
+.as-so-bandeau .as-bouton { align-self: stretch; min-height: 58px; font-size: 19px; }
+/* Au doigt seulement : le PC de Luc annonce des animations reduites, le bandeau y avance quand meme. */
+@media (prefers-reduced-motion: reduce) and (hover: none) and (pointer: coarse) {
+  .as-so-ligne { animation: none; }
+}
+@media (min-width: 768px) {
+  .as-so-bandeau > a { display: grid; grid-template-columns: 1fr auto; align-content: center; align-items: center; gap: 18px 36px; min-height: 330px; padding: 0 44px; }
+  .as-so-bandeau > a::before { background: linear-gradient(90deg, #0c0d10f2 12%, #0c0d10b0 48%, #0c0d1026 78%); }
+  .as-so-mur { --l: 360px; --e: 10px; top: -110px; }
+  .as-so-bandeau b { font-size: 120px; }
+  .as-so-texte { grid-row: 2; font-size: 18px; }
+  .as-so-texte h2 { font-size: 26px; }
+  .as-so-bandeau .as-bouton { grid-area: 1 / 2 / 3; align-self: center; min-height: 68px; padding: 0 36px; font-size: 21px; box-shadow: 0 8px 30px #0c0d1080; }
+}
+@media (min-width: 1280px) {
+  .as-so-bandeau > a { grid-template-columns: auto 1fr auto; padding: 0 56px; }
+  .as-so-bandeau .as-bouton { grid-area: 1 / 3; }
+  .as-so-mur { --l: 420px; }
+  .as-so-bandeau b { font-size: 190px; }
+  .as-so-texte h2 { font-size: 34px; }
+  .as-so-texte { grid-row: 1; font-size: 19px; }
+}
+@media (hover: hover) {
+  .as-so-bandeau > a:hover .as-bouton { transform: scale(1.03); }
+}
+.as-so-bandeau > a:focus-visible .as-bouton { outline: 3px solid #fff; outline-offset: 3px; }
+
+/* ── La page ── */
+.as-so-page { min-height: 100vh; padding: calc(var(--as-nav-h) + 78px) var(--as-bord) 56px; background: var(--as-fond); }
+.as-so-page h1 { font: 700 34px/1.1 Outfit, sans-serif; color: #fff; }
+.as-so-page > p { margin-top: 12px; font: 16px/1.4 Karla, sans-serif; color: #b0b1bb; }
+.as-so-choix { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 20px; margin-top: 18px; }
+.as-so-choix .as-seg button { min-height: 44px; }
+/* Au telephone, les mois vont d'un bord a l'autre : on voit qu'il y en a d'autres. */
+@media (max-width: 1023px) {
+  .as-so-choix > .as-seg:first-child { margin-inline: calc(-1 * var(--as-bord)); width: 100vw; max-width: 100vw; border-radius: 0; padding: 0 var(--as-bord); gap: 6px; background: none; }
+  .as-so-choix > .as-seg:first-child button:not([aria-pressed="true"]) { background: #1c1e25; }
+}
+.as-so-grille { display: grid; gap: 10px; margin-top: 18px; }
+.as-so-grille > li { container-type: inline-size; min-width: 0; }
+.as-so-grille .as-so-ban { --u: 1cqw; }
+.as-so-grille a { display: block; border-radius: 12px; }
+.as-so-grille a:focus-visible { outline: 2px solid var(--brand-primary, #e94560); outline-offset: 2px; }
+@media (hover: hover) {
+  .as-so-grille a:hover .as-so-fond { transform: scale(1.04); }
+}
+@media (min-width: 700px) {
+  .as-so-grille { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+}
+@media (min-width: 1024px) {
+  .as-so-page { padding: calc(var(--as-nav-h) + 32px) var(--as-bord) 72px; }
+  .as-so-page h1 { font-size: 46px; }
+  .as-so-choix .as-seg button { min-height: 40px; }
+}
+@media (min-width: 1180px) {
+  .as-so-grille { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+}
