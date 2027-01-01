@@ -44,7 +44,7 @@ export default function Releases({ sorties, ceMois }: { sorties: Sortie[]; ceMoi
   const cible = useClickTarget();
   const quand = useQuand();
   const page = useRef<HTMLElement>(null);
-  const avant = useRef<{ cartes: Avant; roses: (DOMRect | null)[]; etat: typeof etat } | null>(null);
+  const avant = useRef<{ cartes: Avant; roses: (DOMRect | null)[]; y: number; etat: typeof etat } | null>(null);
   const corps = useRef<HTMLDivElement>(null);
   const vuAvant = useRef("");
 
@@ -71,7 +71,7 @@ export default function Releases({ sorties, ceMois }: { sorties: Sortie[]; ceMoi
   const choisit = (x: Partial<typeof etat>) => {
     const p = page.current!;
     if ((Object.keys(x) as (keyof typeof etat)[]).every((k) => x[k] === etat[k])) return;
-    avant.current = { cartes: retient(p), roses: roses(p).map((e) => e?.getBoundingClientRect() ?? null), etat };
+    avant.current = { cartes: retient(p), roses: roses(p).map((e) => e?.getBoundingClientRect() ?? null), y: scrollY, etat };
     pose(x);
   };
   /* Au doigt, glisser sur les bannieres change de mois, comme les jours du programme. */
@@ -93,8 +93,8 @@ export default function Releases({ sorties, ceMois }: { sorties: Sortie[]; ceMoi
     if (!a) return;
     roses(p).forEach((e, i) => {
       const r = a.roses[i];
-      // D'une ligne a l'autre (telephone), elle ne glisse pas.
-      if (e && r && Math.abs(r.top - e.getBoundingClientRect().top) < 8) glisseCase(e, r);
+      // La page a pu remonter entre-temps.
+      if (r) glisseCase(e, new DOMRect(r.x, r.y + a.y - scrollY, r.width, r.height));
     });
     const sens = vue === "mois" && a.etat.vue === "mois" ? Math.sign(mois - a.etat.mois) : 0;
     range(p, a.cartes, a.etat.tri !== tri, sens);

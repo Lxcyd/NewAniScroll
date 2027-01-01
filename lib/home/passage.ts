@@ -1,8 +1,7 @@
 /**
  * PASSER D'UN ONGLET A L'AUTRE, sur l'accueil (Bloc.tsx ; regles : docs/COMPOSANTS.md). Tout va dans le sens
- * de l'onglet touche (`sens` : 1 a droite, -1 a gauche). `transform` et `opacity` seulement, sauf la case rose,
- * hors du flux. Lance par un clic : joue aussi quand l'ordinateur annonce des animations reduites (celui de
- * Luc) ; au doigt, ce reglage laisse un simple fondu.
+ * de l'onglet touche (`sens` : 1 a droite, -1 a gauche). `transform` et `opacity` seulement.
+ * Lance par un clic : joue aussi quand l'ordinateur annonce des animations reduites (celui de Luc) ; au doigt, ce reglage laisse un simple fondu.
  */
 const POSE = "cubic-bezier(.22,1,.36,1)";
 const PART = "cubic-bezier(.4,0,.7,.2)";
@@ -25,16 +24,29 @@ function visibles(panneau: Element, sens: number) {
   return sens > 0 ? l : l.reverse();
 }
 
-/** La case rose s'etire vers le nouvel onglet, puis se resserre dessus. `avant` : ou elle etait. */
+/**
+ * La case rose s'etire vers la case touchee, puis se resserre dessus, aussi d'une ligne a l'autre. `avant` : ou elle
+ * etait. Le bord de devant va plus vite que celui de derriere. En `transform`, calcule d'avance : elle glisse meme
+ * pendant que la page dessine 282 bannieres (en `left`/`right`, elle sautait).
+ */
 export function glisseCase(c: HTMLElement | null | undefined, avant: DOMRect | null) {
   if (!c || !avant) return;
+  c.getAnimations().forEach((a) => a.cancel());
   const r = c.getBoundingClientRect();
-  const g = avant.left - r.left;
-  const d = r.right - avant.right;
-  const vite = { duration: 300, easing: POSE };
-  const lent = { duration: 520, easing: POSE };
-  c.animate([{ left: `${g}px` }, { left: "0px" }], g > 0 ? vite : lent);
-  c.animate([{ right: `${d}px` }, { right: "0px" }], d > 0 ? vite : lent);
+  if (!r.width || !r.height) return;
+  const DUREE = 520;
+  const allure = (ms: number, duree: number) => 1 - (1 - Math.min(1, ms / duree)) ** 5;
+  /** Les deux bords d'un axe a l'instant `ms`, par rapport a l'arrivee. */
+  const bords = (ms: number, a0: number, b0: number, a: number, b: number) => {
+    const va = (x: number, y: number, devant: boolean) => (x - y) * (1 - allure(ms, devant ? 300 : DUREE));
+    return [va(a0, a, a0 > a), b - a + va(b0, b, b0 < b)];
+  };
+  const k = Array.from({ length: 27 }, (_, i) => {
+    const [g, d] = bords((i * DUREE) / 26, avant.left, avant.right, r.left, r.right);
+    const [h, b] = bords((i * DUREE) / 26, avant.top, avant.bottom, r.top, r.bottom);
+    return { transform: `translate(${g}px, ${h}px) scale(${(d - g) / r.width}, ${(b - h) / r.height})`, transformOrigin: "0 0" };
+  });
+  c.animate(k, { duration: DUREE });
 }
 
 /** L'ancien panneau s'en va, le nouveau arrive. Rend la promesse du depart : l'ancien peut alors etre demonte. */

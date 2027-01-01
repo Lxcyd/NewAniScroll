@@ -88,6 +88,10 @@ await ev(`document.querySelector('.as-so-roue [aria-selected="true"]').click()`)
 dit("toucher le mois choisi la referme", await ev(`document.querySelector(".as-so-roue").offsetHeight === 0`), await ev(`document.querySelector(".as-so-roue").offsetHeight`));
 await clique('[data-vue="inconnu"]'); await dors(1300); await photo("inconnu");
 dit("mois inconnu : aucune date", await ev(`(() => { const l = [...document.querySelectorAll(".as-so-quoi")]; return l.length > 50 && l.every((e) => !e.textContent.includes("•")) })()`), await ev(`document.querySelectorAll(".as-so-ban").length`));
+// La case rose glisse, d'une ligne a l'autre aussi : son animation part d'ou elle etait.
+const ROSE = `document.querySelector("[data-vue] > .as-seg-rose")`;
+const places = []; for (const q of [".as-so-nom", '[data-vue="inconnu"]']) { const de = await ev(`(() => { const r = ${ROSE}.getBoundingClientRect(); return [r.left, r.top] })()`); await clique(q); places.push(await ev(`(() => { const e = ${ROSE}, a = e.getAnimations()[0]; if (!a) return false; a.pause(); a.currentTime = 0; const r = e.getBoundingClientRect(); a.play(); return Math.hypot(r.left - ${de[0]}, r.top - ${de[1]}) < 2 })()`)); await dors(900); }
+dit("la case rose glisse de l'une a l'autre", places.every((x) => x === true), places.join(" "));
 await clique('[data-vue="tous"]'); await dors(1300); await photo("tous");
 const tous = await ev(ids);
 dit("tous", tous.length > 40, tous.length);
