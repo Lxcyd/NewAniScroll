@@ -8,7 +8,7 @@ import { join } from "node:path";
 const [site, larg = "1600", port = "9461", caps = "", lang = "fr"] = process.argv.slice(2);
 const W = +larg, tel = W < 1024, dors = (ms) => new Promise((r) => setTimeout(r, ms));
 const chrome = spawn("/usr/bin/google-chrome-stable", ["--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), "cdp-"))}`, "--no-first-run", "--mute-audio", `--lang=${lang}`, ...(tel ? [] : ["--force-prefers-reduced-motion"])], { stdio: "ignore" });
-setTimeout(() => (console.log("trop long"), chrome.kill(), process.exit(1)), 110_000);
+setTimeout(() => (console.log("trop long"), chrome.kill(), process.exit(1)), 115_000);
 let tab; for (let i = 0; i < 60 && !tab; i++) { await dors(250); tab = await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: "PUT" }).then((r) => r.json()).catch(() => null); }
 const ws = new WebSocket(tab.webSocketDebuggerUrl); await new Promise((r) => (ws.onopen = r));
 let n = 0, rates = 0; const wait = new Map(), errs = [];
@@ -58,9 +58,25 @@ if (tel) {
   await glisse(330, 80); dit("glisser a gauche : le mois d'apres", (await ev(nom)) === nom2, await ev(nom));
 }
 await clique(".as-so-nom"); await dors(700); await photo("mois-liste");
-console.log("     liste :", await ev(`[...document.querySelectorAll(".as-so-liste button")].map((b) => b.innerText.replace(/\\s+/g, " ")).join(", ")`));
-await clique('.as-so-liste [data-mois="4"]'); await dors(1300);
-dit("la liste mene droit au mois, et se ferme", /avril|april/i.test(await ev(nom)) && (await ev(`!document.querySelector(".as-so-menu, .as-sheet-root[data-state=open] .as-so-liste")`)), await ev(nom));
+const milieu = `(() => { const e = document.querySelector(".as-so-rouleau > div"); return e.querySelectorAll("button")[Math.round(e.scrollTop / 44)].textContent })()`;
+const roue = async () => { const [a, b] = [await ev(milieu), await ev(nom)]; return [a === b, `${a} / ${b}`]; };
+dit("la roulette s'ouvre sur le mois choisi", (await ev(`document.querySelector(".as-so-roue").offsetHeight > 190`)) && (await roue())[0], (await roue())[1]);
+await clique('.as-so-roue [data-mois="4"]'); await dors(140); await photo("roue-pendant"); await dors(1300);
+dit("un clic dans la roulette", /avril|april/i.test(await ev(nom)) && (await roue())[0], (await roue())[1]);
+const rb = await ev(`(() => { const r = document.querySelector(".as-so-rouleau").getBoundingClientRect(); return [r.left + r.width / 2, r.top + 100] })()`);
+if (tel) {
+  const p = (y) => [{ x: rb[0], y }]; await cdp("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: p(rb[1] + 70) });
+  for (let i = 1; i <= 10; i++) { await cdp("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: p(rb[1] + 70 - i * 14) }); await dors(16); }
+  await dors(250); await cdp("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await dors(1500);
+  const [ok, d] = await roue(); dit("le doigt la fait tourner", ok && !/avril|april/i.test(d), d);
+} else {
+  const cran = async (d) => { await cdp("Input.dispatchMouseEvent", { type: "mouseWheel", x: rb[0], y: rb[1], deltaX: 0, deltaY: d }); await dors(1300); return ev(nom); };
+  const l = []; for (let i = 0; i < 5; i++) l.push(await cran(100));
+  dit("un cran de molette = un mois, les vides sautes", l.length === 5 && /octobre|october/i.test(l[4]) && (await roue())[0] && (await ev("scrollY")) === 0, l.join(" "));
+}
+await photo("roue");
+await ev(`document.querySelector('.as-so-roue [aria-selected="true"]').click()`); await dors(600);
+dit("toucher le mois choisi la referme", await ev(`document.querySelector(".as-so-roue").offsetHeight === 0`), await ev(`document.querySelector(".as-so-roue").offsetHeight`));
 await clique('[data-vue="inconnu"]'); await dors(1300); await photo("inconnu");
 dit("mois inconnu : aucune date", await ev(`(() => { const l = [...document.querySelectorAll(".as-so-quoi")]; return l.length > 50 && l.every((e) => !e.textContent.includes("•")) })()`), await ev(`document.querySelectorAll(".as-so-ban").length`));
 await clique('[data-vue="tous"]'); await dors(1300); await photo("tous");

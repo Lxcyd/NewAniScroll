@@ -188,7 +188,7 @@ flowchart LR
 | [Volume au survol](../../components/shared/HoverVolume.tsx) | PC seulement | sans objet : PC seulement |
 | [Aperçu au survol](../../components/shared/HoverPreview/HoverPreviewProvider.tsx) | PC ; appui long au doigt | à revoir |
 | [Carte d'aperçu](../../components/shared/HoverPreview/PreviewCard.tsx) | PC ; appui long au doigt | à revoir |
-| [Choix du mois](../../components/sorties/Mois.tsx) | sorties de l'année | vu |
+| [Roulette des mois](../../components/sorties/Roulette.tsx) | sorties de l'année | vu |
 | [Retirer de l'historique](../../components/home/historyOptions.js) | accueil, vus récemment | vu |
 | [Filtres de recherche](../../components/search/TouchFilters.tsx) | recherche | vu |
 | [Pour toi](../../components/discover/ForYouPanel.tsx) | découvrir | vu, vide (sans compte) |

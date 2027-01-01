@@ -85,7 +85,7 @@ export const PANNEAUX = [
   ["Volume au survol", "components/shared/HoverVolume.tsx", "PC seulement"],
   ["Aperçu au survol", "components/shared/HoverPreview/HoverPreviewProvider.tsx", "PC ; appui long au doigt"],
   ["Carte d'aperçu", "components/shared/HoverPreview/PreviewCard.tsx", "PC ; appui long au doigt"],
-  ["Choix du mois", "components/sorties/Mois.tsx", "sorties de l'année"],
+  ["Roulette des mois", "components/sorties/Roulette.tsx", "sorties de l'année"],
   ["Retirer de l'historique", "components/home/historyOptions.js", "accueil, vus récemment"],
   ["Filtres de recherche", "components/search/TouchFilters.tsx", "recherche"],
   ["Pour toi", "components/discover/ForYouPanel.tsx", "découvrir"],

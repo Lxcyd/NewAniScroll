@@ -365,8 +365,9 @@ variante, on l'ajoute au composant.
   (Luc, 01/01/2027), jamais d'affiche à la place. Avant de renoncer, chercher vraiment une image ; une belle affiche suffit, recadrée sur le visage.
   **Une image trop courte est prolongée** par son reflet de plus en plus flou ([bande.py](../tools/sorties/bande.py)), jamais coupée par une couleur unie.
   **Trois boutons, jamais une barre de mois** (Luc, 01/01/2027) : « Tous », « Mois inconnu » et [le mois](../components/sorties/Mois.tsx) entre deux flèches, en **deux blocs pareils
-  encore attachés par un joint plus fin**, comme deux bulles qui se séparent, mais rectangulaires ; au doigt, l'un sous l'autre.
-  Toucher le mois montre tous ceux où quelque chose sort ; au doigt, **glisser sur les bannières change de mois** (`useSwipeTabs`), elles partent d'un côté et arrivent de l'autre.
+  encore attachés par un joint plus fin**, comme deux bulles qui se séparent, mais rectangulaires, **discrètement** : à peine écartés, le joint presque aussi haut qu'eux ; au doigt, l'un sous l'autre.
+  Toucher le mois ouvre **[la roulette](../components/sorties/Roulette.tsx)** (Luc, 01/01/2027, n° 3 sur 20 ; **plus de menu déroulant**) : les douze mois tournent, celui du milieu est choisi,
+  un cran de molette = un mois, ceux où rien ne sort sont grisés et sautés. Elle pousse les bannières, ne couvre rien, et reste ouverte jusqu'à ce qu'on touche le mois choisi. Au doigt, **glisser sur les bannières change de mois** (`useSwipeTabs`), elles partent d'un côté et arrivent de l'autre.
   **La page s'ouvre sur le mois où l'on est** ; en revenant d'une fiche, on la retrouve comme on l'a laissée. Tri par date ou
   par note. Pas encore sorti : la note est **celle de la saison d'avant**, la page le dit ; sans note, à la fin.
   **Ranger autrement est une vraie animation** ([rangement.ts](../lib/sorties/rangement.ts) ; Luc : « une animation plus jolie ») : ce qui reste à l'écran se

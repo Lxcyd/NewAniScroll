@@ -150,9 +150,7 @@ export default function Releases({ sorties, ceMois }: { sorties: Sortie[]; ceMoi
               ))}
             </div>
             <i className="as-so-joint" aria-hidden />
-            <div className="as-seg">
-              <Mois mois={lesMois} compte={compte} m={mois} actif={vue === "mois"} nom={nomMois} choisit={(m) => choisit({ vue: "mois", mois: m })} />
-            </div>
+            <Mois mois={lesMois} m={mois} actif={vue === "mois"} nom={nomMois} choisit={(m) => choisit({ vue: "mois", mois: m })} />
           </div>
           <div className="as-seg as-so-tri" role="group" aria-label={t("playlists.trier")}>
             {(["date", "note"] as const).map((x) => (

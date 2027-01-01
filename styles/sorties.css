@@ -64,19 +64,19 @@
 .as-so-page { position: relative; overflow-x: clip; min-height: 100vh; padding: calc(var(--as-nav-h) + 78px) var(--as-bord) 56px; background: var(--as-fond); }
 .as-so-page h1 { font: 700 34px/1.1 Outfit, sans-serif; color: #fff; }
 .as-so-page > p { margin-top: 12px; font: 16px/1.4 Karla, sans-serif; color: #b0b1bb; }
-.as-so-choix { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 20px; margin-top: 18px; }
+.as-so-choix { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 20px; margin-top: 18px; }
 .as-so-choix .as-seg button { min-height: 44px; }
 /* « Tous » et « Mois inconnu », puis le mois entre ses deux fleches (components/sorties/Mois.tsx) : deux blocs de
    la meme taille, comme deux bulles qui se separent sans se lacher (Luc, 01/01/2027). */
 .as-so-choix { position: relative; z-index: 5; }
-.as-so-vues { --joint: #1c1e25; isolation: isolate; display: grid; grid-template-columns: 236px 14px 236px; }
+.as-so-vues { --joint: #1c1e25; isolation: isolate; display: grid; grid-template-columns: 236px 6px 236px; }
 /* Ni fond ni rognage sur les blocs : la case rose passe de l'un a l'autre, au-dessus du joint. */
 .as-so-vues > .as-seg { position: relative; overflow: visible; background: none; }
 .as-so-vues > .as-seg::before { content: ""; position: absolute; inset: 0 10px 0 0; z-index: -2; border-radius: 12px 0 0 12px; background: var(--joint); }
-.as-so-vues > .as-seg:last-child::before { inset: 0 0 0 10px; border-radius: 0 12px 12px 0; }
+.as-so-vues > .as-so-joint + .as-seg::before { inset: 0 0 0 10px; border-radius: 0 12px 12px 0; }
 .as-so-vues > .as-seg > button { position: relative; flex: 1 1 auto; }
 .as-so-vues button[aria-pressed="true"] { background: none; }
-.as-so-joint { z-index: -2; margin-inline: -10.5px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 48' preserveAspectRatio='none'%3E%3Cpath d='M0 0C11 0 9 15 17 15S23 0 34 0V48C23 48 25 33 17 33S11 48 0 48Z' fill='%231c1e25'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat; }
+.as-so-joint { z-index: -2; margin-inline: -10.5px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 27 48' preserveAspectRatio='none'%3E%3Cpath d='M0 0C9 0 7.5 10 13.5 10S18 0 27 0V48C18 48 19.5 38 13.5 38S9 48 0 48Z' fill='%231c1e25'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat; }
 .as-so-mois { position: relative; display: flex; flex: 1; }
 .as-so-mois > button { display: grid; place-items: center; width: 44px; padding: 0; }
 .as-so-mois > .as-so-nom { display: flex; align-items: center; justify-content: center; gap: 6px; flex: 1; }
@@ -87,23 +87,24 @@
 .as-so-mois > button:disabled { opacity: 0.35; cursor: default; }
 .as-so-nom > span { animation: as-so-nom 0.3s ease-out; }
 @keyframes as-so-nom { from { opacity: 0; transform: translateY(6px); } }
-.as-so-menu { position: absolute; right: 0; top: calc(100% + 10px); z-index: 10; width: 430px; border-radius: 14px; padding: 8px; background: #1c1e25; box-shadow: 0 18px 50px #000a; animation: as-so-menu 0.18s ease-out; }
-@keyframes as-so-menu { from { opacity: 0; transform: translateY(-8px); } }
-.as-so-liste { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
-.as-so-choix .as-so-liste button, .as-so-liste button { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; border-radius: 9px; padding: 0 14px; font: 700 16px/1.2 Karla, sans-serif; color: #cfd0d8; text-align: left; }
-.as-so-liste button[aria-pressed="true"] { background: var(--brand-primary, #e94560) !important; color: #fff; }
-.as-so-liste small { font: 400 14px/1 Karla, sans-serif; opacity: 0.8; }
-@media (hover: hover) {
-  .as-so-liste button:hover { background: #2a2c35; color: #fff; }
-}
-/* Panneau du bas : de grandes cases. */
-.as-sheet-root .as-so-liste { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.as-sheet-root .as-so-liste button { min-height: 54px; background: #24262f; }
+.as-so-nom > svg { transition: rotate 0.3s; }
+.as-so-nom > svg[data-ouvert] { rotate: 180deg; }
+/* La roulette (components/sorties/Roulette.tsx), sous le bloc du mois : elle pousse les bannieres, ne couvre rien. */
+.as-so-roue { grid-column: 3; display: grid; grid-template-rows: 0fr; opacity: 0; visibility: hidden; transition: grid-template-rows 0.38s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s, visibility 0.38s; }
+.as-so-roue[data-ouverte] { grid-template-rows: 1fr; opacity: 1; visibility: visible; }
+.as-so-roue > div { overflow: hidden; }
+.as-so-rouleau { position: relative; isolation: isolate; height: 200px; margin-top: 10px; border-radius: 14px; background: #1c1e25; }
+.as-so-rouleau::before { content: ""; position: absolute; inset: 78px 4px; z-index: -1; border-radius: 9px; background: var(--brand-primary, #e94560); }
+.as-so-rouleau > div { height: 100%; overflow-y: auto; overscroll-behavior: contain; scroll-snap-type: y mandatory; scrollbar-width: none; padding: 78px 0; outline: none; mask-image: linear-gradient(transparent, #000 40%, #000 60%, transparent); }
+.as-so-rouleau > div::-webkit-scrollbar { display: none; }
+.as-so-rouleau button { display: block; width: 100%; height: 44px; scroll-snap-align: center; font: 700 19px/1 Karla, sans-serif; color: #fff; }
+.as-so-rouleau button:disabled { opacity: 0.35; }
 @media (max-width: 699px) {
   /* L'un sous l'autre : le joint devient vertical. */
+  .as-so-roue { grid-column: 1; }
   .as-so-vues { grid-template-columns: 100%; width: 100%; }
-  .as-so-vues > .as-seg::before, .as-so-vues > .as-seg:last-child::before { inset: 0; border-radius: 14px; }
-  .as-so-joint { justify-self: center; width: 150px; height: 15px; margin: -0.5px 0; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 150 15' preserveAspectRatio='none'%3E%3Cpath d='M0 0C14 0 18 4 18 7.5S14 15 0 15H150C136 15 132 11 132 7.5S136 0 150 0Z' fill='%231c1e25'/%3E%3C/svg%3E"); }
+  .as-so-vues > .as-seg::before, .as-so-vues > .as-so-joint + .as-seg::before { inset: 0; border-radius: 14px; }
+  .as-so-joint { justify-self: center; width: 210px; height: 10px; margin: -0.5px 0; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 210 10' preserveAspectRatio='none'%3E%3Cpath d='M0 0C10 0 13 2.5 13 5S10 10 0 10H210C200 10 197 7.5 197 5S200 0 210 0Z' fill='%231c1e25'/%3E%3C/svg%3E"); }
   .as-so-choix .as-so-mois > button { width: 64px; }
   .as-so-choix .as-so-mois > .as-so-nom { font-size: 18px; }
 }
