@@ -47,7 +47,7 @@ function Grande({ x, proche }: { x: Proposition; proche: boolean }) {
       <Link href={animeHref(a.id, "info")} prefetch={false} draggable={false} className="as-reco-affiche" tabIndex={-1} aria-hidden style={{ backgroundColor: couleur(a) }}>
         {images && affiche && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={coverUrl(affiche, "card") || ""} srcSet={cardSrcSet(affiche)} alt="" decoding="async" loading="lazy" draggable={false} />
+          <img src={coverUrl(affiche, "card") || ""} srcSet={cardSrcSet(affiche)} alt="" decoding="async" loading={proche ? "eager" : "lazy"} draggable={false} />
         )}
       </Link>
       <div className="as-reco-texte">
@@ -85,6 +85,16 @@ function Cartes({ id, l }: { id: string; l: Proposition[] }) {
   );
 }
 
+/** La premiere carte d'un reglage, prete avant le clic : elle arrive avec son image. */
+function prepare(l: Proposition[]) {
+  const x = l[0];
+  if (!x || peekPreview(x.a.id)) return;
+  void fetchPreview(x.a.id, false).then((p) => {
+    const fond = p && (p.bannerImage || p.coverImage?.extraLarge);
+    if (fond) new Image().src = fond;
+  });
+}
+
 const ONGLETS = ["tout", "suite", "reco", "reprendre", "avoir"] as const;
 
 /**
@@ -111,6 +121,7 @@ export default function PourToi({ liste, saison, attend }: { liste: MaListe; sai
           (k === "tout" ? vide || x.length > 0 : !seul && x.length > 0) && {
             id: k,
             nom: seul ? t("home.pourToi") : t(`home.pourToiOnglets.${k}`),
+            prepare: () => prepare(x),
             rend: () => (vide ? <div className="as-bloc"><div className="as-reco" /></div> : <Cartes id={`reco-${k}`} l={x} />),
           }
         );

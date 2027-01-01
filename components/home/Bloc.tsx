@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import Link from "next/link";
 import { ChevronRightIcon } from "@heroicons/react/24/outline";
 import { vue } from "@/lib/home/homeStore";
+import { glisseCase, passe, passeTexte } from "@/lib/home/passage";
 
 const useAvantPeinture = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
@@ -14,8 +15,13 @@ export type Onglet = {
   sous?: ReactNode;
   lien?: string;
   texteLien?: string;
+  /** La souris ou le doigt s'en approche : aller chercher ce qu'il montrera. */
+  prepare?: () => void;
   rend: () => ReactNode;
 };
+
+/** Le panneau qui s'en va, et d'ou l'on part : la case rose, la hauteur. */
+type Depart = { id: string; sens: number; rose: DOMRect | null; hauteur: number };
 
 type Props = {
   id: string;
@@ -31,8 +37,8 @@ type Props = {
 
 /**
  * UN BLOC DE L'ACCUEIL (docs/COMPOSANTS.md ; 30/12/2026, Luc : « a trier, un peu plus clair ») : un
- * titre, des onglets, UN panneau monte a la fois. Un onglet vide n'existe pas ; seul, il devient le
- * titre ; sans aucun, le bloc disparait. Choix retenu au retour (`vue.onglets`). Meme hauteur d'un
+ * titre, des onglets, UN panneau monte a la fois (deux le temps du passage, lib/home/passage.ts).
+ * Un onglet vide n'existe pas ; seul, il devient le titre ; sans aucun, le bloc disparait. Choix retenu au retour (`vue.onglets`). Meme hauteur d'un
  * onglet a l'autre (`--as-ong-corps`, styles/playlists.css) : la page ne saute pas.
  */
 export default function Bloc({ id, titre, onglets, attend = false, retenu = false, className = "" }: Props) {
@@ -48,7 +54,17 @@ export default function Bloc({ id, titre, onglets, attend = false, retenu = fals
     } catch {}
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  const scene = useRef<HTMLDivElement>(null);
+  const [part, setPart] = useState<Depart | null>(null);
   const choisit = (x: string) => {
+    const rang = (k?: string) => l.findIndex((y) => y.id === k);
+    if (o && x !== o.id)
+      setPart({
+        id: o.id,
+        sens: Math.sign(rang(x) - rang(o.id)),
+        rose: barre.current?.querySelector(".as-seg-rose")?.getBoundingClientRect() ?? null,
+        hauteur: scene.current?.offsetHeight ?? 0,
+      });
     setChoisi((vue.onglets[id] = x));
     try {
       if (retenu) localStorage.setItem(cle, x);
@@ -70,6 +86,19 @@ export default function Bloc({ id, titre, onglets, attend = false, retenu = fals
     const e = b?.querySelector<HTMLElement>('[aria-pressed="true"]');
     if (b && e && b.scrollWidth > b.clientWidth) b.scrollLeft = e.offsetLeft - (b.clientWidth - e.offsetWidth) / 2;
   }, [o?.id, l.length]);
+  // Apres le defilement de la barre : la case rose se mesure a sa vraie place.
+  useAvantPeinture(() => {
+    const s = scene.current;
+    const neuf = s?.querySelector<HTMLElement>(":scope > :not([data-part])");
+    if (!part || !s || !neuf) return;
+    let vivant = true;
+    glisseCase(barre.current?.querySelector<HTMLElement>(".as-seg-rose"), part.rose);
+    for (const e of bloc.current!.querySelectorAll(":scope > .as-rg-tete > :is(p, .as-lien-tout)")) passeTexte(e, part.sens);
+    void passe(s, s.querySelector<HTMLElement>(":scope > [data-part]"), neuf, part.sens, part.hauteur).then(() => vivant && setPart(null));
+    return () => {
+      vivant = false;
+    };
+  }, [part]);
   if (!o) return null;
   const seul = l.length === 1;
   return (
@@ -79,7 +108,8 @@ export default function Bloc({ id, titre, onglets, attend = false, retenu = fals
         {!seul && (
           <div ref={barre} className="as-seg scrollbar-hide" role="group" aria-label={titre}>
             {l.map((x) => (
-              <button key={x.id} type="button" data-onglet={x.id} aria-pressed={x === o} onClick={() => choisit(x.id)}>
+              <button key={x.id} type="button" data-onglet={x.id} aria-pressed={x === o} onPointerEnter={x.prepare} onClick={() => choisit(x.id)}>
+                {x === o && <span className="as-seg-rose" aria-hidden />}
                 {x.nom}
                 {!!x.compte && <i>{x.compte}</i>}
               </button>
@@ -94,8 +124,15 @@ export default function Bloc({ id, titre, onglets, attend = false, retenu = fals
         )}
         {l.some((x) => x.sous) && <p>{o.sous || "\u00a0"}</p>}
       </div>
-      <div className="as-ong-corps as-crossfade" key={o.id}>
-        {o.rend()}
+      <div ref={scene} className="as-ong-scene">
+        {/* Toujours dans l'ordre des onglets : deplacer un panneau dans la page lui ferait perdre son defilement. */}
+        {l
+          .filter((x) => x === o || x.id === part?.id)
+          .map((x) => (
+            <div key={x.id} className="as-ong-corps" {...(x !== o && { "data-part": "", "aria-hidden": true })}>
+              {x.rend()}
+            </div>
+          ))}
       </div>
     </section>
   );

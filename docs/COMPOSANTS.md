@@ -320,6 +320,10 @@ variante, on l'ajoute au composant.
 - **« À reprendre »** : « En pause », et « En cours » sans épisode vu depuis 30 jours (`LACHE_JOURS`). Jamais les abandonnés.
 - **Des onglets seulement pour choisir** (Pour toi, Playlists, En ce moment, un ami), tous de la même hauteur. Ce qui est à toi et les sélections ont
   leur propre rangée. Onglet ou rangée vide : rien ne s'affiche. L'onglet choisi est retenu au retour.
+- **Changer d'onglet est une vraie transition** ([passage.ts](../lib/home/passage.ts) ; Luc, 01/01/2027 : « juste une petite fondue, pas folle »),
+  la même pour tous les blocs, dans le sens de l'onglet touché : la case rose s'étire et glisse, les cartes partent puis arrivent l'une après
+  l'autre ; « Pour toi » : la nouvelle carte recouvre l'ancienne, qui recule, puis l'affiche et le texte se posent. `transform` et `opacity`
+  seulement. Un nouveau bloc l'a d'office en passant par `Bloc`. Test : `tools/browser-check/passage.mjs`.
 - **Tailles des cartes** : `--as-poster-l`, `--as-large-l`, `--as-tuile-l` en tête de [playlists.css](../styles/playlists.css) ; Luc les veut grandes. Playlists : **une seule ligne** de tuiles, jamais deux (Luc, 30/12/2026).
 - Sans compte ni liste, « Pour toi » propose les mieux notés de la saison.
 - Les flèches ne sont que pour la souris ; au doigt, on fait glisser.
