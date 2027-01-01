@@ -819,6 +819,8 @@
       "reprendre": "À reprendre",
       "avoir": "À voir"
     },
+    "enAffiches": "Afficher en affiches",
+    "enBannieres": "Afficher en bannières",
     "reprendreEp": "Reprendre l'épisode {{num}}"
   },
   "report": {

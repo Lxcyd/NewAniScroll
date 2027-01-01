@@ -41,10 +41,11 @@ const ecoute = (f: () => void) => {
 };
 export const useDesTablette = () => useSyncExternalStore(ecoute, () => matchMedia(TABLETTE).matches, () => false);
 
-export function Tete({ titre, sous, lien, texteLien }: { titre: ReactNode; sous?: ReactNode; lien?: string; texteLien?: string }) {
+export function Tete({ titre, action, sous, lien, texteLien }: { titre: ReactNode; /** Un bouton, a cote du titre. */ action?: ReactNode; sous?: ReactNode; lien?: string; texteLien?: string }) {
   return (
     <div className="as-rg-tete">
       <h2 className="as-rg-titre">{titre}</h2>
+      {action}
       {sous && <p>{sous}</p>}
       {lien && (
         <Link href={lien} className="as-lien-tout">
@@ -111,7 +112,7 @@ export function Defile({ id, n, className = "", cran, children }: Defilant) {
   );
 }
 
-type Props = { id: string; titre: ReactNode; sous?: ReactNode; lien?: string; texteLien?: string; n: number; /** Sur ce qui defile. */ className?: string; children: ReactNode };
+type Props = { id: string; titre: ReactNode; action?: ReactNode; sous?: ReactNode; lien?: string; texteLien?: string; n: number; /** Sur ce qui defile. */ className?: string; children: ReactNode };
 
 /** UNE RANGEE DE L'ACCUEIL, sans onglet (docs/COMPOSANTS.md) : titre, cartes. `n` = nombre de cartes ; 0 : rien. */
 export default function Rangee({ id, n, className, children, ...tete }: Props) {

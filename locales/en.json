@@ -819,6 +819,8 @@
       "reprendre": "Pick back up",
       "avoir": "Planned"
     },
+    "enAffiches": "Show as posters",
+    "enBannieres": "Show as banners",
     "reprendreEp": "Resume episode {{num}}"
   },
   "report": {

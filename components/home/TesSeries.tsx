@@ -11,12 +11,16 @@ import { profileHref } from "@/lib/profile/href";
 import { touchHistory } from "@/lib/profile/history";
 import { formatCountdownCourt } from "@/lib/utils/getTimes";
 import { finishedEnough, getProgress } from "@/lib/watch/progress";
+import BoutonDensite, { useDensite } from "@/components/shared/Densite";
 import { Affiche, Large } from "./Cartes";
 import FicheCours from "./FicheCours";
 import Rangee, { useDesTablette, useMaintenant } from "./Rangee";
 
 /* Construit dans le navigateur seulement : son menu ne pese pas sur le premier chargement. */
 const HistoryOptions = dynamic(() => import("./historyOptions"), { ssr: false });
+
+/** Jusque-la, « En cours » est en bannieres : sept affiches remplissent la ligne (Luc, 01/01/2027). */
+const BANNIERES = 6;
 
 /* L'etiquette le dit deja. */
 const DATES = ["dates"] as const;
@@ -87,7 +91,8 @@ export function Vus({ historique, user, change }: { historique: any[]; user: any
 
 /**
  * EN COURS : tout ce que tu regardes, et rien d'autre ; le dernier regarde d'abord (Luc, 01/01/2027).
- * Un ou deux animes : des bannieres (FicheCours). De trois a cinq : la fiche du dernier regarde a droite, s'il reste la place.
+ * Peu d'animes : des bannieres (FicheCours), qui remplissent la largeur. Beaucoup : des affiches, et un bouton pour les
+ * bannieres, une seule ligne qui defile. Au telephone, des la deuxieme.
  */
 export function EnCours({ liste, historique, user }: { liste: MaListe; historique: any[]; user: any }) {
   const { t, i18n } = useTranslation();
@@ -95,11 +100,20 @@ export function EnCours({ liste, historique, user }: { liste: MaListe; historiqu
   const tablette = useDesTablette();
   const { suivis } = liste;
   const l = parVisionnage(suivis, historique);
-  const bannieres = l.length === 1 || (l.length === 2 && tablette);
+  const beaucoup = l.length > (tablette ? BANNIERES : 1);
+  const [choix, setChoix] = useDensite("encours");
+  const bannieres = !beaucoup || choix === 1;
   const fiche = { liste, historique, maintenant: m };
   const neufs = new Map((m ? dernieresSorties(suivis, m) : []).filter((x) => !x.vu).map((x) => [x.a.id, x]));
   return (
-    <Rangee id="encours" titre={t("home.enCours")} {...(user && { lien: `${profileHref(user)}#current`, texteLien: t("home.toutVoir") })} n={l.length} className={`as-rg-cours as-par-${l.length}`}>
+    <Rangee
+      id="encours"
+      titre={t("home.enCours")}
+      {...(user && { lien: `${profileHref(user)}#current`, texteLien: t("home.toutVoir") })}
+      n={l.length}
+      className={bannieres ? `as-rg-cours ${beaucoup ? "" : `as-par-${l.length}`}` : undefined}
+      action={beaucoup && <BoutonDensite d={bannieres ? 1 : 2} max={2} onChange={setChoix} label={t(bannieres ? "home.enAffiches" : "home.enBannieres")} className="h-9 w-9 max-lg:h-11 max-lg:w-11" />}
+    >
       {l.map((a) => {
         if (bannieres) return <FicheCours key={a.id} a={a} {...fiche} />;
         const neuf = neufs.get(a.id);
@@ -147,7 +161,6 @@ export function EnCours({ liste, historique, user }: { liste: MaListe; historiqu
           />
         );
       })}
-      {tablette && l.length > 2 && l.length < 6 && <FicheCours key={`fiche-${l[0].id}`} a={l[0]} {...fiche} cote />}
     </Rangee>
   );
 }

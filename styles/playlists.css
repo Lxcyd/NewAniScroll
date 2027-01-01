@@ -534,42 +534,38 @@ html[data-dock-moyen] body:has(.as-pl-puces) { overflow-x: clip; overflow-y: vis
   .as-fiche-ami .as-bouton { padding-inline: 24px; }
 }
 
-/* ── « En cours » avec peu d'animes (FicheCours.tsx) : la carte « Pour toi » en banniere, une ou deux par ligne ── */
-.as-rg-cours { container-type: inline-size; }
-.as-rg-cours.as-par-1 > .as-cours { width: 100%; }
-.as-cours.as-reco { min-height: 0; border-radius: 12px; }
-.as-cours.as-reco::before { border-radius: 9px; }
+/* ── « En cours » en bannieres (FicheCours.tsx). Jusqu'a six : tout se voit, chaque ligne est pleine. Au-dela : une ligne qui defile ── */
+.as-rg-cours { --trou: 12px; --par: 1; }
+.as-rg-cours > .as-cours { width: calc((100% - (var(--par) - 1) * var(--trou)) / var(--par)); }
+.as-rg-cours[class*="as-par-"] { flex-wrap: wrap; }
+.as-cours.as-reco { min-height: 0; align-content: center; border-radius: 12px; }
+.as-cours.as-reco::before { border-radius: 9px; background: linear-gradient(90deg, #0c0d10f0, #0c0d10b8 50%, #0c0d1026 90%); }
 .as-cours h3.as-fiche-titre { display: flex; align-items: center; height: 72px; font-size: 26px; }
-.as-cours-ou, .as-cours-ep { grid-column: 1 / -1; }
-.as-cours-ou { display: flex; align-items: center; gap: 12px; width: 100%; max-width: 420px; font: 700 15px/1.4 Karla, sans-serif; white-space: nowrap; color: #fff; }
-.as-cours-ou > i { flex: 1; height: 6px; border-radius: 3px; overflow: hidden; background: #ffffff33; }
+.as-cours .as-fiche-titre > img { max-width: min(240px, 100%); }
+.as-cours-ou { display: grid; grid-column: 1 / -1; gap: 8px; width: 100%; max-width: 310px; font: 700 15px/1.4 Karla, sans-serif; color: #fff; }
+.as-cours-ou > i { height: 6px; border-radius: 3px; overflow: hidden; background: #ffffff40; }
 /* Le bleu des episodes (`EP_BLUE`). */
-.as-cours-ou > i > i { display: block; height: 100%; background: #0ea5e9; }
-.as-reco-texte > p.as-cours-ep { overflow: hidden; max-width: 100%; min-height: 1.35em; font-weight: 700; font-size: 17px; white-space: nowrap; text-overflow: ellipsis; }
-.as-cours .as-bouton { min-height: 44px; padding-inline: 18px; }
-.as-cours .as-boutons { margin-top: 0; }
-.as-rg-cours > .as-cours-cote { display: none; }
+.as-cours-ou > i > i { display: block; height: 100%; border-radius: inherit; background: #0ea5e9; }
+.as-cours .as-boutons { flex-wrap: nowrap; margin-top: 4px; }
+.as-cours .as-bouton { min-height: 44px; padding-inline: 16px; }
 @media (min-width: 640px) {
-  .as-rg-cours.as-par-2 > .as-cours { width: calc((100% - 12px) / 2); }
+  .as-rg-cours { --par: 2; }
+  /* Nombre impair : la derniere regardee a toute une ligne. */
+  .as-rg-cours:is(.as-par-1, .as-par-3, .as-par-5) > .as-cours:first-child { width: 100%; }
 }
 @media (min-width: 1024px) {
-  .as-cours.as-reco { grid-template-columns: 180px minmax(0, 1fr); align-content: center; gap: 24px; min-height: 311px; padding: 24px; }
-  .as-cours.as-reco::before { background: linear-gradient(90deg, #0c0d10f2, #0c0d10c7 45%, #0c0d1026 85%); }
-  .as-rg-cours.as-par-2 > .as-cours { width: calc((100% - 18px) / 2); }
-  .as-cours .as-reco-texte { grid-template-columns: minmax(0, 1fr); gap: 10px; max-width: 640px; }
-  .as-cours.as-reco .as-resume { min-height: 2.7em; -webkit-line-clamp: 2; }
+  .as-rg-cours { --trou: 18px; }
+  .as-cours.as-reco { grid-template-columns: 150px minmax(0, 1fr); gap: 20px; padding: 20px; }
+  .as-cours .as-reco-texte { gap: 12px; }
+  .as-cours .as-bouton { padding-inline: 20px; }
+  .as-rg-cours.as-par-1 > .as-cours { grid-template-columns: 190px minmax(0, 1fr); gap: 28px; padding: 24px; }
 }
-/* Deux bannieres sur un petit ecran : le resume laisse sa place aux boutons. */
-@media (min-width: 1024px) and (max-width: 1535px) {
-  .as-par-2 > .as-cours.as-reco { grid-template-columns: 150px minmax(0, 1fr); gap: 18px; padding: 18px; }
-  .as-par-2 > .as-cours.as-reco .as-resume { display: none; }
-}
-/* A cote des affiches : a la hauteur de leurs images, et seulement s'il reste 460 px. */
-@media (min-width: 1024px) {
-  .as-rg-cours > .as-cours-cote.as-reco { flex: 1; min-width: 0; align-self: flex-start; grid-template-columns: minmax(0, 1fr); height: calc(var(--as-poster-l) * 325 / 230); min-height: 0; border-radius: 8px; }
-  @container (min-width: 1180px) { .as-par-3 > .as-cours-cote.as-reco { display: grid; } }
-  @container (min-width: 1420px) { .as-par-4 > .as-cours-cote.as-reco { display: grid; } }
-  @container (min-width: 1660px) { .as-par-5 > .as-cours-cote.as-reco { display: grid; } }
+/* Trois par ligne. Cinq : deux, puis trois. Quatre : deux et deux. */
+@media (min-width: 1800px) {
+  .as-rg-cours:not(.as-par-1, .as-par-2, .as-par-4) { --par: 3; }
+  .as-rg-cours.as-par-3 > .as-cours:first-child { width: calc((100% - 2 * var(--trou)) / 3); }
+  .as-rg-cours.as-par-5 > .as-cours:nth-child(-n + 2) { width: calc((100% - var(--trou)) / 2); }
+  .as-rg-cours.as-par-2 > .as-cours { grid-template-columns: 190px minmax(0, 1fr); gap: 28px; padding: 24px; }
 }
 
 /* ── Les meilleurs de la saison : l'image d'un bord a l'autre de l'ecran, le titre dedans, une banniere par rang ── */
