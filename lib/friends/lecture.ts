@@ -1,4 +1,4 @@
-/** La derniere lecture d'un compte, tiree de ses sauvegardes `recent` et `progress`. Sans base. */
+/** Les dernieres lectures d'un compte, tirees de ses sauvegardes `recent` et `progress`. Sans base. */
 import { decorateRows, HISTORY_ROWS, historyFromCloud, progressFromCloud } from "../profile/activity";
 
 export type Lecture = { id: number; ep: number; at: number; direct: boolean; titre: string | null; cover: string | null };
@@ -6,12 +6,17 @@ export type Lecture = { id: number; ep: number; at: number; direct: boolean; tit
 /** « En direct » : sa position a bouge il y a moins de dix minutes, et l'episode n'est pas fini. */
 export const DIRECT_MS = 10 * 60_000;
 
-/** Les memes regles que « Vu recemment » du profil : un episode ouvert moins d'une minute ne compte pas. */
-export function derniereLecture(recent: unknown, progress: unknown, maintenant = Date.now()): Lecture | null {
-  const r = decorateRows(historyFromCloud(recent, 12), progressFromCloud(progress)).find((x) => !x.glance);
-  if (!r || !(r.at > 0)) return null;
-  const at = Math.min(r.at, maintenant);
-  return { id: r.aniId, ep: r.lastSeen ?? r.episode, at, direct: !r.done && maintenant - at < DIRECT_MS, titre: r.animeTitle, cover: r.cover };
+/** Le dernier episode de ses `max` derniers animes, le plus recent d'abord. Les memes regles que « Vu recemment »
+    du profil : un episode ouvert moins d'une minute ne compte pas. */
+export function dernieresLectures(recent: unknown, progress: unknown, max: number, maintenant = Date.now()): Lecture[] {
+  const vus = new Map<number, Lecture>();
+  for (const r of decorateRows(historyFromCloud(recent, HISTORY_ROWS), progressFromCloud(progress))) {
+    if (r.glance || !(r.at > 0) || vus.has(r.aniId)) continue;
+    const at = Math.min(r.at, maintenant);
+    vus.set(r.aniId, { id: r.aniId, ep: r.lastSeen ?? r.episode, at, direct: !r.done && maintenant - at < DIRECT_MS, titre: r.animeTitle, cover: r.cover });
+    if (vus.size >= max) break;
+  }
+  return [...vus.values()];
 }
 
 /** Ou il en est : l'anime, l'episode, quand, fini ou non. */

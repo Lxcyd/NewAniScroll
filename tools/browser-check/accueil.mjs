@@ -43,9 +43,9 @@ ws.onmessage = (m) => {
 const IMAGES = { 154587: site + "/playlists/t/cuisine.webp" };
 const AMIS = { amis: [["Nael", 154587, 4, 1], ["Ines", 9253, 12, 25], ["Tom", 21, 1100, 90], ["Zoe", 5114, 18, 60 * 20]].map(([name, id, ep, min]) => ({ tag: name, name, avatar: null, frame: null, crop: null, href: "/en/profile/" + name, id, ep, direct: min < 5, large: null, image: IMAGES[id] ?? null, at: Date.now() - min * 60_000, title: a(id)?.title ?? { romaji: "ONE PIECE", english: null }, cover: a(id)?.cover ?? null })) };
 AMIS.amis[0].avatar = AMIS.amis[1].avatar = site + "/icon-192.png";
-// Nael et Ines aiment un meme anime ; Lea n'a rien regarde ce mois-ci.
-{ const qui = (nom, note, favori = false) => ({ ...(({ tag, name, avatar, frame, crop, href }) => ({ tag, name, avatar, frame, crop, href }))(AMIS.amis[0]), tag: nom, name: nom, note, favori });
-  AMIS.aimes = tous.slice(40, 58).map((x, i) => ({ id: x.id, title: x.title, cover: x.cover, large: null, image: i % 2 ? `${site}/playlists/t/cuisine.webp?${i}` : null, par: i === 0 ? [qui("Nael", 10), qui("Ines", 9)] : [i % 3 ? qui("Nael", 9.5) : i % 2 ? qui("Ines", 0, true) : qui("Lea", 8)] })); }
+// Nael a vu trois animes, les autres un seul : 6 cartes en tout. `AMIS_N=2` : les deux premieres seulement.
+AMIS.amis.splice(1, 0, ...tous.slice(40, 42).map((x, i) => ({ ...AMIS.amis[0], id: x.id, title: x.title, cover: x.cover, ep: 7 + i, direct: false, at: Date.now() - (i + 5) * 60_000 })));
+if (process.env.AMIS_N) AMIS.amis.length = +process.env.AMIS_N;
 await cdp("Runtime.enable"); await cdp("Page.enable");
 if (mode === "anilist") await cdp("Fetch.enable", { patterns: ["*/api/auth/session*", "*/api/v2/account/*", "*/api/user/*", "https://graphql.anilist.co/*"].map((urlPattern) => ({ urlPattern })) });
 await cdp("Emulation.setDeviceMetricsOverride", { width: W, height: tel ? 844 : 900, deviceScaleFactor: 1, mobile: tel });
@@ -76,7 +76,7 @@ const q = (s) => `document.querySelector(${JSON.stringify(s)})`;
 // Chaque onglet de chaque bloc : son contenu, et la meme hauteur que ses voisins.
 const blocs = await ev(`(async () => { const o = {}; for (const id of [...document.querySelectorAll(".as-onglets")].map((e) => e.dataset.rangee)) { const de = () => document.querySelector('[data-rangee="' + id + '"]'); const h = [];
   for (const x of [...de().querySelectorAll(".as-seg button")].map((b) => b.dataset.onglet)) { de().scrollIntoView({ block: "center" }); de().querySelector('[data-onglet="' + x + '"]').click(); await new Promise((r) => setTimeout(r, 900)); const e = de(); h.push([x, e.dataset.onglet === x, Math.round(e.getBoundingClientRect().height), e.querySelectorAll("[data-anime-preview], [data-playlist], .as-reco h3").length, [...e.querySelectorAll("img")].filter((i) => i.complete && !i.naturalWidth).length]); } o[id] = h; } return o; })()`);
-for (const [id, h] of Object.entries(blocs)) { const H = h.map((x) => x[2]), ok = h.every((x) => x[1] && x[3] && !x[4]) && Math.max(...H) - Math.min(...H) < 3; console.log(ok || !h.length ? "ok  " : "RATE", id, JSON.stringify(h)); }
+for (const [id, h] of Object.entries(blocs)) { const H = h.map((x) => x[2]), ok = h.every((x) => x[1] && x[3] && !x[4]) && (id === "amis" || Math.max(...H) - Math.min(...H) < 3); console.log(ok || !h.length ? "ok  " : "RATE", id, JSON.stringify(h)); }
 const lien = (sel) => ev(`document.querySelector(${JSON.stringify(sel)})?.innerText.replace(/\\s+/g, " ") + " -> " + (document.querySelector(${JSON.stringify(sel + " a[title]")})?.getAttribute("href") ?? "").replace(/^.*watch/, "")`);
 if (mode !== "invite") {
   const [un, deux, neuf] = [await lien("[data-rangee=vus] .as-rg-defile > :nth-child(1) .as-large"), await lien("[data-rangee=vus] .as-rg-defile > :nth-child(2) .as-large"), await lien("[data-rangee=encours] .as-poster:has(.as-point)")];
@@ -103,15 +103,15 @@ else {
 }
 await ev(`${q("[data-rangee=moment] [data-onglet=prochainement]")}.click()`); await dors(700);
 await appuie(q(".as-rappel"), `${q(".as-rappel")}.getAttribute("aria-pressed") + document.querySelectorAll("[role=dialog]").length`, "Me rappeler");
-// TES AMIS REGARDENT : complete par ce qu'ils aiment, triee par ami, photos entieres (cadre compris).
+// TES AMIS REGARDENT : des episodes vus seulement ; 1 a 4 cartes remplissent la largeur, la suite defile ; photos entieres.
 if (mode === "anilist") {
   const A = "[data-rangee=amis]", vues = {}; await ev(`${q(A)}.scrollIntoView({ block: "center" })`);
-  for (const k of await ev(`[...document.querySelectorAll("${A} .as-seg button")].map((b) => b.dataset.onglet)`)) {
-    await ev(`${q(`${A} .as-seg [data-onglet=${k}]`)}.click()`); await dors(700);
-    vues[k] = await ev(`(() => { const l = [...document.querySelectorAll("${A} .as-large")]; return { n: l.length, noms: [...new Set(l.map((e) => e.querySelector("small").innerText.replace(/,.*/, "")))], un: l[0].innerText.replace(/\\n/g, " | "), coupees: [...document.querySelectorAll("${A} small .as-ami-photos > span")].filter((e) => { const r = e.getBoundingClientRect(), m = r.width * 0.1, d = e.closest(".as-rg-defile").getBoundingClientRect(); return r.bottom + m > d.bottom + 0.5 || getComputedStyle(e.closest("small")).overflow !== "visible"; }).length, texte: getComputedStyle(l[0].querySelector(".as-ami")).fontSize }; })()`);
-    if (caps && /tous|Nael|Lea/.test(k)) { const c = await cdp("Page.captureScreenshot", { format: "jpeg", quality: 85 }); writeFileSync(join(caps, `amis-${W}-${k}.jpg`), Buffer.from(c.data, "base64")); }
+  for (const k of await ev(`[...document.querySelectorAll("${A} .as-seg button")].map((b) => b.dataset.onglet).concat("${AMIS.amis.length < 4 ? "tous" : ""}").filter(Boolean)`)) {
+    await ev(`${q(`${A} .as-seg [data-onglet=${k}]`)}?.click()`); await dors(700);
+    vues[k] = await ev(`(() => { const l = [...document.querySelectorAll("${A} .as-large")]; return { n: l.length, noms: [...new Set(l.map((e) => e.querySelector("small").innerText.replace(/,.*/, "")))], un: l[0].innerText.replace(/\\n/g, " | "), coupees: [...document.querySelectorAll("${A} small .as-ami > :first-child")].filter((e) => { const r = e.getBoundingClientRect(), m = r.width * 0.1, d = e.closest(".as-rg-defile").getBoundingClientRect(); return r.bottom + m > d.bottom + 0.5 || getComputedStyle(e.closest("small")).overflow !== "visible"; }).length, texte: getComputedStyle(l[0].querySelector(".as-ami")).fontSize, image: Math.round(l[0].querySelector(".as-carte-image").getBoundingClientRect().height), large: Math.round(l[0].getBoundingClientRect().width), vide: (() => { const d = l[0].closest(".as-rg-defile"), s = getComputedStyle(d), bord = d.clientWidth - parseFloat(s.paddingRight); const r = l[Math.min(l.length, innerWidth < 640 ? 1 : innerWidth < 1024 ? 2 : 4) - 1].getBoundingClientRect(); return Math.round(bord - (r.right - d.getBoundingClientRect().left + d.scrollLeft)); })() }; })()`);
+    if (caps && /tous|Nael|Lea/.test(k)) { const c = await cdp("Page.captureScreenshot", { format: "jpeg", quality: 85 }); writeFileSync(join(caps, `amis-${W}-${k}-${AMIS.amis.length}.jpg`), Buffer.from(c.data, "base64")); }
   }
-  for (const [k, v] of Object.entries(vues)) console.log(v.n && !v.coupees && (k === "tous" ? v.n === 12 : v.noms.every((x) => x.includes(k))) ? "ok  " : "RATE", "amis", k, JSON.stringify(v));
+  for (const [k, v] of Object.entries(vues)) console.log(v.n && !v.coupees && (k === "tous" ? v.n === AMIS.amis.length : v.noms.every((x) => x.includes(k))) && (Math.abs(v.vide) < 2 || (tel && v.n > 1)) ? "ok  " : "RATE", "amis", k, JSON.stringify(v));
 }
 const graves = errs.filter((e) => !/Failed to load resource|fetchpriority|AniList|net::/i.test(e));
 console.log(graves.length ? "ERREURS " + [...new Set(graves)].join("\n") : "sans erreur");

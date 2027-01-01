@@ -283,11 +283,22 @@
 /* Qui regarde : la photo entiere, cadre compris (`small` coupe ce qui depasse), et assez grande pour la reconnaitre. */
 .as-accueil .as-large.as-carte-ami small { overflow: visible; margin-top: 8px; }
 .as-rg-amis { padding-bottom: 14px; }
+/* Les cartes se partagent la largeur : 4 a la fois sur PC, 2 sur tablette ; au telephone, une seule remplit l'ecran. */
+.as-rg-amis.as-par-1 > .as-large { width: 100%; }
+@media (min-width: 640px) {
+  .as-rg-amis > .as-large { width: calc((100% - 12px) / 2); }
+  .as-rg-amis .as-carte-image { width: 100%; max-height: 400px; }
+  .as-rg-amis .as-carte-image > img { object-position: 50% 30%; }
+}
+@media (min-width: 1024px) {
+  .as-rg-amis { --par: 4; }
+  .as-rg-amis.as-par-2 { --par: 2; }
+  .as-rg-amis.as-par-3 { --par: 3; }
+  .as-rg-amis:not(.as-par-1) > .as-large { width: calc((100% - (var(--par) - 1) * 18px) / var(--par)); }
+}
 .as-ami { display: flex; align-items: center; gap: 11px; font-size: 16px; color: #d5d5dc; }
 .as-ami > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .as-ami b { display: inline; margin: 0; font-size: inherit; color: #fff; }
-.as-ami-photos { display: flex; flex: none; }
-.as-ami-photos > * + * { margin-left: -12px; }
 .as-qui { display: flex; align-items: center; gap: 9px; }
 .as-ami i { font-style: normal; font-weight: 700; color: #ff7d92; }
 /* La cloche, posee sur l'affiche. */

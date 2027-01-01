@@ -176,6 +176,7 @@ flowchart LR
 | [Signaler un problème](../../components/shared/ReportModal.tsx) | menu, lecteur | vu |
 | [Notice empilée](../../components/shared/NoticeStack.tsx) | automatique | à revoir |
 | [Badge débloqué](../../components/shared/AchievementToast.tsx) | automatique | vu |
+| [Confettis du nouvel an](../../components/shared/NouvelAn.tsx) | première visite, du 1er au 7 janvier | vu |
 | [Noter](../../components/shared/RateModal.tsx) | fin d'un anime | à revoir |
 | [Éditeur de liste](../../components/shared/listEditor.tsx) | fiche, cartes, profil | vu |
 | [Confirmation dangereuse](../../components/shared/DangerConfirmModal.tsx) | réglages | à revoir |

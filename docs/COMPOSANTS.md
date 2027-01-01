@@ -337,7 +337,10 @@ variante, on l'ajoute au composant.
   le haut et le bas se fondent dans la page. Au doigt, les bannières sont sous l'image et toucher un rang y remonte. Test : `tools/browser-check/meilleurs.mjs`.
 - **« Tes amis regardent » montre l'image de l'épisode**, déjà en cache (`readEpisodeStills`), sinon la bannière ; aussi quand
   l'appareil masque les images d'épisodes.
-- **« Tes amis regardent » se complète** (Luc, 30/12/2026) avec des animes que tes amis aiment, favoris puis notes de 8 et plus, jusqu'à 12
-  cartes ; en haut, « Tous » ou un seul ami. Photo de 40 px, **jamais coupée** (le cadre dépasse de la photo), texte de 16 px.
+- **« Tes amis regardent » ne montre que des épisodes vus par tes amis** (Luc, 01/01/2027) : jamais de note, de favori ni d'« aimé par ».
+  Le dernier épisode de chaque anime, sur 30 jours. En haut, « Tous », puis seulement les amis qui ont une carte ; aucun épisode : pas de bloc.
+  **Les cartes remplissent la largeur** : 1, 2, 3 ou 4 à la fois sur PC, la suite en faisant défiler ; 2 sur tablette ; au téléphone une seule carte
+  prend toute la largeur, plusieurs se font glisser. Image de 400 px de haut au plus. C'est le seul bloc dont la hauteur change d'un onglet à l'autre.
+  Photo de 40 px, **jamais coupée** (le cadre dépasse de la photo), texte de 16 px.
 - **« Tes amis regardent » suit le profil** : profil privé, blocs « Vu récemment » et « Reprendre » retirés, ou blocage : rien
   ne sort (`check-amis`).

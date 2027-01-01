@@ -109,19 +109,17 @@ export function friendTastes(owner?: string): Promise<FriendTaste[] | null> {
   return inflight;
 }
 
-/** « Tes amis regardent » : le dernier episode de chacun et ce qu'ils aiment, garde cinq minutes dans la page. */
+/** « Tes amis regardent » : les derniers episodes vus par mes amis, gardes cinq minutes dans la page. */
 export type Ami = Omit<FriendCard, "since">;
-type Fiche = { id: number; title: { romaji?: string | null; english?: string | null }; cover: string | null; large: string | null; /** L'episode regarde, ou le fond de l'anime. */ image?: string | null };
+type Fiche = { id: number; title: { romaji?: string | null; english?: string | null }; cover: string | null; large: string | null; /** L'episode regarde. */ image?: string | null };
 export type AmiRegarde = Ami & Fiche & { ep: number; at: number; direct: boolean };
-export type AmiAime = Fiche & { par: (Ami & { note: number; favori: boolean })[] };
-export type VuParAmis = { amis: AmiRegarde[]; aimes: AmiAime[] };
-let regardent: { qui: string; le: number; v: VuParAmis } | null = null;
+let regardent: { qui: string; le: number; v: AmiRegarde[] } | null = null;
 export const regardentConnus = (qui: string) => (regardent?.qui === qui ? regardent.v : null);
-export async function amisRegardent(qui: string): Promise<VuParAmis | null> {
+export async function amisRegardent(qui: string): Promise<AmiRegarde[] | null> {
   if (regardent?.qui === qui && Date.now() - regardent.le < 5 * 60_000) return regardent.v;
-  const r = await get<Partial<VuParAmis>>("?watching=1");
+  const r = await get<{ amis?: AmiRegarde[] }>("?watching=1");
   if (!r?.amis) return null;
-  regardent = { qui, le: Date.now(), v: { amis: r.amis, aimes: r.aimes ?? [] } };
+  regardent = { qui, le: Date.now(), v: r.amis };
   return regardent.v;
 }
 

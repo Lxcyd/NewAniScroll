@@ -33,7 +33,7 @@ import { profileHref } from "../profile/href";
 import { normalizeDressing, type AvatarCrop } from "../profile/dressing";
 import { lirePrive, visibilityOf, type Visibility } from "../profile/visibility";
 import { montreLectures, parseLayout } from "../profile/blocks";
-import { derniereLecture, lectures, type Lecture, type Vu } from "../friends/lecture";
+import { dernieresLectures, lectures, type Lecture, type Vu } from "../friends/lecture";
 import { checkThrottle } from "./throttle";
 
 export type FriendState = "out" | "in" | "friend";
@@ -600,6 +600,9 @@ export async function friendTastes(userId: string): Promise<(FriendCard & { tast
 const RECENTS_JOURS = 30;
 const MAX_LUS = 30;
 const MAX_REGARDENT = 16;
+/** Par ami, puis en tout : chaque épisode demande une fiche et une image. */
+const MAX_PAR_AMI = 6;
+const MAX_EPISODES = 24;
 export type AmiRegarde = Omit<FriendCard, "since"> & Lecture;
 
 /**
@@ -645,14 +648,18 @@ async function historiques(userId: string, depuis: number): Promise<{ carte: Omi
   });
 }
 
-/** Le dernier épisode de chaque ami, et rien d'autre de son historique (accueil). */
+/** Les derniers épisodes vus par mes amis, un par anime (accueil). Trop nombreux : le dernier de chacun passe d'abord. */
 export async function amisRegardent(userId: string, maintenant = Date.now()): Promise<AmiRegarde[]> {
   const depuis = maintenant - RECENTS_JOURS * 86_400_000;
   return (await historiques(userId, depuis))
-    .flatMap(({ carte, recent, progress }) => {
-      const lu = derniereLecture(recent, progress, maintenant);
-      return lu && lu.at >= depuis ? [{ ...carte, ...lu }] : [];
-    })
+    .flatMap(({ carte, recent, progress }) =>
+      dernieresLectures(recent, progress, MAX_PAR_AMI, maintenant)
+        .filter((lu) => lu.at >= depuis)
+        .map((lu, rang) => ({ rang, lu: { ...carte, ...lu } })),
+    )
+    .sort((a, b) => a.rang - b.rang || b.lu.at - a.lu.at)
+    .slice(0, MAX_EPISODES)
+    .map((x) => x.lu)
     .sort((a, b) => b.at - a.at);
 }
 
@@ -663,54 +670,6 @@ export async function amisOntVu(userId: string, maintenant = Date.now()): Promis
     const vus = lectures(recent, progress, maintenant);
     return vus.length ? [{ ...carte, vus }] : [];
   });
-}
-
-/* ── Ce que mes amis aiment (accueil) ───────────────────────────────────── */
-
-/** Un favori, ou une note d'au moins 8 sur 10. */
-const NOTE_AIMEE = 8;
-/** Une fiche d'anime par id a relire ensuite : le plafond de la page, partage entre les amis. */
-const MAX_AIMES = 40;
-export type AmiAime = { id: number; par: (Omit<FriendCard, "since"> & { note: number; favori: boolean })[] };
-
-/**
- * LES ANIMES AIMES PAR MES AMIS (30/12/2026, Luc) : favoris, puis meilleures notes, un ami apres l'autre.
- * Tires des gouts que chacun range en ouvrant son profil. Profil prive ou illisible : rien n'en sort.
- */
-export async function amisAiment(userId: string): Promise<AmiAime[]> {
-  const client = await db();
-  if (!client) return [];
-  const r = await client.execute({
-    sql: `SELECT f.updated_at, ${CARD_COLS}, d.payload
-          FROM friends f
-          JOIN users u ON u.id = f.friend_id
-          JOIN user_data d ON d.user_id = f.friend_id AND d.kind = '${TASTE_KIND}'
-          WHERE f.user_id = ? AND f.state = 'friend' AND u.status = 'active'
-          ORDER BY d.updated_at DESC LIMIT ?`,
-    args: [userId, MAX_REGARDENT],
-  });
-  const vus = await visibilites(r.rows);
-  const rows = r.rows.filter((x) => ["public", "friends"].includes(vus.get(String(x.id)) ?? "private"));
-  const l = await cartes(rows, () => true);
-  const amis = rows.flatMap((x, i) => {
-    try {
-      const p = JSON.parse(String(x.payload));
-      const notes = cleanTaste(p) ?? {};
-      const favoris = cleanFav(p?.f);
-      const notees = Object.keys(notes).filter((k) => notes[k] >= NOTE_AIMEE).sort((a, b) => notes[b] - notes[a]);
-      const { since: _depuis, ...carte } = l[i];
-      return [{ carte, notes, favoris: new Set(favoris), ids: [...new Set([...favoris, ...notees])] }];
-    } catch {
-      return [];
-    }
-  });
-  const choisis = new Set<string>();
-  for (let rang = 0; choisis.size < MAX_AIMES && amis.some((a) => a.ids.length > rang); rang++)
-    for (const a of amis) if (a.ids[rang] && choisis.size < MAX_AIMES) choisis.add(a.ids[rang]);
-  return [...choisis].map((k) => ({
-    id: Number(k),
-    par: amis.filter((a) => a.ids.includes(k)).map((a) => ({ ...a.carte, note: a.notes[k] ?? 0, favori: a.favoris.has(k) })),
-  }));
 }
 
 /* ── Fusions et suppressions de comptes ─────────────────────────────────── */

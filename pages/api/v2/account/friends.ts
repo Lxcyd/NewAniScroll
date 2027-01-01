@@ -2,13 +2,9 @@ import type { NextApiRequest, NextApiResponse } from "next";
 import { getSessionUser, requireUser } from "@/lib/auth/session";
 import { checkThrottle, memoryThrottle } from "@/lib/auth/throttle";
 import { getCachedAnimeMany } from "@/lib/db/anime";
-import { readBackdrops } from "@/lib/db/tmdbImagesCache";
 import { readEpisodeStills } from "@/lib/db/tmdbStillsCache";
-import { waitUntil } from "@/lib/http/waitUntil";
-import { getTmdbAnimeImages } from "@/lib/tmdb/animeImages";
 import {
   act,
-  amisAiment,
   amisOntVu,
   amisRegardent,
   cleanFav,
@@ -31,7 +27,7 @@ import {
  * GET ?with=<tag>    → où j'en suis avec ce profil (bouton du profil)
  * GET ?q=<texte>     → chercher quelqu'un à ajouter
  * GET ?tastes=1      → mes amis avec leurs goûts (widget Affinité)
- * GET ?watching=1    → le dernier épisode de chaque ami, et les animes qu'ils aiment (accueil)
+ * GET ?watching=1    → les derniers épisodes vus par mes amis (accueil)
  * GET ?seen=1        → où en est chaque ami, anime par anime (fiche d'un anime)
  * POST {action, tag} → request | accept | remove | block | unblock
  * PUT  {taste, fav}  → ranger mes goûts et mes favoris (envoyé par mon profil)
@@ -88,23 +84,16 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
     if (req.query.watching) {
       if (!memoryThrottle(`friend-watching:${me.id}`, 20, 600_000).ok) return res.status(429).json({ error: "throttled" });
-      const [amis, aimes] = await Promise.all([amisRegardent(me.id), amisAiment(me.id).catch(() => [])]);
+      const amis = await amisRegardent(me.id);
       /* Titres, images et contenu adulte viennent de la fiche en cache ; sans elle, de l'historique. */
-      const [fiches, images, fonds] = await Promise.all([
-        getCachedAnimeMany([...new Set([...amis, ...aimes].map((a) => a.id))]).catch(() => new Map()),
+      const [fiches, images] = await Promise.all([
+        getCachedAnimeMany([...new Set(amis.map((a) => a.id))]).catch(() => new Map()),
         readEpisodeStills(amis),
-        readBackdrops(aimes.map((a) => a.id)),
       ]);
-      /* Un fond jamais cherché l'est après la réponse, quelques-uns à la fois : il sera là à la visite suivante. */
-      waitUntil(Promise.all(aimes.filter((a) => !fonds.has(a.id)).slice(0, 6).map((a) => getTmdbAnimeImages(a.id))));
       return res.status(200).json({
         amis: amis.flatMap(({ titre, cover, ...a }) => {
           const m = carte(fiches.get(a.id)?.data);
           return m ? [{ ...a, ...m, title: m.title ?? { romaji: titre }, cover: m.cover ?? cover, image: images.get(`${a.id}:${a.ep}`) ?? null }] : [];
-        }),
-        aimes: aimes.flatMap((a) => {
-          const m = carte(fiches.get(a.id)?.data);
-          return m?.title ? [{ ...a, ...m, image: fonds.get(a.id)?.replace("/t/p/w1280/", "/t/p/w780/") ?? null }] : [];
         }),
       });
     }

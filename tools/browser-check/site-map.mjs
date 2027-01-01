@@ -76,6 +76,7 @@ export const PANNEAUX = [
   ["Signaler un problème", "components/shared/ReportModal.tsx", "menu, lecteur"],
   ["Notice empilée", "components/shared/NoticeStack.tsx", "automatique"],
   ["Badge débloqué", "components/shared/AchievementToast.tsx", "automatique"],
+  ["Confettis du nouvel an", "components/shared/NouvelAn.tsx", "première visite, du 1er au 7 janvier"],
   ["Noter", "components/shared/RateModal.tsx", "fin d'un anime"],
   ["Éditeur de liste", "components/shared/listEditor.tsx", "fiche, cartes, profil"],
   ["Confirmation dangereuse", "components/shared/DangerConfirmModal.tsx", "réglages"],
