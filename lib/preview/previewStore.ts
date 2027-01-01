@@ -27,7 +27,7 @@ export type PreviewData = {
   bannerImage: string | null;
   /** v3 : le premier logo-titre de la fiche (`first` = l'URL que le Hero peint). */
   titleImage?: { url: string; kind: "clearart" | "logo"; first: string } | null;
-  /** Le logo du titre, jamais un « clearart » (bannieres « En cours » ; absent d'une reponse gardee au bord avant lui). */
+  /** Le logo du titre, jamais un « clearart » (v4, bannieres « En cours »). */
   logo?: string | null;
   description: string | null;
   format: string | null;
@@ -42,8 +42,6 @@ export type PreviewData = {
   genres: string[];
   studios: string[];
   ratingRank: number | null;
-  /** `airingAt` et les trois champs qui suivent (01/01/2027) manquent a une reponse gardee au bord
-      avant eux : vingt-quatre heures, pas de `v` a changer pour si peu. */
   nextAiringEpisode: { episode: number | null; timeUntilAiring: number | null; airingAt?: number | null } | null;
   startDate?: PreviewDate | null;
   endDate?: PreviewDate | null;
@@ -150,8 +148,9 @@ function chargePreview(id: number): Promise<PreviewData | null> {
       // serves the old shape to every warm id until that day is up — the card
       // renders a build's worth of missing numbers and looks broken. Bump when
       // fields are added; v2 = favourites, genres, studios, ratingRank ;
-      // v3 = coverImage.extraLarge, titleImage (fiche en pop-up, 04/12/2026).
-      const res = await fetch(`/api/v2/preview/${id}?v=3`);
+      // v3 = coverImage.extraLarge, titleImage (fiche en pop-up, 04/12/2026) ;
+      // v4 = logo, airingAt, startDate, endDate, idMal (01/01/2027).
+      const res = await fetch(`/api/v2/preview/${id}?v=4`);
       if (!res.ok) {
         // 404 is a real answer (cache it); a 5xx is not — leave the slot empty
         // so the next hover retries instead of showing an empty card forever.
