@@ -67,6 +67,7 @@ variante, on l'ajoute au composant.
   liste. Jamais transparente (25/12/2026, Luc : « plein de scroll bars ont disparu »). L'épaisse, elle, apparaît au
   défilement ou sous la souris.
 - **La fiche d'un animé a l'épaisse**, en pop-up comme en pleine page.
+- **Les pages « Playlists », une playlist ouverte et « Les sorties » ont l'épaisse**, au doigt aussi (Luc, 01/01/2027), comme le profil.
 - **Épaisse** (6 px, 8 au survol) : `<PageScrollbar />` pour une page entière, `<BarreListe />` pour un panneau de
   droite (posée juste après ce qui défile, qui porte `scrollbar-hide`).
 - **Fine** (4 px, 6 au survol) pour un menu, une liste : **rien à écrire**, elle est d'office.

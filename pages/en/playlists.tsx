@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { ChevronDownIcon, ClockIcon, GlobeAltIcon, HeartIcon, MagnifyingGlassIcon, PaintBrushIcon, SparklesIcon, TagIcon, TvIcon } from "@heroicons/react/24/outline";
 import { Navbar } from "@/components/shared/NavBar";
 import Footer from "@/components/shared/footer";
+import PageScrollbar from "@/components/shared/PageScrollbar";
 import BoutonDensite, { useDensite, type Densite } from "@/components/shared/Densite";
 import { ColonneSommaire, PucesSommaire, useSommaire } from "@/components/shared/Sommaire";
 import ChampRecherche from "@/components/shared/ChampRecherche";
@@ -187,6 +188,7 @@ export default function Playlists() {
         <title>{`${t("playlists.titre")} • AniScroll`}</title>
       </Head>
       <Navbar />
+      <PageScrollbar touch />
       <main ref={page} className="as-pl-toutes" data-densite={densite} data-ranges={ranges || undefined}>
         {/* Ou l'on est, comme dans les parametres (Luc, 01/01/2027) : une colonne a gauche, ou des puces qui collent en haut. */}
         {!trouvees && <ColonneSommaire {...sommaire} className="as-pl-rail" label={t("playlists.titre")} />}

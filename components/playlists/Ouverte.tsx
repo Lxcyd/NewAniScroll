@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { ChevronDownIcon } from "@heroicons/react/24/outline";
 import { Navbar } from "@/components/shared/NavBar";
 import Footer from "@/components/shared/footer";
+import PageScrollbar from "@/components/shared/PageScrollbar";
 import { Affiche } from "@/components/home/Cartes";
 import { deFamille, image, langue, type AnimePlaylist, type Playlist } from "@/lib/playlists";
 import { enVol, ferme, pose, quitte } from "@/lib/playlists/envol";
@@ -150,6 +151,7 @@ export default function Ouverte({ p, animes }: { p: Playlist; animes: AnimePlayl
         <meta property="og:image" content={`https://aniscroll.com${image(p.cle, "g")}`} />
       </Head>
       <Navbar />
+      <PageScrollbar touch />
       <main className="as-bleed as-pl" data-etat={etat}>
         {/* La croix du site, a la place de celle d'une fiche (docs/COMPOSANTS.md). */}
         <div className="as-fiche-chrome pointer-events-none fixed right-6 z-[60] lg:right-10" style={{ top: "calc(var(--as-nav-h) + 20px)" }}>

@@ -8,6 +8,7 @@ import { Navbar } from "@/components/shared/NavBar";
 import BoutonDensite, { useDensite, type Densite } from "@/components/shared/Densite";
 import ChampRecherche from "@/components/shared/ChampRecherche";
 import Footer from "@/components/shared/footer";
+import PageScrollbar from "@/components/shared/PageScrollbar";
 import Banniere, { useQuand } from "@/components/sorties/Banniere";
 import Mois from "@/components/sorties/Mois";
 import { LES_MOIS } from "@/components/sorties/Roulette";
@@ -154,6 +155,7 @@ export default function Releases({ sorties, ceMois }: { sorties: Sortie[]; ceMoi
         <title>{`${titre} • AniScroll`}</title>
       </Head>
       <Navbar />
+      <PageScrollbar touch />
       <main ref={page} className="as-so-page" data-densite={choisie || etroit ? densite : undefined}>
         <h1>{titre}</h1>
         <div className="as-so-choix">
