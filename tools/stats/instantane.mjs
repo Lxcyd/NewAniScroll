@@ -21,6 +21,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { horaires, manque } from "./horaires.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 for (const f of [".env", ".env.local"]) {
@@ -500,6 +501,24 @@ section("moderation", "jour", async () => {
 /* L'ALERTE DES 10 M DE LIGNES (28/12/2026). Elle vivait dans usage-monitor, retire
    le 08/12 : les chiffres arrivaient ici sans que rien ne previenne. Un ticket par
    base, ferme quand la journee redevient normale. Il faut `issues: write`. */
+/** Une base au-dessus du seuil : ses 7 derniers jours et ses requetes les plus lues, dans le
+    journal. Le ticket #70 est reste ouvert 4 jours sans dire qui lisait. */
+async function detailTurso(t) {
+  const { TURSO_DAY_FLAG } = await import("../usage-monitor/lib/turso.mjs");
+  const { databaseUsage, topQueries } = await import("../turso/lib.mjs");
+  const iso = (n) => `${new Date(maintenant - n * J * 1000).toISOString().slice(0, 10)}T00:00:00Z`;
+  for (const d of Object.values(t.perDb)) {
+    console.log(`turso ${d.name} : ${d.error ?? `${(d.rowsRead / 1e6).toFixed(1)} M lues le ${t.day}`}`);
+    if (!(d.rowsRead >= TURSO_DAY_FLAG)) continue;
+    for (let n = 7; n >= 1; n--) {
+      const u = await peutManquer(databaseUsage(t.org, d.name, iso(n), iso(n - 1)), null);
+      if (u) console.log(`  ${iso(n).slice(0, 10)} : ${(u.rowsRead / 1e6).toFixed(1)} M lues, ${(u.rowsWritten / 1e6).toFixed(2)} M ecrites`);
+    }
+    const top = await topQueries(t.org, d.name).catch((e) => (console.warn(`  requetes : ${e.message}`), []));
+    for (const q of top.slice(0, 15)) console.log(`  ${(q.rowsRead / 1e6).toFixed(2)} M  ${String(q.sql).replace(/\s+/g, " ").slice(0, 220)}`);
+  }
+}
+
 async function alerteTurso(t) {
   const depot = process.env.GITHUB_REPOSITORY, jeton = process.env.GITHUB_TOKEN;
   if (!depot || !jeton) return;
@@ -531,6 +550,7 @@ section("infra", "jour", async () => {
   if (process.env.TURSO_API_TOKEN) {
     const { collectTurso } = await import("../usage-monitor/lib/turso.mjs");
     const t = await peutManquer(collectTurso(), null);
+    if (t) await detailTurso(t).catch((e) => console.warn(`detail Turso : ${e.message}`));
     if (t) await alerteTurso(t).catch((e) => console.warn(`alerte Turso : ${e.message}`));
     if (t) out.turso = { lus: t.quota.rowsRead, plafond: t.quota.rowsReadLimit, ecrits: t.quota.rowsWritten ?? null, stockage: t.quota.storageBytes ?? null, finPeriode: t.quota.periodEnd, pct: t.usedPct, projection: t.projectedPct, hier: Object.fromEntries(Object.entries(t.perDb).map(([k, d]) => [k, d.rowsRead ?? null])) };
   }
@@ -548,6 +568,30 @@ section("infra", "jour", async () => {
   return { resume: { tursoPct: out.turso?.pct ?? null, upstashProjection: out.upstash?.projection ?? null }, ...out };
 });
 
+/* Une tache de l'horloger qui n'est pas partie : un ticket (donc un mail), ferme a son retour. */
+async function alerteRetards(liste) {
+  const depot = process.env.GITHUB_REPOSITORY, jeton = process.env.GITHUB_TOKEN;
+  if (!depot || !jeton || SEC) return;
+  const gh = async (chemin, method = "GET", body) => {
+    const r = await fetch(`https://api.github.com/repos/${depot}${chemin}`, {
+      method, headers: { Authorization: `Bearer ${jeton}`, Accept: "application/vnd.github+json" }, body: body && JSON.stringify(body),
+    });
+    if (!r.ok) throw new Error(`GitHub ${method} ${chemin} : ${r.status}`);
+    return r.json();
+  };
+  const ouverts = await gh("/issues?state=open&labels=horloger&per_page=100");
+  for (const wf of liste.filter((x) => x.planifie)) {
+    const title = `Tache ${wf.fichier} : elle ne part plus`;
+    const i = ouverts.find((x) => x.title === title);
+    if (wf.enRetard && !i) {
+      await gh("/issues", "POST", { title, labels: ["horloger"], body: `@${depot.split("/")[0]}\n\nDernier passage : ${wf.dernier?.quand ?? "aucun"}. L'horloger (Worker aniscroll-veille) devait la relancer depuis.\n\nA regarder : \`npx wrangler tail\` dans worker-veille/ (« dispatch refuse »), ou une tache desactivee sur GitHub.` });
+    } else if (!wf.enRetard && i) {
+      await gh(`/issues/${i.number}/comments`, "POST", { body: `Repartie : ${wf.dernier?.quand}.` });
+      await gh(`/issues/${i.number}`, "PATCH", { state: "closed" });
+    }
+  }
+}
+
 section("automatisations", "jour", async () => {
   const repo = process.env.GITHUB_REPOSITORY || "Lxcyd/NewAniScroll";
   const H = { Accept: "application/vnd.github+json", ...(process.env.GITHUB_TOKEN ? { Authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {}) };
@@ -563,10 +607,16 @@ section("automatisations", "jour", async () => {
     duree: x.updated_at && x.run_started_at ? Math.round((Date.parse(x.updated_at) - Date.parse(x.run_started_at)) / 1000) : null,
   });
   const liste = [];
+  const plan = horaires(maintenant);
   for (const wf of w.workflows || []) {
     // Les workflows de CI (push / pull request) gardent leurs passages ; les autres, tous.
     const r = await gh(`/actions/workflows/${wf.id}/runs?per_page=20&exclude_pull_requests=true`);
     const runs = (r.workflow_runs || []).map(passage);
+    /* Les taches de l'horloger : leurs creneaux sont connus (worker-veille, `dues`). Depuis le
+       16/12/2026 elles partent en workflow_dispatch, que le calcul ci-dessous ne compte pas :
+       une tache arretee passait pour « a la demande ». Il ne sert plus qu'aux `schedule`. */
+    const fichier = wf.path.split("/").pop();
+    const prevu = plan.get(fichier) || null;
     /* Le rythme attendu : l'ecart median entre deux passages PROGRAMMES. Un
        workflow programme dont le dernier passage date de plus de deux ecarts
        (et d'au moins 3 h de plus) ne tourne plus — panne silencieuse.
@@ -579,8 +629,9 @@ section("automatisations", "jour", async () => {
     const seuil = rythme && Math.max(2 * rythme, rythme + 3 * 3600, ecarts[ecarts.length - 1] + 3 * 3600);
     const age = runs[0] ? (maintenant - Date.parse(runs[0].quand)) / 1000 : null;
     liste.push({
-      nom: wf.name, fichier: wf.path.split("/").pop(), actif: wf.state === "active", etatWorkflow: wf.state,
-      rythme, enRetard: !!(wf.state === "active" && rythme && age != null && age > seuil),
+      nom: wf.name, fichier, planifie: !!prevu, actif: wf.state === "active", etatWorkflow: wf.state,
+      rythme: prevu?.rythme ?? rythme,
+      enRetard: prevu ? manque(prevu, r.workflow_runs || [], maintenant) : !!(wf.state === "active" && rythme && age != null && age > seuil),
       dernier: runs[0] || null, passages: runs,
     });
   }
@@ -596,6 +647,7 @@ section("automatisations", "jour", async () => {
     e.jobsTotal = (jobs.jobs || []).length;
   }
   liste.sort((a, b) => String(b.dernier?.quand || "").localeCompare(String(a.dernier?.quand || "")));
+  await alerteRetards(liste).catch((e) => console.warn(`alerte horloger : ${e.message}`));
   const enEchec = liste.filter((x) => x.actif && x.dernier?.etat === "failure").length;
   return { resume: { automatisationsEnEchec: enEchec, echecs7j: echecs.length }, workflows: liste, echecs };
 });

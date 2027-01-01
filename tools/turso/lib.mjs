@@ -90,6 +90,12 @@ export async function databaseUsage(org, name, from, to) {
   return { rowsRead: j.total?.rows_read ?? 0, rowsWritten: j.total?.rows_written ?? 0 };
 }
 
+/** Les requêtes les plus lues d'une base, telles que Turso les compte. */
+export async function topQueries(org, name) {
+  const j = await api(`/organizations/${org}/databases/${name}/stats`);
+  return (j.top_queries ?? []).map((q) => ({ sql: q.query, rowsRead: q.rows_read ?? 0, rowsWritten: q.rows_written ?? 0 }));
+}
+
 /** La période facturée en cours, le quota du plan et ce qui en est consommé. */
 export async function quota(org) {
   const [sub, plans, usage] = await Promise.all([

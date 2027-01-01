@@ -138,6 +138,8 @@ jobs:
 
       - name: Durees des episodes (tools/sondes/duree.mjs)
         run: node tools/checks/check-durees.mjs
+      - name: Horaires attendus des taches (alarme du panneau)
+        run: node tools/checks/check-horaires.mjs
 
       - name: Une panne ne vide pas la base (tools/sondes/credible.mjs)
         run: node tools/checks/check-credible.mjs
