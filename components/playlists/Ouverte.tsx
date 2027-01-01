@@ -129,10 +129,12 @@ export default function Ouverte({ p, animes, rangs }: { p: Playlist; animes: Ani
   useEffect(() => {
     const co = (navigator as any).connection;
     if (etat === "vol" || saveData() || co?.type === "cellular" || /3g/.test(co?.effectiveType ?? "")) return;
+    // Au doigt, le premier seulement : une affiche nette pese 220 Ko, et c'est peut-etre un forfait.
+    const au = matchMedia("(pointer: coarse)").matches ? 2 : undefined;
     let t = 0;
     let la = true;
     void whenLoaded().then(() => {
-      if (la) t = window.setTimeout(() => trisDe(p).forEach((k) => avance.current(k)), 1500);
+      if (la) t = window.setTimeout(() => trisDe(p).slice(1, au).forEach((k) => avance.current(k)), 1500);
     });
     return () => {
       la = false;
