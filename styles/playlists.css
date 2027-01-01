@@ -599,10 +599,11 @@ html[data-dock-moyen] body:has(.as-pl-puces) { overflow-x: clip; overflow-y: vis
 .as-ms-une { display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: 10px; min-width: 0; min-height: 440px; padding: 4px; }
 .as-ms-duo { display: flex; align-items: center; gap: 16px; max-width: 100%; }
 .as-ms-rang { flex: none; padding-right: 18px; box-shadow: 3px 0 var(--brand-primary, #e94560); font: 900 84px/0.74 Outfit, sans-serif; letter-spacing: -0.05em; color: #fff; }
-.as-ms-titre { display: flex; align-items: center; min-width: 0; height: 70px; font: 700 28px/1.1 Outfit, sans-serif; color: #fff; text-shadow: 0 2px 14px #000c; }
+.as-ms-titre { display: flex; align-items: center; min-width: 0; height: 70px; font: 700 28px/1.1 Outfit, sans-serif; color: #fff; text-shadow: 0 1px 3px #0009; }
 .as-ms-titre span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.as-ms-titre img { width: auto; max-width: min(250px, 100%); height: 100%; object-fit: contain; object-position: 0 50%; filter: drop-shadow(0 2px 14px #000c); }
-.as-ms .as-resume { text-shadow: 0 1px 3px #0c0d10, 0 0 12px #0c0d10, 0 0 24px #0c0d10; min-height: 2.9em; -webkit-line-clamp: 2; }
+.as-ms-titre img { width: auto; max-width: min(250px, 100%); height: 100%; object-fit: contain; object-position: 0 50%; filter: drop-shadow(0 1px 3px #0009); }
+/* Ombre courte seulement : un halo large est coupe net par `overflow: hidden` et fait un rectangle sombre sur une image claire (Luc, 02/01/2027). */
+.as-ms .as-resume { margin-inline: -6px; padding-inline: 6px; color: #fff; text-shadow: 0 1px 2px #0c0d10e6, 0 0 5px #0c0d10a6; min-height: 2.9em; -webkit-line-clamp: 2; }
 .as-ms .as-boutons { margin-top: 0; }
 .as-ms .as-bouton { padding-inline: 14px; }
 .as-ms-liste { display: grid; grid-auto-rows: minmax(0, 1fr); gap: 6px; }
