@@ -14,10 +14,11 @@ import { execSync, spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import http from "node:http";
 import { pathToFileURL } from "node:url";
+import { BASE, estAnizone } from "../../../lib/anizone/core.mjs";
 
 const { chromium } = await import(process.env.PLAYWRIGHT_CORE ? pathToFileURL(process.env.PLAYWRIGHT_CORE).href : "playwright-core");
 const PROXY = process.env.ANIZONE_PROXY || "socks5://127.0.0.1:9050";
-const HOTES = /(^|\.)anizone\.to$|(^|\.)[a-z0-9]+-cdn\.xyz$/i;
+const HOTES = { test: (h) => estAnizone(h) || /(^|\.)[a-z0-9]+-cdn\.xyz$/i.test(h) };
 const PLAFOND = Number(process.env.OPED_RELAIS_GO || 15) * 1e9;
 const ESSAIS = 4; // sorties Tor essayees de suite avant de renoncer
 const RENOUVEAUX = 8; // changements de sortie par passage
@@ -36,7 +37,7 @@ async function chrome() {
   const profil = mkdtempSync("/tmp/az-relais-");
   const proc = spawn(process.env.CHROME_PATH || "/usr/bin/google-chrome", [
     `--remote-debugging-port=${p}`, `--user-data-dir=${profil}`, "--no-first-run", "--no-default-browser-check",
-    "--no-sandbox", "--disable-dev-shm-usage", "--window-size=1366,768", `--proxy-server=${PROXY}`, "https://anizone.to/anime",
+    "--no-sandbox", "--disable-dev-shm-usage", "--window-size=1366,768", `--proxy-server=${PROXY}`, `${BASE}/anime`,
   ], { stdio: "ignore" });
   const fin = async () => {
     proc.kill();
@@ -57,7 +58,7 @@ async function chrome() {
 }
 
 /** Le vrai code d'une reponse que la page n'a pas le droit de lire. Leur CDN n'autorise
- *  anizone.to que sur ses 200 : un 404 y est un « Failed to fetch », comme un refus. Le
+ *  leur site que sur ses 200 : un 404 y est un « Failed to fetch », comme un refus. Le
  *  29/12/2026, une video effacee (59088 ep 3) a ainsi use les 8 sorties d'une machine. */
 async function codes(page) {
   const ids = new Map(), vus = new Map();

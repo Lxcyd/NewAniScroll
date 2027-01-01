@@ -23,10 +23,11 @@ import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { BASE, estAnizone } from "../../lib/anizone/core.mjs";
 
 /* anizone a PLUSIEURS CDN : seiryuu.vid-cdn.xyz, suzaku.xin-cdn.xyz (vu le
    25/11, un passage entier arrete faute de le connaitre)… d'ou `*-cdn.xyz`. */
-const HOTES = /(^|\.)anizone\.to$|(^|\.)[a-z0-9]+-cdn\.xyz$/i;
+const HOTES = { test: (h) => estAnizone(h) || /(^|\.)[a-z0-9]+-cdn\.xyz$/i.test(h) };
 const natif = globalThis.fetch.bind(globalThis);
 
 const CHROME_UA =
@@ -66,7 +67,7 @@ export async function decris(r) {
 }
 
 async function sonde(f) {
-  const r = await f("https://anizone.to/anime", { signal: AbortSignal.timeout(25_000) });
+  const r = await f(`${BASE}/anime`, { signal: AbortSignal.timeout(25_000) });
   const ok = r.ok && /data-csrf=/.test(await r.clone().text());
   return { ok, detail: await decris(r) };
 }
@@ -75,7 +76,7 @@ async function sonde(f) {
 
 function direct(url, init = {}) {
   if (!HOTES.test(hoteDe(url))) return natif(url, init);
-  const page = /anizone\.to$/i.test(hoteDe(url)) && (init.method || "GET") === "GET";
+  const page = estAnizone(hoteDe(url)) && (init.method || "GET") === "GET";
   const base = page
     ? NAVIGATION
     : {
@@ -88,8 +89,8 @@ function direct(url, init = {}) {
         "Sec-Fetch-Dest": "empty",
         "Sec-Fetch-Mode": "cors",
         "Sec-Fetch-Site": /-cdn\.xyz$/i.test(hoteDe(url)) ? "cross-site" : "same-origin",
-        Origin: "https://anizone.to",
-        Referer: "https://anizone.to/",
+        Origin: BASE,
+        Referer: `${BASE}/`,
       };
   // Les en-tetes de core.mjs (Cookie, X-Livewire, Content-Type…) l'emportent,
   // sauf son User-Agent, remplace par celui du navigateur imite.
@@ -214,7 +215,7 @@ async function chromeALaMain(log) {
     ...(process.env.ANIZONE_PROXY ? [`--proxy-server=${process.env.ANIZONE_PROXY}`] : []),
     ...(process.env.ANIZONE_NO_SANDBOX ? ["--no-sandbox"] : []),
     ...(process.platform === "linux" && !process.env.DISPLAY ? ["--headless=new"] : []),
-    "https://anizone.to/anime",
+    `${BASE}/anime`,
   ];
   const proc = spawn(exe, args, { stdio: "ignore" });
   const tuer = async () => {
@@ -254,7 +255,7 @@ async function chromeALaMain(log) {
   const ctx = b.contexts()[0];
   const page = ctx.pages().find((p) => /anizone/.test(p.url())) || ctx.pages()[0];
   const ua = await page.evaluate(() => navigator.userAgent);
-  const cookies = (await ctx.cookies("https://anizone.to")).map((c) => `${c.name}=${c.value}`).join("; ");
+  const cookies = (await ctx.cookies(BASE)).map((c) => `${c.name}=${c.value}`).join("; ");
 
   const viaPage = async (url, init = {}) => {
     if (!HOTES.test(hoteDe(url))) return natif(url, init);
@@ -280,7 +281,7 @@ async function chromeALaMain(log) {
      passe toujours par la page. */
   const viaCookie = (url, init = {}) => {
     const hote = hoteDe(url);
-    if (!/(^|\.)anizone\.to$/i.test(hote)) return HOTES.test(hote) ? viaPage(url, init) : natif(url, init);
+    if (!estAnizone(hote)) return HOTES.test(hote) ? viaPage(url, init) : natif(url, init);
     const h = { ...(init.headers || {}) };
     const deja = h.Cookie ? `${h.Cookie}; ` : "";
     return direct(url, { ...init, headers: { ...h, Cookie: deja + cookies, "User-Agent": ua } });

@@ -191,7 +191,7 @@ class _HTTPStatus(Exception):
 
 # GitHub seulement : AniZone lu par un vrai Chrome (fetch/anizone_relais.mjs).
 _RELAIS = os.environ.get("OPED_ANIZONE_RELAIS", "")
-_ANIZONE = re.compile(r"(^|\.)(anizone\.to|[a-z0-9]+-cdn\.xyz)$")
+_ANIZONE = re.compile(r"(^|\.)(anizone\.[a-z]+|[a-z0-9]+-cdn\.xyz)$")
 RELAIS_TIMEOUT_S = 180.0  # un changement de sortie Tor prend une minute
 
 
