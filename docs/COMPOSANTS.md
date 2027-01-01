@@ -92,7 +92,7 @@ variante, on l'ajoute au composant.
 - `InfosAffiche` est **le seul à les dessiner**. Pastille ou « Nouveau » en haut à gauche ; note en haut à droite ; date ou nombre d'épisodes en bas à gauche, VF en bas à droite.
 - Ce que la rangée pose déjà (étiquette, bouton, ruban) garde sa place : les infos se décalent (affiches.css). Ce qu'elle dit déjà ne se répète pas (`sans`).
 - Il se pose **après** ce qui est déjà sur l'image. La carte passe ce qu'elle sait ; le reste vient de l'aperçu, demandé seulement si une info allumée en manque.
-- Images larges (épisodes) : pastille et note seulement. Programme, 50 px : la pastille seule. Bandes du profil : ta note remplace la note générale.
+- **Une carte qui est un épisode n'en porte aucune** (Luc, 01/01/2027) : « Vu récemment », « Tes amis regardent », les derniers épisodes sortis. Programme, 50 px : la pastille seule. Bandes du profil : ta note remplace la note générale.
 
 ## Pastille de diffusion
 
@@ -173,10 +173,12 @@ variante, on l'ajoute au composant.
   habituel. Un défilement (molette, pavé tactile, carrousel) n'ouvre jamais rien, même s'il s'arrête sur une affiche.
 - **Après un défilement, il faut rebouger la souris** de plus de 6 px (`REPRISE_PX`), même sur la même affiche.
 
-## Affiche en grand (au doigt)
+## Affiche en grand
 
 - [AfficheEnGrand](../components/mobile/AfficheEnGrand.tsx) : grandit depuis sa place et y retourne, coins arrondis tout du long. Plusieurs images à parcourir : [ImageViewer](../components/mobile/ImageViewer.tsx).
 - Garder le composant monté et piloter `open`, sinon il ne joue pas sa sortie.
+- Sur PC : [AfficheEnGrandPC](../components/anime/v2/AfficheEnGrandPC.tsx), au clic sur l'affiche de la page d'un anime (Luc, 01/01/2027) :
+  au milieu, flou et sombre autour, la croix du site en haut à droite. Un clic n'importe où ou Échap ferme.
 
 ## Panneau de droite
 

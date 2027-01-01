@@ -63,14 +63,6 @@ html[data-tire-barre] .as-diffusion::after { animation-play-state: paused; }
 /* CE QUE LA RANGEE A DEJA POSE GARDE SA PLACE. */
 .as-etiquette ~ .as-infos > .as-infos-bas { bottom: 36px; }
 .as-point ~ .as-infos > .as-infos-hd { right: 32px; }
-/* Une image large est celle d'un episode : etiquette ou lecture en bas a gauche. */
-.as-large .as-infos-bas { display: none; }
-/* « Vu recemment » : les boutons du survol prennent le coin de la note. */
-.as-infos-hd { transition: opacity 0.15s; }
-:is(.group\/item:hover, .group\/item:focus-within) .as-infos-hd { opacity: 0; }
-/* Le ruban « Episode 5 » des nouveaux episodes. */
-.as-ep-tag ~ .as-infos { z-index: 40; }
-.as-ep-tag ~ .as-infos > .as-infos-hd { top: 40px; }
 /* Le titre ecrit dans la vignette du haut de l'accueil. */
 .as-vignette .as-infos-bas { bottom: 32px; }
 /* Le bouton de lecture des recommandations. */

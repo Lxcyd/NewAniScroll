@@ -9,13 +9,9 @@ import MobileNav from "@/components/shared/MobileNav";
 import { truncateImgUrl } from "@/lib/utils/imageUtils";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
 import { animeHref, useClickTarget } from "@/lib/prefs/clickTarget";
-import InfosAffiche from "@/components/shared/InfosAffiche";
 import { previewAnchor } from "@/lib/preview/anchor";
 import { useTranslation } from "react-i18next";
 import { useInfiniteScroll } from "@/lib/hooks/useInfiniteScroll";
-
-const EN_COURS = { status: "RELEASING" };
-
 
 /* No getServerSideProps: this page renders the same markup for everybody. It
    used to call getServerSession purely to hand a `sessions` prop to
@@ -112,7 +108,6 @@ export default function Recent() {
                     {i?.episodeNumber || i?.currentEpisode}
                   </span>
                 </p>
-                <InfosAffiche id={i.id} a={EN_COURS} />
               </Link>
               <Link
                 href={animeHref(i.id, clickTarget)}

@@ -62,7 +62,7 @@ function Carte({ a, sous, sur, sans, pied, titre = true, href, className = "", s
             />
           )}
           {sur}
-          <InfosAffiche id={a.id} a={a} sans={sans} />
+          {!large && <InfosAffiche id={a.id} a={a} sans={sans} />}
         </span>
         {titre && <b>{nom}</b>}
         {sous && <small>{sous}</small>}
@@ -74,7 +74,7 @@ function Carte({ a, sous, sur, sans, pied, titre = true, href, className = "", s
 
 /** L'affiche en hauteur, titre dessous (docs/COMPOSANTS.md). */
 export const Affiche = (p: Props) => <Carte {...p} />;
-/** La meme en image large. */
+/** La meme en image large : un episode, donc sans les infos d'affiche (Luc, 01/01/2027). */
 export const Large = (p: Props) => <Carte {...p} large />;
 
 /** Le titre dans la langue choisie. */

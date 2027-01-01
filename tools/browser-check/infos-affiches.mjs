@@ -61,7 +61,7 @@ const CHOC = `(() => { const mal = []; for (const c of document.querySelectorAll
 const chocs = async (nom) => { const c = await ev(CHOC); dit(`${nom} : rien ne se chevauche`, c === "", c); };
 await chocs("accueil");
 for (const s of ["moment"]) { await ev(`document.querySelector('[data-rangee="${s}"], #${s}')?.scrollIntoView({ block: "center" })`); await dors(700); await photo("accueil-" + s); }
-for (const [nom, p] of [["tendances", "/en/anime/trending"], ["recents", "/en/anime/recent"], ["recherche", "/en/search/anime"], ["playlist", "/en/playlist/action"], ["programme", "/en/schedule"], ["fiche", "/en/anime/154587"]]) {
+for (const [nom, p] of [["tendances", "/en/anime/trending"], ["recherche", "/en/search/anime"], ["playlist", "/en/playlist/action"], ["programme", "/en/schedule"], ["fiche", "/en/anime/154587"]]) {
   await va(p, nom === "programme" ? ".as-programme-pastille" : ".as-infos"); if (nom === "fiche") { await ev(`document.querySelector(".as-infos").scrollIntoView({ block: "center" })`); } await dors(2500); await photo(nom); await chocs(nom);
 }
 // Apercu au survol eteint : les infos restent.

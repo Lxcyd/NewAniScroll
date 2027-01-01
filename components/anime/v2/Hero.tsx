@@ -1,7 +1,7 @@
 import { dureeSaison, partieDe, totalAffiche } from "@/lib/anilist/saisonsFusionnees";
 import { useWatchCta } from "@/lib/anime/useWatchCta";
 import { logoEntranceDelay, logoEntranceStyle, logoLeft, MM_FADE_UP_CSS } from "@/lib/images/logoShown";
-import { CSSProperties, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { CSSProperties, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/router";
 import { AniListInfoTypes } from "@/lib/types/info/AnilistInfoTypes";
 import {
@@ -24,6 +24,7 @@ import { useFanartSrc, fanartSrcNow, onFanartError } from "@/lib/images/fanartFa
 import { useNavBackdrop } from "@/lib/color/navContrast";
 import CalqueBarre from "@/components/anime/v2/CalqueBarre";
 import AmisFiche from "./AmisFiche";
+import AfficheEnGrandPC from "./AfficheEnGrandPC";
 import QueueButton from "./QueueButton";
 import { heroBannerSrcSet } from "@/lib/images/heroBannerSrc";
 import { HERO_BANNER_H, HERO_FLOW_H, heroFade } from "@/lib/images/heroFade";
@@ -74,6 +75,9 @@ export default function Hero({
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const title = pickTitle(info.title, titlePref);
+  const cover = info.coverImage?.extraLarge || info.coverImage?.large || "";
+  const [enGrand, setEnGrand] = useState(false);
+  const fermeAffiche = useCallback(() => setEnGrand(false), []);
 
   const studios = (info.studios?.edges || []).filter((e) => e.isMain);
   const producers = (info.studios?.edges || []).filter((e) => !e.isMain);
@@ -417,12 +421,19 @@ export default function Hero({
         <div style={hStyles.grid} className="anime-hero-grid">
           {/* COL 1 — cover + watch button */}
           <div style={hStyles.leftCol}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={info.coverImage?.extraLarge || info.coverImage?.large || ""}
-              alt={title}
-              style={hStyles.cover}
-            />
+            {/* Un clic la montre en grand (01/01/2027, Luc) : AfficheEnGrandPC. */}
+            <button
+              type="button"
+              onClick={() => setEnGrand(true)}
+              disabled={!cover}
+              aria-label={title}
+              aria-haspopup="dialog"
+              style={hStyles.coverBtn}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={cover} alt={title} style={hStyles.cover} />
+            </button>
+            <AfficheEnGrandPC open={enGrand} src={cover} alt={title} onClose={fermeAffiche} />
             <a
               href={watchHref}
               onPointerEnter={warmWatch}
@@ -891,6 +902,17 @@ const hStyles: Record<string, CSSProperties> = {
     alignItems: "stretch",
   },
   leftCol: { display: "flex", flexDirection: "column", gap: 14, alignSelf: "flex-start" },
+  coverBtn: {
+    display: "block",
+    width: 240,
+    padding: 0,
+    border: 0,
+    background: "none",
+    borderRadius: 12,
+    cursor: "zoom-in",
+    position: "relative",
+    zIndex: 3,
+  },
   cover: {
     width: 240,
     height: "auto",
