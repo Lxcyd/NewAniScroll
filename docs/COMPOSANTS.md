@@ -302,6 +302,10 @@ variante, on l'ajoute au composant.
 
 - **Jamais de contour blanc, ni au survol ni pour un choix** (Luc, 30/12/2026 : « sur le site, on ne fait jamais ça »). Au survol, l'image
   d'une carte grossit de 4 % dans son cadre et son titre passe au rose ; une tuile de playlist grossit de 3 %. Ce qui est choisi est rose.
+- **Rien ne borde un coin arrondi** (Luc, 01/01/2027 : « un petit bord blanc de 1 pixel ») : le fond d'attente d'une image arrondie passe par
+  `as-clip-bg` ([globals.css](../styles/globals.css)) et `fondClip` ([Cartes](../components/home/Cartes.tsx)), rentré d'un pixel ; jamais un
+  `background` sur la boîte qui découpe l'image, ni de filet blanc posé dessus. **Un voile sombre sur l'image** laisse lui aussi un bord clair s'il
+  est coupé par le même arrondi : arrondir l'image et non la boîte (`.as-reco`, `.as-tuile`), ou réunir image et voile (`opacity: 0.999`, `.as-ms-bande`).
 - **Chaque rangée commence pareil** : titre, une phrase, « Tout voir » (`Tete`). **Sauf les rangées d'affiches du bas** : le titre seul et « Tout voir ».
 - **L'ordre** ([index.tsx](../pages/en/index.tsx)) : Vu récemment, En cours, Pour toi, Playlists, En ce moment, Les meilleurs de la saison, Tes amis regardent,
   Animes populaires, Films populaires, puis trois genres : Action, Romance, Fantastique.

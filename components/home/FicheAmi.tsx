@@ -12,7 +12,7 @@ import { onFanartError, useFanartSrc } from "@/lib/images/fanartFallback";
 import { animeHref, watchHref } from "@/lib/prefs/clickTarget";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
 import { finishedEnough, getProgress } from "@/lib/watch/progress";
-import { couleur, Note, type Anime } from "./Cartes";
+import { couleur, fondClip, Note, type Anime } from "./Cartes";
 import { useApercu } from "./PourToi";
 import { useImages } from "./Rangee";
 
@@ -48,12 +48,12 @@ export default function FicheAmi({ a, moi }: { a: Anime & { fond?: string | null
   const ep = monEpisode(a.id, moi, p?.episodes ?? 0);
   const genres = (p?.genres ?? []).slice(0, 3).map((g) => genreLabel(t, g));
   return (
-    <article className="as-reco as-fiche-ami" style={{ backgroundColor: `color-mix(in srgb, ${p?.coverImage?.color || couleur(a)} 24%, #0c0d10)` }}>
+    <article className="as-reco as-fiche-ami" style={fondClip(`color-mix(in srgb, ${p?.coverImage?.color || couleur(a)} 24%, #0c0d10)`)}>
       {images && fond && (
         // eslint-disable-next-line @next/next/no-img-element
         <img className="as-reco-fond as-crossfade" src={fond} alt="" decoding="async" draggable={false} />
       )}
-      <Link href={animeHref(a.id, "info")} prefetch={false} draggable={false} className="as-reco-affiche" tabIndex={-1} aria-hidden style={{ backgroundColor: couleur(a) }}>
+      <Link href={animeHref(a.id, "info")} prefetch={false} draggable={false} className="as-reco-affiche as-clip-bg" tabIndex={-1} aria-hidden style={fondClip(couleur(a))}>
         {images && affiche && (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={coverUrl(affiche, "card") || ""} srcSet={cardSrcSet(affiche)} alt="" decoding="async" draggable={false} />

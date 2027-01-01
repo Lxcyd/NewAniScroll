@@ -33,6 +33,9 @@ type Props = {
 
 export const couleur = (a: Anime) => a.color || (typeof a.coverImage === "object" && a.coverImage?.color) || "#23252d";
 
+/** La couleur d'attente, sous une image arrondie (`as-clip-bg`) : jamais en `background`, elle depasserait dans les coins. */
+export const fondClip = (c: string) => ({ "--clip-bg": c }) as CSSProperties;
+
 function Carte({ a, sous, sur, pied, titre = true, href, className = "", style, large }: Props & { large?: boolean }) {
   const pref = useTitlePref();
   const cible = useClickTarget();
@@ -42,7 +45,7 @@ function Carte({ a, sous, sur, pied, titre = true, href, className = "", style, 
   return (
     <div className={`${large ? "as-large" : "as-poster"} ${className}`} style={style} {...previewAnchor(a.id)}>
       <Link href={href ?? animeHref(a.id, cible)} title={nom} draggable={false}>
-        <span className="as-carte-image" style={{ backgroundColor: couleur(a) }}>
+        <span className="as-carte-image as-clip-bg" style={fondClip(couleur(a))}>
           {images && (
             // eslint-disable-next-line @next/next/no-img-element
             <img

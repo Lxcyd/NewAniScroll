@@ -11,7 +11,7 @@ import { animeHref, watchHref } from "@/lib/prefs/clickTarget";
 import { pickTitle, useTitlePref } from "@/lib/prefs/titlePref";
 import { fetchPreview, warmImage } from "@/lib/preview/previewStore";
 import { joue } from "@/lib/ui/joue";
-import { couleur, Note, type Anime } from "./Cartes";
+import { couleur, fondClip, Note, type Anime } from "./Cartes";
 import { useApercu } from "./PourToi";
 import { Tete, useImages } from "./Rangee";
 
@@ -188,7 +188,7 @@ export default function MeilleursSaison({ saison: s }: { saison: Saison }) {
                   )}
                 </span>
                 <strong>{i + 1}</strong>
-                <span className="as-ms-affiche" style={{ backgroundColor: couleur(a) }}>
+                <span className="as-ms-affiche as-clip-bg" style={fondClip(couleur(a))}>
                   {images && (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={coverUrl(a.coverImage, "card") || ""} alt="" loading="lazy" decoding="async" draggable={false} />

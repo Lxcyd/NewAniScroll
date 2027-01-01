@@ -11,7 +11,7 @@ import { useTranslatedText } from "@/lib/i18n/useTranslatedText";
 import { animeHref, watchHref } from "@/lib/prefs/clickTarget";
 import { fetchPreview, peekPreview, type PreviewData } from "@/lib/preview/previewStore";
 import Bloc from "./Bloc";
-import { couleur, Note, Titre, type Anime } from "./Cartes";
+import { couleur, fondClip, Note, Titre, type Anime } from "./Cartes";
 import { Defile, useImages, useMaintenant } from "./Rangee";
 
 /** Les infos d'un anime (grande image, resume, episodes), les memes que l'apercu au survol. `actif` : pas avant. */
@@ -39,12 +39,14 @@ function Grande({ x, proche }: { x: Proposition; proche: boolean }) {
   const fond = p && (p.bannerImage || p.coverImage?.extraLarge);
   const affiche = a.coverImage ?? a.cover ?? p?.coverImage;
   return (
-    <article className="as-reco" data-genre={genre} style={{ backgroundColor: `color-mix(in srgb, ${p?.coverImage?.color || couleur(a)} 24%, #0c0d10)` }}>
+    <article className="as-reco" data-genre={genre} style={fondClip(`color-mix(in srgb, ${p?.coverImage?.color || couleur(a)} 24%, #0c0d10)`)}>
       {images && fond && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img className="as-reco-fond as-crossfade" src={fond} alt="" decoding="async" draggable={false} />
+        <span className="as-reco-cadre">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="as-reco-fond as-crossfade" src={fond} alt="" decoding="async" draggable={false} />
+        </span>
       )}
-      <Link href={animeHref(a.id, "info")} prefetch={false} draggable={false} className="as-reco-affiche" tabIndex={-1} aria-hidden style={{ backgroundColor: couleur(a) }}>
+      <Link href={animeHref(a.id, "info")} prefetch={false} draggable={false} className="as-reco-affiche as-clip-bg" tabIndex={-1} aria-hidden style={fondClip(couleur(a))}>
         {images && affiche && (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={coverUrl(affiche, "card") || ""} srcSet={cardSrcSet(affiche)} alt="" decoding="async" loading={proche ? "eager" : "lazy"} draggable={false} />

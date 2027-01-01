@@ -31,10 +31,9 @@
   display: grid;
   place-items: center;
   aspect-ratio: 1.95;
+  min-width: 0;
   border-radius: 12px;
-  overflow: hidden;
   isolation: isolate;
-  background: #1a1c22;
   -webkit-touch-callout: none;
   transition: transform 0.25s ease-out;
 }
@@ -44,8 +43,11 @@
   z-index: -2;
   width: 100%;
   height: 100%;
+  border-radius: inherit;
   object-fit: cover;
 }
+/* Comme `.as-reco` : l'image est arrondie, le voile depasse un peu, de la couleur de la page. */
+.as-tuile::before { border-radius: 9px; }
 .as-tuile::before,
 .as-tuile-voile {
   content: "";
@@ -54,12 +56,14 @@
   z-index: -1;
   background: radial-gradient(75% 80% at 50% 50%, #0c0d10a8, #0c0d1038);
 }
+/* Le fond, rentre d'un pixel (`as-clip-bg`, globals.css) : ni lui ni un filet blanc ne borde l'image (Luc, 01/01/2027). */
 .as-tuile::after {
   content: "";
   position: absolute;
-  inset: 0;
+  inset: 1px;
+  z-index: -3;
   border-radius: inherit;
-  box-shadow: inset 0 0 0 1px #ffffff1a;
+  background: #1a1c22;
 }
 .as-tuile > img[data-titre],
 .as-pl-titre {
@@ -67,8 +71,7 @@
   height: auto;
   filter: drop-shadow(0 2px 8px #000a);
 }
-.as-tuile:focus-visible { outline: none; }
-.as-tuile:focus-visible::after { box-shadow: inset 0 0 0 3px var(--brand-primary, #e94560); }
+.as-tuile:focus-visible { outline: 3px solid var(--brand-primary, #e94560); outline-offset: -3px; }
 /* Jamais de contour blanc au survol (Luc, 30/12/2026). La tuile entiere grossit : son vol (envol.ts) part de la ou elle est. */
 @media (hover: hover) {
   .as-tuile:hover { transform: scale(1.03); }
@@ -344,11 +347,17 @@
 
 /* ── Pour toi : une grande carte a la fois ── */
 .as-bloc { padding: 0 var(--as-bord); }
-.as-reco { position: relative; isolation: isolate; display: grid; grid-template-columns: 110px minmax(0, 1fr); align-content: end; gap: 10px 14px; min-height: 430px; padding: 16px; border-radius: 16px; overflow: hidden; background: #191b21; }
+.as-reco { position: relative; isolation: isolate; display: grid; grid-template-columns: 110px minmax(0, 1fr); align-content: end; gap: 10px 14px; min-height: 430px; padding: 16px; border-radius: 16px; background: none !important; }
+/* Son fond : `as-clip-bg`, ecrit ici car `::before` est deja pris par le degrade. */
+.as-reco::after { content: ""; position: absolute; inset: 1px; z-index: -3; border-radius: inherit; background: var(--clip-bg, #191b21); }
 .as-reco-fond { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; }
-.as-reco::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(0deg, #0c0d10f2 12%, #0c0d10a6 48%, #0c0d1000 78%); }
+/* C'est l'IMAGE qui est arrondie, pas la carte : coupe avec elle, le voile couvrait moins le pixel du bord, qui restait
+   clair (Luc, 01/01/2027). Il depasse donc un peu dans les coins, de la couleur de la page. */
+.as-reco > .as-reco-fond { border-radius: inherit; }
+.as-reco-cadre { position: absolute; inset: 0; z-index: -2; border-radius: inherit; overflow: hidden; }
+.as-reco::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 12px; background: linear-gradient(0deg, #0c0d10f2 12%, #0c0d10a6 48%, #0c0d1000 78%); }
 /* L'affiche a gauche du texte (Luc, 31/12/2026). Au telephone : a gauche du titre seulement, le reste dessous. */
-.as-reco-affiche { align-self: end; aspect-ratio: 230 / 325; border-radius: 10px; overflow: hidden; box-shadow: 0 6px 24px #000a; -webkit-touch-callout: none; }
+.as-reco-affiche { background: none !important; align-self: end; aspect-ratio: 230 / 325; border-radius: 10px; overflow: hidden; box-shadow: 0 6px 24px #000a; -webkit-touch-callout: none; }
 .as-reco-affiche > img { width: 100%; height: 100%; object-fit: cover; }
 .as-reco-texte { display: contents; }
 .as-reco-texte > h3 { grid-column: 2; align-self: center; }
@@ -372,7 +381,7 @@
 }
 @media (min-width: 1024px) {
   .as-fiche-ami.as-reco { grid-template-columns: minmax(0, 1fr); align-self: flex-start; aspect-ratio: 16 / 9; max-height: 400px; gap: 24px; border-radius: 8px; padding: 16px 20px; }
-  .as-fiche-ami.as-reco::before { background: linear-gradient(90deg, #0c0d10f2, #0c0d10d1 45%, #0c0d1059 80%, #0c0d1026); }
+  .as-fiche-ami.as-reco::before { border-radius: 5px; background: linear-gradient(90deg, #0c0d10f2, #0c0d10d1 45%, #0c0d1059 80%, #0c0d1026); }
   .as-reco.as-fiche-ami .as-reco-affiche { display: none; }
   .as-reco.as-fiche-ami .as-reco-texte { grid-template-columns: minmax(0, 1fr); gap: 9px; max-width: 520px; }
   .as-fiche-ami .as-bouton { min-height: 44px; padding-inline: 16px; }
@@ -416,10 +425,12 @@
 .as-ms .as-boutons { margin-top: 0; }
 .as-ms .as-bouton { padding-inline: 14px; }
 .as-ms-liste { display: grid; grid-auto-rows: minmax(0, 1fr); gap: 6px; }
-.as-ms-liste button { position: relative; isolation: isolate; display: grid; grid-template-columns: 38px 38px minmax(0, 1fr) auto; gap: 11px; align-items: center; width: 100%; height: 100%; min-height: 60px; padding: 3px 10px 3px 6px; border-radius: 10px; overflow: hidden; text-align: left; color: #fff; background: #14161b; }
+.as-ms-liste button { position: relative; isolation: isolate; display: grid; grid-template-columns: 38px 38px minmax(0, 1fr) auto; gap: 11px; align-items: center; width: 100%; height: 100%; min-height: 60px; padding: 3px 10px 3px 6px; border-radius: 10px; overflow: hidden; text-align: left; color: #fff; }
+.as-ms-liste button::before { content: ""; position: absolute; inset: 1px; z-index: -3; border-radius: inherit; background: #14161b; }
 .as-ms-liste button::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 2px var(--brand-primary, #e94560); opacity: 0; transition: opacity 0.25s; pointer-events: none; }
 /* L'image sur toute la longueur du rang : assombrie a gauche sous le chiffre et l'affiche, nette a droite. */
-.as-ms-bande { position: absolute; inset: 0; z-index: -2; overflow: hidden; }
+/* `opacity` : image et voile sont reunis AVANT d'etre arrondis, sinon le bord reste clair. */
+.as-ms-bande { position: absolute; inset: 0; z-index: -2; overflow: hidden; opacity: 0.999; }
 .as-ms-bande img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; filter: grayscale(0.85) brightness(0.8); transition: filter 0.4s; }
 .as-ms-bande::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, #0c0d10cc, #0c0d10a6 38%, #0c0d1000 78%); transition: opacity 0.4s; }
 .as-ms-liste strong { font: 900 32px/1 Outfit, sans-serif; letter-spacing: -0.04em; text-align: center; }
