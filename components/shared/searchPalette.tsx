@@ -1,3 +1,4 @@
+import CaseRose from "@/components/shared/CaseRose";
 import { languesDe, motsLangues, type LanguesCourtes } from "@/lib/watch/useLangues";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import Sheet from "@/components/mobile/Sheet";
@@ -332,6 +333,7 @@ export default function SearchPalette() {
                       <div className="as-seg">
                         {(["ANIME", "MANGA"] as const).map((k) => (
                           <button key={k} type="button" aria-pressed={type === k} onClick={() => setType(k)}>
+                            {type === k && <CaseRose />}
                             {k === "ANIME" ? "Anime" : "Manga"}
                           </button>
                         ))}

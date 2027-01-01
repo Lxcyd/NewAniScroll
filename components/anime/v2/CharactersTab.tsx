@@ -1,3 +1,4 @@
+import CaseRose from "@/components/shared/CaseRose";
 import React, { CSSProperties, useEffect, useState } from "react";
 import { AniListInfoTypes } from "@/lib/types/info/AnilistInfoTypes";
 import { useTranslation } from "react-i18next";
@@ -62,6 +63,7 @@ function Choix<T extends string>({ titre, valeur, options, onChange }: {
     <div className="as-seg scrollbar-hide" role="group" aria-label={titre}>
       {options.map(([v, nom]) => (
         <button key={v} type="button" aria-pressed={v === valeur} onClick={() => onChange(v)}>
+          {v === valeur && <CaseRose />}
           {nom}
         </button>
       ))}

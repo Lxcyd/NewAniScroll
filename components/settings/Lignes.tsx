@@ -1,3 +1,4 @@
+import CaseRose from "@/components/shared/CaseRose";
 import TitreAide from "@/components/shared/TitreAide";
 import { createContext, useContext, useId, useState, type ReactNode } from "react";
 import { CaseNombre, Curseur } from "@/components/shared/Curseur";
@@ -84,7 +85,7 @@ export function Groupe({ children, ...bascule }: Parameters<typeof Toggle>[0] & 
 export function Choix<T extends string>({ value, options, onChange, label, disabled }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; label: string; disabled?: boolean }) {
   const bloque = useContext(Bloque) || !!disabled;
   return (
-    <div role="radiogroup" aria-label={label} className="as-choix grid max-w-full auto-cols-fr grid-flow-col gap-1 rounded-lg bg-white/5 p-1 ring-1 ring-white/10">
+    <div role="radiogroup" aria-label={label} className="as-choix isolate grid max-w-full auto-cols-fr grid-flow-col gap-1 rounded-lg bg-white/5 p-1 ring-1 ring-white/10">
       {options.map((o) => (
         <button
           key={o.value}
@@ -93,8 +94,9 @@ export function Choix<T extends string>({ value, options, onChange, label, disab
           aria-checked={o.value === value}
           disabled={bloque}
           onClick={() => onChange(o.value)}
-          className={`whitespace-nowrap rounded-md px-2 py-1.5 text-sm font-medium transition-colors ${o.value === value ? "bg-action text-white" : "text-white/70 hover:bg-white/5 hover:text-white"}`}
+          className={`relative whitespace-nowrap rounded-md px-2 py-1.5 text-sm font-medium transition-colors ${o.value === value ? "text-white" : "text-white/70 hover:bg-white/5 hover:text-white"}`}
         >
+          {o.value === value && <CaseRose />}
           {o.label}
         </button>
       ))}

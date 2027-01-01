@@ -1,3 +1,4 @@
+import CaseRose from "@/components/shared/CaseRose";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 /**
@@ -257,16 +258,17 @@ export default function ColorPicker({
 
   /* Les onglets de format */
   const tabsBlock = (
-      <div className="flex gap-0.5 rounded-lg bg-white/[0.06] p-0.5">
+      <div className="isolate flex gap-0.5 rounded-lg bg-white/[0.06] p-0.5">
         {TABS.map((x) => (
           <button
             key={x}
             type="button"
             onClick={() => setTab(x)}
-            className={`flex-1 rounded-md py-1 font-karla text-[11px] font-bold transition-colors ${
-              tab === x ? "bg-action text-white" : "text-white/45 hover:text-white"
+            className={`relative flex-1 rounded-md py-1 font-karla text-[11px] font-bold transition-colors ${
+              tab === x ? "text-white" : "text-white/45 hover:text-white"
             }`}
           >
+            {tab === x && <CaseRose />}
             {x}
           </button>
         ))}

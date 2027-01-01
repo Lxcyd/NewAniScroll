@@ -1,3 +1,4 @@
+import CaseRose from "@/components/shared/CaseRose";
 import Head from "next/head";
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
@@ -180,6 +181,7 @@ export default function Ouverte({ p, animes }: { p: Playlist; animes: AnimePlayl
           <div className="as-seg scrollbar-hide" role="group" aria-label={t("playlists.trier")}>
             {tris.map((k) => (
               <button key={k} type="button" aria-pressed={(voulu ?? tri) === k} onClick={() => void trie(k)}>
+                {(voulu ?? tri) === k && <CaseRose />}
                 {t(`playlists.tri.${k}`)}
               </button>
             ))}

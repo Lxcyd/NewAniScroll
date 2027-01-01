@@ -1,3 +1,4 @@
+import CaseRose from "@/components/shared/CaseRose";
 import { Fragment } from "react";
 import { Combobox, Transition } from "@headlessui/react";
 import {
@@ -36,6 +37,7 @@ export default function InputSelect({
             <span role="group" className="as-seg">
               {data.map((item) => (
                 <button key={item.value} type="button" aria-pressed={selected.value === item.value} onClick={() => selected.value !== item.value && handleChange(item)}>
+                  {selected.value === item.value && <CaseRose />}
                   {item.name}
                 </button>
               ))}

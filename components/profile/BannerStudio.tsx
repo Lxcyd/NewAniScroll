@@ -1,3 +1,4 @@
+import CaseRose from "@/components/shared/CaseRose";
 import { anisongsUrl } from "@/lib/music/anisongsUrl";
 import { WIDGETS_SAVE_EVENT } from "@/lib/profile/widgetBridge";
 import { Curseur } from "@/components/shared/Curseur";
@@ -4304,19 +4305,20 @@ export default function BannerStudio({
                 title: "",
                 rows: [],
                 node: (
-                  <div className="flex flex-wrap gap-1.5 px-1 pt-1">
+                  <div className="isolate flex flex-wrap gap-1.5 px-1 pt-1">
                     {proposables.map((f) => (
                       <button
                         key={f}
                         type="button"
                         onClick={() => setFacette(f)}
                         aria-pressed={facette === f}
-                        className={`rounded-full px-2.5 py-1 font-karla text-[12px] font-bold transition-colors ${
+                        className={`relative rounded-full px-2.5 py-1 font-karla text-[12px] font-bold transition-colors ${
                           facette === f
-                            ? "bg-action text-white"
+                            ? "text-white"
                             : "bg-white/[0.06] text-white/65 hover:text-white"
                         }`}
                       >
+                        {facette === f && <CaseRose />}
                         {t(`anime.artFacet.${f}`)}
                         <span className="ml-1 opacity-60">{facettes[f]}</span>
                       </button>
@@ -5888,7 +5890,7 @@ export default function BannerStudio({
                     {tvUrl && fullId ? (
                       /* Même largeur que la ligne Fondu + volume : la colonne
                          étire les deux (`items-stretch`), le volume part au bord. */
-                      <div className="flex h-7 shrink-0 items-center rounded-full bg-white/[0.07] p-0.5 ring-1 ring-white/[0.06]">
+                      <div className="isolate flex h-7 shrink-0 items-center rounded-full bg-white/[0.07] p-0.5 ring-1 ring-white/[0.06]">
                         {([false, true] as const).map((full) => {
                           const on = full === !!draft.music?.videoId;
                           return (
@@ -5900,10 +5902,11 @@ export default function BannerStudio({
                               }}
                               aria-pressed={on}
                               title={full ? t("profile.studioMusicFull") : undefined}
-                              className={`h-6 flex-auto rounded-full px-1.5 font-karla text-[10.5px] font-bold uppercase tracking-[.05em] transition-colors ${
-                                on ? "bg-action text-white" : "text-white/45 hover:text-white"
+                              className={`relative h-6 flex-auto rounded-full px-1.5 font-karla text-[10.5px] font-bold uppercase tracking-[.05em] transition-colors ${
+                                on ? "text-white" : "text-white/45 hover:text-white"
                               }`}
                             >
+                              {on && <CaseRose />}
                               {t(full ? "profile.studioMusicSrcFull" : "profile.studioMusicSrcTv")}
                             </button>
                           );
@@ -7172,10 +7175,11 @@ export default function BannerStudio({
                     aria-pressed={on}
                     className={`relative grid h-10 w-10 shrink-0 place-items-center rounded-xl transition-colors ${
                       on
-                        ? "bg-action text-white shadow-[0_6px_18px_rgba(233,69,96,.35)]"
+                        ? "text-white"
                         : "text-white/55 hover:bg-white/[0.08] hover:text-white"
                     }`}
                   >
+                    {on && <CaseRose className="shadow-[0_6px_18px_rgba(233,69,96,.35)]" />}
                     <Icon className="h-5 w-5" strokeWidth={1.7} />
                     {worn ? (
                       <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-emerald-400" />
@@ -8100,7 +8104,7 @@ function SceneBox({
          FOND, MUSIQUE et FLOU ne tombaient pas sur la même ligne. L'en-tête a
          une hauteur fixe (la pastille « 0 px » du flou le grandissait) et le
          contenu se centre dans ce qui reste. */
-      className={`as-scene-box relative flex min-w-0 flex-col justify-start gap-1.5 px-4 py-2 transition-colors ${
+      className={`as-scene-box relative isolate flex min-w-0 flex-col justify-start gap-1.5 px-4 py-2 transition-colors ${
         fit ? "flex-none" : grow ? "flex-[1.6]" : "flex-1"
       } ${onOpen ? "cursor-pointer" : ""} ${active ? "bg-action/[0.13]" : "hover:bg-white/[0.04]"}`}
     >

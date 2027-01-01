@@ -1,3 +1,4 @@
+import CaseRose from "@/components/shared/CaseRose";
 import {
   ArrowRightOnRectangleIcon,
   BellIcon,
@@ -160,15 +161,16 @@ export default function AccountSheet({ open, onClose, onAuth, report = null }: P
               {ligne(
                 LanguageIcon,
                 t("nav.language"),
-                <span className="flex rounded-full bg-white/[0.06] p-1">
+                <span className="isolate flex rounded-full bg-white/[0.06] p-1">
                   {(["en", "fr"] as Lang[]).map((l) => (
                     <button
                       key={l}
                       type="button"
                       onClick={() => l !== lang && setLang(l)}
                       aria-pressed={lang === l}
-                      className={`h-9 min-w-[48px] rounded-full text-[13px] font-bold uppercase transition-colors ${lang === l ? "bg-action text-white" : "text-white/60"}`}
+                      className={`relative h-9 min-w-[48px] rounded-full text-[13px] font-bold uppercase transition-colors ${lang === l ? "text-white" : "text-white/60"}`}
                     >
+                      {lang === l && <CaseRose />}
                       {l}
                     </button>
                   ))}

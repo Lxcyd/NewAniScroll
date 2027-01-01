@@ -71,7 +71,7 @@
 .as-so-choix { position: relative; z-index: 5; }
 .as-so-vues { --joint: #1c1e25; position: relative; z-index: 1; display: grid; grid-template-columns: 236px 3px 236px; }
 /* Ni fond ni rognage sur les blocs : la case rose passe de l'un a l'autre, au-dessus du joint. */
-.as-so-vues > .as-seg { position: relative; overflow: visible; background: none; }
+.as-so-vues > .as-seg { isolation: auto; position: relative; overflow: visible; background: none; }
 .as-so-vues > .as-seg::before { content: ""; position: absolute; inset: 0 10px 0 0; z-index: -2; border-radius: 12px 0 0 12px; background: var(--joint); }
 .as-so-vues > .as-so-joint + .as-seg::before { inset: 0 0 0 10px; border-radius: 0 12px 12px 0; }
 .as-so-vues > .as-seg > button { position: relative; flex: 1 1 auto; }

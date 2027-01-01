@@ -1,3 +1,4 @@
+import CaseRose from "@/components/shared/CaseRose";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
 import Sheet from "@/components/mobile/Sheet";
 import { Fragment, useEffect, useRef, useState } from "react";
@@ -257,15 +258,16 @@ const ReportModal: React.FC<Props> = ({ isOpen, setIsOpen, animeContext }) => {
         type="button"
         disabled={disabled}
         onClick={() => !disabled && setTab(id)}
-        className={`flex-1 px-4 py-2 text-sm font-semibold rounded-md transition-colors ${
+        className={`relative flex-1 px-4 py-2 text-sm font-semibold rounded-md transition-colors ${
           active
-            ? "bg-action text-white"
+            ? "text-white"
             : disabled
             ? "text-white/30 cursor-not-allowed"
             : "text-white/60 hover:text-white hover:bg-white/5"
         }`}
         title={disabled ? t("report.openThisFromAnimePage") : undefined}
       >
+        {active && <CaseRose />}
         {children}
       </button>
     );
@@ -279,7 +281,7 @@ const ReportModal: React.FC<Props> = ({ isOpen, setIsOpen, animeContext }) => {
   const body = (
     <>
                   {/* Tab switcher */}
-                  <div className="flex gap-1 mb-5 bg-image rounded-lg p-1">
+                  <div className="isolate flex gap-1 mb-5 bg-image rounded-lg p-1">
                     <TabBtn id="site">{t("report.siteBug")}</TabBtn>
                     <TabBtn id="anime" disabled={animeTabDisabled}>
                       {t("report.animeBug")}
@@ -555,7 +557,7 @@ function SiteTab({
         <label className="block text-txt text-sm font-medium mb-2">
           {t("report.severity")}
         </label>
-        <div className="flex gap-2">
+        <div className="isolate flex gap-2">
           {SITE_SEVERITY.map((s) => {
             const active = severity === s;
             return (
@@ -563,12 +565,13 @@ function SiteTab({
                 key={s}
                 type="button"
                 onClick={() => setSeverity(s)}
-                className={`flex-1 px-3 py-1.5 rounded text-sm font-medium transition-colors ${
+                className={`relative flex-1 px-3 py-1.5 rounded text-sm font-medium transition-colors ${
                   active
-                    ? "bg-action text-white"
+                    ? "text-white"
                     : "bg-image text-white/60 hover:text-white"
                 }`}
               >
+                {active && <CaseRose />}
                 {severityLabel[s]}
               </button>
             );

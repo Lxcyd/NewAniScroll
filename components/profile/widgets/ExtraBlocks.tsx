@@ -1,3 +1,4 @@
+import CaseRose from "@/components/shared/CaseRose";
 import { anisongsUrl } from "@/lib/music/anisongsUrl";
 import { useScrollLock } from "@/lib/ui/scrollLock";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
@@ -3958,17 +3959,18 @@ export function BingoBlock({
               pas rétrécir les cartes ») : une seule ligne de 24 px ; l'aide passe
               dans l'infobulle du ⓘ. */}
           <div className="flex h-8 items-center gap-2 overflow-hidden font-karla text-[13px]">
-            <div role="group" aria-label={t("profile.blocks.bingo.modeLabel")} className="flex shrink-0 rounded-full bg-black/25 p-0.5 ring-1 ring-inset ring-white/10">
+            <div role="group" aria-label={t("profile.blocks.bingo.modeLabel")} className="isolate flex shrink-0 rounded-full bg-black/25 p-0.5 ring-1 ring-inset ring-white/10">
               {(["season", "mine"] as const).map((m) => (
                 <button
                   key={m}
                   type="button"
                   aria-pressed={mode === m}
                   onClick={() => mode !== m && onPatch?.({ bingoMode: m })}
-                  className={`whitespace-nowrap rounded-full px-3.5 py-1 font-bold leading-4 transition-colors ${
-                    mode === m ? "bg-action text-white" : "text-white/60 hover:text-white"
+                  className={`relative whitespace-nowrap rounded-full px-3.5 py-1 font-bold leading-4 transition-colors ${
+                    mode === m ? "text-white" : "text-white/60 hover:text-white"
                   }`}
                 >
+                  {mode === m && <CaseRose />}
                   {m === "season" ? `★ ${t("profile.blocks.bingo.modeSeason")}` : t("profile.blocks.bingo.modeMine")}
                 </button>
               ))}
