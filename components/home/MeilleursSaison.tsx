@@ -36,7 +36,7 @@ const prepare = (a: Classe) => {
 
 /** Le chiffre, le logo, le resume et les boutons de l'anime choisi. */
 function Texte({ a, rang, actif }: { a: Classe; rang: number; actif: boolean }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const nom = pickTitle(a.title, useTitlePref());
   const logo = useFanartSrc(a.logo);
   const [sans, setSans] = useState(false);
@@ -56,10 +56,6 @@ function Texte({ a, rang, actif }: { a: Classe; rang: number; actif: boolean }) 
         </h3>
       </div>
       <p className="as-resume">{resume}</p>
-      <p className="as-infos">
-        {!!a.episodes && <span>{t("home.nbEpisodes", { count: a.episodes })}</span>}
-        <Note note={a.averageScore} l={i18n.language} />
-      </p>
       <div className="as-boutons">
         <Link href={watchHref(a.id, 1)} prefetch={false} data-regarder="" className="as-bouton">
           <PlayIcon className="h-5 w-5" />

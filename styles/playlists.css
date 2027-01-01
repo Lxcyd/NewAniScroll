@@ -508,8 +508,8 @@ html[data-dock-moyen] body:has(.as-pl-puces) { overflow-x: clip; overflow-y: vis
 .as-fiche-ami h3.as-fiche-titre { display: flex; align-items: center; height: 56px; font-size: 26px; }
 .as-fiche-titre > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .as-fiche-titre > img { width: auto; max-width: min(300px, 100%); height: 100%; object-fit: contain; object-position: 0 50%; filter: drop-shadow(0 2px 14px #000c); }
-.as-fiche-ami .as-infos { flex-wrap: nowrap; align-items: center; max-width: 100%; white-space: nowrap; }
-.as-fiche-ami .as-infos > :last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.as-fiche-ami .as-details { flex-wrap: nowrap; align-items: center; max-width: 100%; white-space: nowrap; }
+.as-fiche-ami .as-details > :last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .as-reco.as-fiche-ami .as-resume { min-height: 2.7em; -webkit-line-clamp: 2; }
 .as-fiche-ami .as-bouton { min-height: 44px; padding-inline: 16px; }
 @media (max-width: 767px) {
@@ -548,8 +548,6 @@ html[data-dock-moyen] body:has(.as-pl-puces) { overflow-x: clip; overflow-y: vis
 .as-ms-titre span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .as-ms-titre img { width: auto; max-width: min(250px, 100%); height: 100%; object-fit: contain; object-position: 0 50%; filter: drop-shadow(0 2px 14px #000c); }
 .as-ms .as-resume { min-height: 2.9em; -webkit-line-clamp: 2; }
-.as-ms .as-infos { align-items: center; font-size: 16px; color: #fff; }
-.as-ms .as-note { font-size: 16px; }
 .as-ms .as-boutons { margin-top: 0; }
 .as-ms .as-bouton { padding-inline: 14px; }
 .as-ms-liste { display: grid; grid-auto-rows: minmax(0, 1fr); gap: 6px; }
@@ -575,7 +573,7 @@ html[data-dock-moyen] body:has(.as-pl-puces) { overflow-x: clip; overflow-y: vis
 
 /* ── Le resume, la duree et la note ── */
 .as-resume { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; max-width: 72ch; font: 16px/1.45 Karla, sans-serif; color: #e2e2e8; }
-.as-infos { display: flex; flex-wrap: wrap; gap: 4px 14px; min-height: 22px; font: 15px/1.4 Karla, sans-serif; color: #e2e2e8; }
+.as-details { display: flex; flex-wrap: wrap; gap: 4px 14px; min-height: 22px; font: 15px/1.4 Karla, sans-serif; color: #e2e2e8; }
 
 @media (hover: hover) {
   .as-rappel:not([aria-pressed="true"]):hover { background: #33353f; }

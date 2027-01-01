@@ -6,12 +6,11 @@ import { PlayIcon } from "@heroicons/react/24/solid";
 import type { MaListe } from "@/lib/home/maListe";
 import { cardSrcSet, coverUrl } from "@/lib/images/cover";
 import { usePropositions, type Proposition } from "@/lib/home/propositions";
-import { duree } from "@/lib/home/temps";
 import { useTranslatedText } from "@/lib/i18n/useTranslatedText";
 import { animeHref, watchHref } from "@/lib/prefs/clickTarget";
 import { fetchPreview, peekPreview, type PreviewData } from "@/lib/preview/previewStore";
 import Bloc from "./Bloc";
-import { couleur, fondClip, Note, Titre, type Anime } from "./Cartes";
+import { couleur, fondClip, Titre, type Anime } from "./Cartes";
 import { Defile, useImages, useMaintenant } from "./Rangee";
 
 /** Les infos d'un anime (grande image, resume, episodes), les memes que l'apercu au survol. `actif` : pas avant. */
@@ -30,12 +29,11 @@ export function useApercu(id: number, actif: boolean): PreviewData | null {
 
 /** Une proposition, en grand : l'affiche, le titre, le resume, de quoi la lancer. */
 function Grande({ x, proche }: { x: Proposition; proche: boolean }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const images = useImages();
   const { a, genre, ep } = x;
   const p = useApercu(a.id, proche);
   const resume = useTranslatedText(p?.description);
-  const total = p?.episodes && p.duration ? p.episodes * p.duration : 0;
   const fond = p && (p.bannerImage || p.coverImage?.extraLarge);
   const affiche = a.coverImage ?? a.cover ?? p?.coverImage;
   return (
@@ -57,10 +55,6 @@ function Grande({ x, proche }: { x: Proposition; proche: boolean }) {
           <Titre a={a} />
         </h3>
         <p className="as-resume">{resume}</p>
-        <p className="as-infos">
-          {total > 0 && <span>{t("home.enTout", { count: p!.episodes!, duree: duree(total, i18n.language) })}</span>}
-          <Note note={p?.averageScore} l={i18n.language} />
-        </p>
         <div className="as-boutons">
           <Link href={watchHref(a.id, ep)} prefetch={false} data-regarder="" draggable={false} className="as-bouton">
             <PlayIcon className="h-5 w-5" />

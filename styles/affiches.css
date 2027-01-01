@@ -74,7 +74,7 @@ html[data-tire-barre] .as-diffusion::after { animation-play-state: paused; }
 /* Le titre ecrit dans la vignette du haut de l'accueil. */
 .as-vignette .as-infos-bas { bottom: 32px; }
 /* Le bouton de lecture des recommandations. */
-.as-reco .as-infos-bas { right: 44px; }
+.as-conseil .as-infos-bas { right: 44px; }
 /* Le programme : une image de 50 px, la pastille seule. */
 .as-programme-pastille { position: absolute; left: 7px; top: 7px; }
 

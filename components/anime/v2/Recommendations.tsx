@@ -93,7 +93,7 @@ export default function Recommendations({ items, forTitle }: Props) {
             {...previewAnchor(r.id)}
             style={{ ...rStyles.cardLink } as CSSProperties}
           >
-            <div className="as-reco" style={rStyles.cover}>
+            <div className="as-conseil" style={rStyles.cover}>
               {coverUrl(r.coverImage, "card") && (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img

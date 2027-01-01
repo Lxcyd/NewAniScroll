@@ -72,7 +72,7 @@ export default function FicheAmi({ a, moi }: { a: Anime & { fond?: string | null
             <span>{nom}</span>
           )}
         </h3>
-        <p className="as-infos">
+        <p className="as-details">
           <Note note={p?.averageScore} l={i18n.language} />
           {!!p?.episodes && <span>{p.episodes > 1 || !p.duration ? t("home.nbEpisodes", { count: p.episodes }) : duree(p.duration, i18n.language)}</span>}
           {!!p?.seasonYear && <span>{p.seasonYear}</span>}

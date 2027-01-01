@@ -780,8 +780,6 @@
     "resteMin_one": "Épisode {{num}}, il te reste {{count}} min",
     "resteMin_other": "Épisode {{num}}, il te reste {{count}} min",
     "pasVu": "Pas encore vu",
-    "enTout_one": "{{count}} épisode, {{duree}}",
-    "enTout_other": "{{count}} épisodes, {{duree}} en tout",
     "lancer1": "Lancer l'épisode 1",
     "meilleursSaison": "Les meilleurs de la saison",
     "selonAnilist": "{{saison}} {{annee}}, d'après les notes AniList",

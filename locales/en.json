@@ -780,8 +780,6 @@
     "resteMin_one": "Episode {{num}}, {{count}} min left",
     "resteMin_other": "Episode {{num}}, {{count}} min left",
     "pasVu": "Not watched yet",
-    "enTout_one": "{{count}} episode, {{duree}}",
-    "enTout_other": "{{count}} episodes, {{duree}} in total",
     "lancer1": "Play episode 1",
     "meilleursSaison": "The best of the season",
     "selonAnilist": "{{saison}} {{annee}}, by AniList score",

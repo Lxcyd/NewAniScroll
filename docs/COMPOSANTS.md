@@ -360,7 +360,7 @@ variante, on l'ajoute au composant.
 - **La grande carte « Pour toi »** ([PourToi](../components/home/PourToi.tsx), choix : [propositions.ts](../lib/home/propositions.ts)) propose
   la suite d'un anime fini, un conseil, un anime laissé en route ou un « À voir ». **Aucune ligne n'explique pourquoi** (« Parce que tu as aimé… » retiré par Luc, 31/12/2026). Le réglage (Tout, La suite,
   Recommandés, À reprendre, À voir) reste sur l'appareil. **On passe d'une proposition à l'autre** en glissant (doigt, souris) ou par les
-  flèches, une carte à la fois ; jamais d'un réglage à l'autre. Pas de bouton « Une autre ». **L'affiche est à gauche du texte** (Luc, 31/12/2026 : la bannière seule ne
+  flèches, une carte à la fois ; jamais d'un réglage à l'autre. Pas de bouton « Une autre ». **Ni note, ni date, ni nombre d'épisodes** (Luc, 01/01/2027) : titre, résumé, boutons. **L'affiche est à gauche du texte** (Luc, 31/12/2026 : la bannière seule ne
   suffit pas à reconnaître l'anime), le tout centré en hauteur sur PC ; au téléphone, à gauche du titre, le résumé et les boutons dessous.
 - **« À reprendre »** : « En pause », et « En cours » sans épisode vu depuis 30 jours (`LACHE_JOURS`). Jamais les abandonnés.
 - **Des onglets seulement pour choisir** (Pour toi, Playlists, En ce moment, un ami), tous de la même hauteur. Ce qui est à toi et les sélections ont
@@ -377,6 +377,7 @@ variante, on l'ajoute au composant.
   Ce ne sont pas les tendances, et c'est voulu.
 - **« Les meilleurs de la saison »** ([MeilleursSaison](../components/home/MeilleursSaison.tsx) ; Luc, 30/12/2026) : un vrai classement,
   du n° 1 au n° 9, avec une bannière par rang (petite affiche, titre, note), grise, qui prend ses couleurs au survol et quand elle est choisie.
+  Sous le logo, **ni note ni nombre d'épisodes** (Luc, 01/01/2027) : la note est dans le classement.
   **Au clic**, jamais au survol, son image arrive en **fondu de cinéma** (choix de Luc, n° 10 sur 15, 30/12/2026) : fondu de 0,52 s
   et léger recul (1,09 vers 1 en 1,3 s), plus d'affiche qui grandit ; puis le numéro et le vrai logo arrivent.
   **Numéro blanc, trait rose, logo, sur une même ligne** (Luc, 30/12/2026, choisi parmi 20) : jamais un chiffre géant sur l'image.
