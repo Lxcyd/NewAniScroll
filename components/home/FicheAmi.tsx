@@ -19,7 +19,7 @@ import { useImages } from "./Rangee";
 export type MaProgression = { liste: MaListe; historique: any[] };
 
 /** L'episode ou J'EN suis (pas celui de l'ami), jamais au-dela du dernier sorti ; 0 : pas commence, ou fini. */
-function monEpisode(id: number, { liste, historique }: MaProgression, total: number): number {
+export function monEpisode(id: number, { liste, historique }: MaProgression, total: number): number {
   if (liste.finis.some((a) => a.id === id)) return 0;
   const h = historique.find((x) => Number(x.aniId) === id);
   const vu = h && finishedEnough(getProgress(h.aniId, h.episode));

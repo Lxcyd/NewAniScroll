@@ -3,7 +3,7 @@ import dynamic from "next/dynamic";
 import { useTranslation } from "react-i18next";
 import { ChevronRightIcon } from "@heroicons/react/24/outline";
 import { PlayIcon } from "@heroicons/react/24/solid";
-import { dernieresSorties, parVisionnage, type Suivi } from "@/lib/home/maListe";
+import { dernieresSorties, parVisionnage, type MaListe } from "@/lib/home/maListe";
 import { ilYA } from "@/lib/home/temps";
 import { notify } from "@/lib/notifications/noticeStore";
 import { watchHref } from "@/lib/prefs/clickTarget";
@@ -12,7 +12,8 @@ import { touchHistory } from "@/lib/profile/history";
 import { formatCountdownCourt } from "@/lib/utils/getTimes";
 import { finishedEnough, getProgress } from "@/lib/watch/progress";
 import { Affiche, Large } from "./Cartes";
-import Rangee, { useMaintenant } from "./Rangee";
+import FicheCours from "./FicheCours";
+import Rangee, { useDesTablette, useMaintenant } from "./Rangee";
 
 /* Construit dans le navigateur seulement : son menu ne pese pas sur le premier chargement. */
 const HistoryOptions = dynamic(() => import("./historyOptions"), { ssr: false });
@@ -84,15 +85,23 @@ export function Vus({ historique, user, change }: { historique: any[]; user: any
   );
 }
 
-/** EN COURS : tout ce que tu regardes, et rien d'autre ; le dernier regarde d'abord (Luc, 01/01/2027). */
-export function EnCours({ suivis, historique, user }: { suivis: Suivi[]; historique: any[]; user: any }) {
+/**
+ * EN COURS : tout ce que tu regardes, et rien d'autre ; le dernier regarde d'abord (Luc, 01/01/2027).
+ * Un ou deux animes : des bannieres (FicheCours). De trois a cinq : la fiche du dernier regarde a droite, s'il reste la place.
+ */
+export function EnCours({ liste, historique, user }: { liste: MaListe; historique: any[]; user: any }) {
   const { t, i18n } = useTranslation();
   const m = useMaintenant();
+  const tablette = useDesTablette();
+  const { suivis } = liste;
   const l = parVisionnage(suivis, historique);
+  const bannieres = l.length === 1 || (l.length === 2 && tablette);
+  const fiche = { liste, historique, maintenant: m };
   const neufs = new Map((m ? dernieresSorties(suivis, m) : []).filter((x) => !x.vu).map((x) => [x.a.id, x]));
   return (
-    <Rangee id="encours" titre={t("home.enCours")} {...(user && { lien: `${profileHref(user)}#current`, texteLien: t("home.toutVoir") })} n={l.length}>
+    <Rangee id="encours" titre={t("home.enCours")} {...(user && { lien: `${profileHref(user)}#current`, texteLien: t("home.toutVoir") })} n={l.length} className={`as-rg-cours as-par-${l.length}`}>
       {l.map((a) => {
+        if (bannieres) return <FicheCours key={a.id} a={a} {...fiche} />;
         const neuf = neufs.get(a.id);
         if (neuf) {
           const { episode, sortLe } = neuf;
@@ -138,6 +147,7 @@ export function EnCours({ suivis, historique, user }: { suivis: Suivi[]; histori
           />
         );
       })}
+      {tablette && l.length > 2 && l.length < 6 && <FicheCours key={`fiche-${l[0].id}`} a={l[0]} {...fiche} cote />}
     </Rangee>
   );
 }

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/24/outline";
 import { dejaVenu, vue } from "@/lib/home/homeStore";
@@ -31,6 +31,15 @@ export function useMaintenant(): number | null {
   }, []);
   return m;
 }
+
+/** Vrai des la tablette ; faux au serveur. */
+const TABLETTE = "(min-width: 640px)";
+const ecoute = (f: () => void) => {
+  const q = matchMedia(TABLETTE);
+  q.addEventListener("change", f);
+  return () => q.removeEventListener("change", f);
+};
+export const useDesTablette = () => useSyncExternalStore(ecoute, () => matchMedia(TABLETTE).matches, () => false);
 
 export function Tete({ titre, sous, lien, texteLien }: { titre: ReactNode; sous?: ReactNode; lien?: string; texteLien?: string }) {
   return (
@@ -102,15 +111,15 @@ export function Defile({ id, n, className = "", cran, children }: Defilant) {
   );
 }
 
-type Props = { id: string; titre: ReactNode; sous?: ReactNode; lien?: string; texteLien?: string; n: number; children: ReactNode };
+type Props = { id: string; titre: ReactNode; sous?: ReactNode; lien?: string; texteLien?: string; n: number; /** Sur ce qui defile. */ className?: string; children: ReactNode };
 
 /** UNE RANGEE DE L'ACCUEIL, sans onglet (docs/COMPOSANTS.md) : titre, cartes. `n` = nombre de cartes ; 0 : rien. */
-export default function Rangee({ id, n, children, ...tete }: Props) {
+export default function Rangee({ id, n, className, children, ...tete }: Props) {
   if (!n) return null;
   return (
     <section className="as-section" data-rangee={id}>
       <Tete {...tete} />
-      <Defile id={id} n={n}>
+      <Defile id={id} n={n} className={className}>
         {children}
       </Defile>
     </section>

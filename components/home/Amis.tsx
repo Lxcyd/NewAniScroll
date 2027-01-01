@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import FriendAvatar from "@/components/profile/FriendAvatar";
 import { amisRegardent, regardentConnus, type Ami, type AmiRegarde } from "@/lib/friends/client";
@@ -7,15 +7,7 @@ import { ilYA } from "@/lib/home/temps";
 import Bloc from "./Bloc";
 import { Large } from "./Cartes";
 import FicheAmi, { type MaProgression } from "./FicheAmi";
-import { Defile, useMaintenant } from "./Rangee";
-
-/** Au telephone, un episode prend toute la largeur : pas de trou, donc pas de fiche, ni ses images. */
-const LARGE = "(min-width: 640px)";
-const ecoute = (f: () => void) => {
-  const q = matchMedia(LARGE);
-  q.addEventListener("change", f);
-  return () => q.removeEventListener("change", f);
-};
+import { Defile, useDesTablette, useMaintenant } from "./Rangee";
 
 /**
  * TES AMIS REGARDENT (docs/COMPOSANTS.md) : des episodes vus par tes amis, rien d'autre ; « Tous », ou un seul
@@ -24,7 +16,8 @@ const ecoute = (f: () => void) => {
 export default function Amis({ qui, moi }: { qui: string; moi: MaProgression }) {
   const { t, i18n } = useTranslation();
   const m = useMaintenant();
-  const large = useSyncExternalStore(ecoute, () => matchMedia(LARGE).matches, () => false);
+  // Au telephone, un episode prend toute la largeur : pas de trou, donc pas de fiche, ni ses images.
+  const large = useDesTablette();
   // Images d'episodes masquees sur cet appareil : la banniere de l'anime.
   const cache = useCacheSpoiler()(false);
   const [v, setV] = useState<AmiRegarde[] | null>(() => regardentConnus(qui));

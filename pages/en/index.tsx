@@ -1345,7 +1345,7 @@ export default function Home(pageProps: HomeProps) {
         <ImagesApres>
           <div className="as-accueil">
             <Vus historique={vus} user={userSession} change={setRemoved} />
-            <EnCours suivis={maListe.suivis} historique={vus} user={userSession} />
+            <EnCours liste={maListe} historique={vus} user={userSession} />
             <PourToi liste={maListe} saison={saison.l} attend={attend} />
             <BlocPlaylists />
             <EnCeMoment tendances={detail?.data ?? []} aVenir={aVenir} finies={finies} />

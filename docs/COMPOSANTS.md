@@ -360,6 +360,9 @@ variante, on l'ajoute au composant.
 - **Épisodes = cartes larges, séries = affiches.** « Tes amis regardent » montre des épisodes, « En cours » des affiches.
 - **« En cours » : seulement ce que la personne regarde** (Luc, 01/01/2027) : toute sa liste « En cours », que la série sorte encore (One Piece)
   ou soit finie, **le dernier regardé d'abord**. Jamais complétée par des animés populaires. Un épisode sorti et pas vu garde son point rose, à sa place.
+  **Un ou deux animés : des bannières** ([FicheCours](../components/home/FicheCours.tsx) ; Luc, 01/01/2027, mélange des idées 1 et 2 sur 20) : affiche, logo,
+  avancement, épisode à voir, résumé, « Reprendre » et « Plus d'infos » ; une sur toute la largeur, deux qui se la partagent (au téléphone, deux affiches).
+  À partir de trois : des affiches, avec la fiche du dernier regardé à droite s'il reste 460 px. À jour : pas de « Reprendre », la date du prochain épisode.
 - **La grande carte « Pour toi »** ([PourToi](../components/home/PourToi.tsx), choix : [propositions.ts](../lib/home/propositions.ts)) propose
   la suite d'un anime fini, un conseil, un anime laissé en route ou un « À voir ». **Aucune ligne n'explique pourquoi** (« Parce que tu as aimé… » retiré par Luc, 31/12/2026). Le réglage (Tout, La suite,
   Recommandés, À reprendre, À voir) reste sur l'appareil. **On passe d'une proposition à l'autre** en glissant (doigt, souris) ou par les

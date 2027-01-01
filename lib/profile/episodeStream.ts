@@ -16,7 +16,7 @@ import { playbackUrl } from "@/lib/watch/streamUrl";
 import { chargeDispo } from "@/lib/watch/dispo";
 import * as clientVidmoly from "@/lib/clientVidmoly";
 
-export type StudioEpisode = { n: number; title: string | null; img: string | null };
+export { fetchEpisodes, type StudioEpisode } from "@/lib/anime/episodesAnime";
 
 type Server = { id: string; name: string; lang: "multi" | "vo" | "vf" };
 const LISTED = SERVERS as Server[];
@@ -83,21 +83,6 @@ async function probe(aniId: number, n: number, server: string): Promise<"ok" | "
     if (k < PAUSES.length) await new Promise((r) => setTimeout(r, PAUSES[k]));
   }
   return "retry";
-}
-
-/** Les épisodes d'un anime, par la route de la fiche (cachée 30 j). Partagé :
-    le survol d'une ligne le lance d'avance, le clic le reprend. */
-export function fetchEpisodes(aniId: number, releasing = false): Promise<StudioEpisode[]> {
-  return once(`eps:${aniId}`, async () => {
-    const r = await fetch(`/api/v2/episode/${aniId}?releasing=${releasing}`);
-    if (!r.ok) throw new Error(`episode ${r.status}`);
-    const payload = await r.json();
-    if (!Array.isArray(payload)) return [];
-    const provider = payload.find((p: any) => p?.providerId === "megaplay") || payload[0];
-    return (provider?.episodes || [])
-      .filter((e: any) => Number.isFinite(Number(e?.number)))
-      .map((e: any) => ({ n: Number(e.number), title: e.title || null, img: e.img || null }));
-  });
 }
 
 /**
