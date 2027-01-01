@@ -356,7 +356,8 @@ variante, on l'ajoute au composant.
   D'abord les plus attendus, puis les moins connus (`moins`, [autres.json](../lib/sorties/autres.json)), **tous en bannière : sans bannière, un titre n'est pas affiché**
   (Luc, 01/01/2027), jamais d'affiche à la place. Avant de renoncer, chercher vraiment une image ; une belle affiche suffit, recadrée sur le visage.
   **Une image trop courte est prolongée** par son reflet de plus en plus flou ([bande.py](../tools/sorties/bande.py)), jamais coupée par une couleur unie.
-  **Trois boutons, jamais une barre de mois** (Luc, 01/01/2027) : « Tous », « Moins connus » (les leurs seules) et [le mois](../components/sorties/Mois.tsx) entre deux flèches.
+  **Trois boutons, jamais une barre de mois** (Luc, 01/01/2027) : « Tous », « Mois inconnu » et [le mois](../components/sorties/Mois.tsx) entre deux flèches, en **deux blocs pareils
+  encore attachés par un joint plus fin**, comme deux bulles qui se séparent, mais rectangulaires ; au doigt, l'un sous l'autre.
   Toucher le mois montre tous ceux où quelque chose sort ; au doigt, **glisser sur les bannières change de mois** (`useSwipeTabs`), elles partent d'un côté et arrivent de l'autre.
   **La page s'ouvre sur le mois où l'on est** ; en revenant d'une fiche, on la retrouve comme on l'a laissée. Tri par date ou
   par note. Pas encore sorti : la note est **celle de la saison d'avant**, la page le dit ; sans note, à la fin.

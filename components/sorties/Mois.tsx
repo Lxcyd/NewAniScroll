@@ -5,7 +5,7 @@ import Sheet from "@/components/mobile/Sheet";
 import { useTouchUI } from "@/lib/mobile/useTouchUI";
 
 type Props = {
-  /** Les mois ou quelque chose sort ; 0, a la fin : pas encore de mois. */
+  /** Les mois ou quelque chose sort. */
   mois: number[];
   compte: Map<number, number>;
   m: number;

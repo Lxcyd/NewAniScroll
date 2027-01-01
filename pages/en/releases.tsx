@@ -27,12 +27,12 @@ export const getStaticProps: GetStaticProps = async () => {
 };
 
 type Tri = "date" | "note";
-/** Un mois (`mois` : 1 a 12, 0 : pas encore connu), tout, ou seulement les moins connus. */
-type Vue = "tous" | "moins" | "mois";
+/** Un mois (1 a 12), tout, ou ce qui n'a pas encore de mois (`mois` nul). */
+type Vue = "tous" | "inconnu" | "mois";
 /** Retrouve en revenant d'une fiche (`cle` : l'entree de l'historique). Ouverte a neuf, la page montre le mois ou l'on est. */
 const memoire = { cle: "", tri: "date" as Tri, vue: "mois" as Vue, mois: 0 };
 
-/** TOUTES LES SORTIES DE L'ANNEE (docs/COMPOSANTS.md) : les plus attendus, puis les moins connus, tous en banniere ; un mois a la fois, tous, ou les moins connus. */
+/** TOUTES LES SORTIES DE L'ANNEE (docs/COMPOSANTS.md) : les plus attendus, puis les moins connus, tous en banniere ; un mois a la fois, tous, ou ceux dont le mois est inconnu. */
 export default function Releases({ sorties, ceMois }: { sorties: Sortie[]; ceMois: number }) {
   const { t, i18n } = useTranslation();
   const compte = useMemo(() => {
@@ -40,7 +40,7 @@ export default function Releases({ sorties, ceMois }: { sorties: Sortie[]; ceMoi
     for (const s of sorties) c.set(s.mois ?? 0, (c.get(s.mois ?? 0) ?? 0) + 1);
     return c;
   }, [sorties]);
-  const lesMois = useMemo(() => [...compte.keys()].sort((a, b) => (a || 13) - (b || 13)), [compte]);
+  const lesMois = useMemo(() => [...compte.keys()].filter(Boolean).sort((a, b) => a - b), [compte]);
   /** Rien ce mois-la : le suivant ou il y a quelque chose. */
   const proche = (m: number) => lesMois.find((x) => x >= m) ?? lesMois[0];
   const [etat, setEtat] = useState(() => ({ tri: "date" as Tri, vue: "mois" as Vue, mois: proche(ceMois) }));
@@ -54,11 +54,10 @@ export default function Releases({ sorties, ceMois }: { sorties: Sortie[]; ceMoi
   const vuAvant = useRef("");
 
   const [l, suite] = useMemo(() => {
-    const x = sorties.filter((s) => vue !== "mois" || (s.mois ?? 0) === mois).sort(tri === "date" ? parDate : parNote);
-    return [vue === "moins" ? [] : x.filter((s) => !s.moins), x.filter((s) => s.moins)];
+    const x = sorties.filter((s) => vue === "tous" || (s.mois ?? 0) === (vue === "mois" ? mois : 0)).sort(tri === "date" ? parDate : parNote);
+    return [x.filter((s) => !s.moins), x.filter((s) => s.moins)];
   }, [sorties, vue, mois, tri]);
   const nomMois = (m: number) => {
-    if (!m) return t("sorties.sansMois");
     const n = new Date(Date.UTC(ANNEE, m - 1, 1)).toLocaleDateString(i18n.language, { timeZone: "UTC", month: "long" });
     return n[0].toUpperCase() + n.slice(1);
   };
@@ -140,14 +139,20 @@ export default function Releases({ sorties, ceMois }: { sorties: Sortie[]; ceMoi
       <main ref={page} className="as-so-page">
         <h1>{titre}</h1>
         <div className="as-so-choix">
-          <div className="as-seg as-so-vues" role="group" aria-label={t("sorties.montrer")}>
-            {(["tous", "moins"] as const).map((v) => (
-              <button key={v} type="button" data-vue={v} aria-pressed={vue === v} onClick={() => choisit({ vue: v })}>
-                {vue === v && <span className="as-seg-rose" aria-hidden />}
-                {t(`sorties.${v}`)}
-              </button>
-            ))}
-            <Mois mois={lesMois} compte={compte} m={mois} actif={vue === "mois"} nom={nomMois} choisit={(m) => choisit({ vue: "mois", mois: m })} />
+          {/* Deux blocs pareils, encore attaches par un joint plus fin. */}
+          <div className="as-so-vues" role="group" aria-label={t("sorties.montrer")}>
+            <div className="as-seg">
+              {(["tous", "inconnu"] as const).map((v) => (
+                <button key={v} type="button" data-vue={v} aria-pressed={vue === v} onClick={() => choisit({ vue: v })}>
+                  {vue === v && <span className="as-seg-rose" aria-hidden />}
+                  {t(v === "tous" ? "sorties.tous" : "sorties.sansMois")}
+                </button>
+              ))}
+            </div>
+            <i className="as-so-joint" aria-hidden />
+            <div className="as-seg">
+              <Mois mois={lesMois} compte={compte} m={mois} actif={vue === "mois"} nom={nomMois} choisit={(m) => choisit({ vue: "mois", mois: m })} />
+            </div>
           </div>
           <div className="as-seg as-so-tri" role="group" aria-label={t("playlists.trier")}>
             {(["date", "note"] as const).map((x) => (
