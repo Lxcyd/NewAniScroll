@@ -1,25 +1,34 @@
 import Head from "next/head";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronDownIcon, MagnifyingGlassIcon, XMarkIcon } from "@heroicons/react/24/outline";
 import { Navbar } from "@/components/shared/NavBar";
 import Footer from "@/components/shared/footer";
 import Tuile from "@/components/playlists/Tuile";
-import { deFamille, FAMILLES, image, type Famille } from "@/lib/playlists";
+import { deFamille, FAMILLES, image, playlist, type Famille } from "@/lib/playlists";
 import { cherche } from "@/lib/playlists/recherche";
 
 /** Retenu dans l'onglet : en revenant d'une playlist, sa tuile est la et l'image y retourne (envol.ts). */
 const memoire = { q: "", reduites: [] as Famille[] };
 
-/** Les images de la banniere de chaque section, les plus parlantes : au telephone, seulement les quatre premieres. */
-const BANDES: Record<Famille, string[]> = {
-  genres: ["action", "romance", "scifi", "comedie", "horreur", "sport", "drame", "fantastique"],
-  envies: ["rire", "pleurer", "film", "debuter", "court", "pepites", "incont"],
-  themes: ["isekai", "samourai", "pirate", "espace", "cyber", "ninja", "cuisine", "magie"],
-  studios: ["ghibli", "mappa", "ufotable", "kyoani", "bones", "madhouse", "trigger", "toei"],
-  univers: ["onepiece", "naruto", "dragonball", "demonslayer", "jjk", "aot", "mha", "frieren"],
-  plateformes: ["crunchyroll", "netflix", "prime", "disney", "adn"],
-  epoques: ["a90", "yuyu", "eva", "a00", "naruto", "geass", "a10", "sao"],
+/** Une bande : une image de tuile (sa cle), une image a part (`b/...`), ou un logo sur la couleur du service. */
+type Bande = string | { logo: string; fond: string };
+const logo = (cle: string, fond: string): Bande => ({ logo: cle, fond });
+
+/** La couleur de chaque section, et ses bandes : jamais les images des tuiles juste en dessous (Luc, 01/01/2027).
+    Au telephone, seulement les quatre premieres. */
+const BANNIERES: Record<Famille, { couleur: string; bandes: Bande[] }> = {
+  genres: { couleur: "#c93650", bandes: ["jjk", "kaguya", "konosuba", "tokyoghoul", "haikyu", "oshinoko", "geass"] },
+  envies: { couleur: "#c4690f", bandes: ["spy", "frieren", "mob", "comix", "onepiece", "steinsgate", "assclass"] },
+  themes: { couleur: "#12767f", bandes: ["kenshin", "fairytail", "psychopass", "foodwars", "hellsparadise", "gundam", "abyss"] },
+  // Du crayon a la couleur : le metier des studios.
+  studios: { couleur: "#5646a6", bandes: ["b/hxh-crayon", "demonslayer", "b/naruto-crayon", "jjk", "b/mha-crayon", "vinland", "b/kaguya-crayon"] },
+  univers: { couleur: "#1577b8", bandes: ["sailormoon", "pokemon", "eva", "bluelock", "inuyasha", "yugioh", "bleach"] },
+  plateformes: {
+    couleur: "#23785c",
+    bandes: [logo("crunchyroll", "#1b1b1f"), logo("netflix", "#0b0b0b"), logo("prime", "#1377c9"), logo("disney", "#0e2a6b"), logo("adn", "#e9eef5")],
+  },
+  epoques: { couleur: "#b5461f", bandes: ["dragonball", "slamdunk", "sakura", "naruto", "fma", "aot", "demonslayer"] },
 };
 
 /** Une categorie : sa banniere en bandes penchees, ses tuiles. Toutes, ou une ligne si on la reduit (Luc, 01/01/2027). */
@@ -29,20 +38,28 @@ function Categorie({ f, ouverte, bascule }: { f: Famille; ouverte: boolean; basc
   const pliable = l.length > 4;
   const banniere = (
     <>
-      <span className="as-pl-bandes" aria-hidden>
-        {BANDES[f].map((cle) => (
-          <span key={cle}>
-            {/* La meme image que la tuile : rien de plus a telecharger. */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={image(cle, "t")} alt="" loading={f === "genres" ? "eager" : "lazy"} decoding="async" draggable={false} />
-          </span>
-        ))}
-      </span>
       <span className="as-pl-ban-nom">{t(`playlists.familles.${f}`)}</span>
+      <span className={`as-pl-bandes${f === "plateformes" ? " as-pl-logos" : ""}`} aria-hidden>
+        <span>
+          {BANNIERES[f].bandes.map((b, i) =>
+            typeof b === "string" ? (
+              <span key={i}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={b.startsWith("b/") ? `/playlists/${b}.webp` : image(b, "t")} alt="" loading={f === "genres" ? "eager" : "lazy"} decoding="async" draggable={false} />
+              </span>
+            ) : (
+              <span key={i} style={{ background: b.fond }}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img className="as-pl-bande-logo" src={`/playlists/${playlist(b.logo).titre.fr[0]}`} alt="" loading="lazy" decoding="async" draggable={false} />
+              </span>
+            ),
+          )}
+        </span>
+      </span>
     </>
   );
   return (
-    <section data-rangee={f} data-pliee={(pliable && !ouverte) || undefined}>
+    <section data-rangee={f} data-pliee={(pliable && !ouverte) || undefined} className="as-pl-bloc" style={{ "--c": BANNIERES[f].couleur } as CSSProperties}>
       <h2>
         {pliable ? (
           <button type="button" className="as-pl-ban" aria-expanded={ouverte} aria-controls={`liste-${f}`} onClick={bascule}>

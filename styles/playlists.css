@@ -192,7 +192,7 @@
 }
 
 /* ── Toutes les playlists : une recherche, puis des sections ouvertes sans boite (Luc, 30/12/2026) ── */
-.as-pl-toutes { min-height: 100vh; padding: calc(var(--as-nav-h) + 78px) var(--as-bord) 56px; background: var(--as-fond); }
+.as-pl-toutes { min-height: 100vh; padding: calc(var(--as-nav-h) + 78px) var(--as-bord) 0; background: var(--as-fond); }
 .as-pl-entete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; }
 .as-pl-toutes h1 { font: 700 38px/1.1 Outfit, sans-serif; color: #fff; }
 .as-pl-cherche { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; border-radius: 12px; padding-left: 14px; color: #b0b1bb; background: #1c1e25; box-shadow: inset 0 0 0 1px #ffffff1a; transition: box-shadow 0.15s ease-out; }
@@ -202,24 +202,34 @@
 .as-pl-cherche input::placeholder { color: #b0b1bb; opacity: 1; }
 .as-pl-cherche input::-webkit-search-cancel-button { display: none; }
 .as-pl-cherche button { display: grid; flex: none; place-items: center; width: 48px; height: 48px; border-radius: 12px; color: #fff; }
-.as-pl-toutes section { margin-top: 48px; }
 .as-pl-toutes > section:first-of-type { margin-top: 24px; }
 .as-pl-cat-nom { font: 700 34px/1.15 Outfit, sans-serif; color: #fff; }
-/* La banniere d'une section : des bandes penchees, son nom en tres grand. `opacity` : images et voile sont reunis avant
-   d'etre arrondis, sinon un bord clair reste dans les coins. */
-.as-pl-ban { position: relative; isolation: isolate; display: block; width: 100%; height: 200px; margin-bottom: 14px; border-radius: 16px; overflow: hidden; opacity: 0.999; text-align: left; }
-.as-pl-ban::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(0deg, #0c0d10f2, #0c0d10a6 34%, #0c0d1000 72%); }
-.as-pl-bandes { position: absolute; inset: 0 -30px; z-index: -2; display: flex; gap: 6px; transform: skewX(-12deg); }
-.as-pl-bandes > span { flex: 1; min-width: 0; overflow: hidden; }
-.as-pl-bandes > span:nth-child(n + 5) { display: none; }
+/* UN BLOC PAR SECTION : sa couleur d'un bord a l'autre de l'ecran, vive derriere le nom, sombre derriere les tuiles. */
+.as-pl-bloc { --vif: color-mix(in srgb, var(--c) 82%, #0c0d10); margin: 0 calc(-1 * var(--as-bord)); padding: 0 var(--as-bord) 36px; background: color-mix(in srgb, var(--c) 24%, #0c0d10); }
+/* La banniere en bandes penchees. Elles commencent apres le nom : jamais d'image dessous. */
+.as-pl-ban { position: relative; display: block; width: calc(100% + 2 * var(--as-bord)); height: 210px; margin: 0 calc(-1 * var(--as-bord)) 16px; overflow: hidden; background: var(--vif); text-align: left; }
+.as-pl-bandes { position: absolute; inset: 0 0 62px; overflow: hidden; }
+.as-pl-bandes::after { content: ""; position: absolute; inset: 0 0 -1px; background: linear-gradient(0deg, var(--vif), transparent 34%); }
+.as-pl-bandes > span { position: absolute; inset: 0 -24px; display: flex; gap: 6px; transform: skewX(-12deg); }
+.as-pl-bandes > span > span { display: grid; flex: 1; min-width: 0; place-items: center; overflow: hidden; }
+.as-pl-bandes > span > span:nth-child(n + 5) { display: none; }
 /* Redressee, l'image deborde de sa bande : hauteur x tan(12 deg) de plus. */
-.as-pl-bandes img { width: calc(100% + 44px); max-width: none; height: 100%; margin-left: -22px; object-fit: cover; object-position: 50% 28%; transform: skewX(12deg); }
-.as-pl-ban-nom { position: absolute; left: 16px; bottom: 12px; font: 700 clamp(34px, 17vw - 18px, 64px)/1.05 Outfit, sans-serif; letter-spacing: -0.02em; color: #fff; text-shadow: 0 2px 20px #0009; }
-.as-pl-ban-action { position: absolute; right: 12px; bottom: 14px; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; min-height: 44px; border-radius: 99px; background: #0c0d10c7; font: 700 16px/1.2 Karla, sans-serif; color: #fff; }
+.as-pl-bandes img { justify-self: start; width: calc(100% + 36px); max-width: none; height: 100%; margin-left: -18px; object-fit: cover; object-position: 50% 28%; transform: skewX(12deg); }
+.as-pl-bandes .as-pl-bande-logo { justify-self: center; width: 72%; height: 42%; margin: 0; object-fit: contain; object-position: 50%; }
+/* Des logos : entiers, donc sans degrade dessus, et les bandes des deux bouts depassent seules. */
+.as-pl-logos > span { inset: 0; }
+.as-pl-logos > span > span:first-child { margin-left: -24px; padding-left: 24px; }
+.as-pl-logos > span > span:nth-child(4) { margin-right: -24px; padding-right: 24px; }
+.as-pl-ban-nom { position: absolute; left: var(--as-bord); bottom: 10px; z-index: 1; font: 700 clamp(34px, 17vw - 18px, 64px)/1.05 Outfit, sans-serif; letter-spacing: -0.02em; color: #fff; }
+.as-pl-ban-action { position: absolute; right: var(--as-bord); bottom: 9px; z-index: 1; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; min-height: 44px; border-radius: 99px; background: #0c0d10c7; font: 700 16px/1.2 Karla, sans-serif; color: #fff; }
 .as-pl-ban-action > svg { transition: transform 0.2s ease-out; }
 [aria-expanded="true"] > .as-pl-ban-action > svg { transform: rotate(180deg); }
+.as-pl-toutes section[data-rangee="recherche"] { padding-bottom: 72px; }
 .as-pl-toutes section[data-rangee="recherche"] h2 { margin-bottom: 10px; }
-.as-pl-toutes :is(.as-pl-ban, .as-pl-cherche button):focus-visible { outline: 2px solid var(--brand-primary, #e94560); outline-offset: 2px; }
+.as-pl-toutes .as-pl-cherche button:focus-visible { outline: 2px solid var(--brand-primary, #e94560); outline-offset: 2px; }
+/* Sur un fond de couleur, le rose ne se verrait pas : au clavier, le bouton passe au blanc. */
+.as-pl-ban:focus-visible { outline: none; }
+.as-pl-ban:focus-visible > .as-pl-ban-action { background: #fff; color: #0c0d10; }
 .as-pl-toutes .as-tuiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 /* Reduite : quatre tuiles, trois sur tablette ; une ligne pleine (deux au telephone). */
 .as-pl-toutes [data-pliee] .as-tuile:nth-child(n + 5) { display: none; }
@@ -227,28 +237,37 @@
 @media (min-width: 640px) {
   .as-pl-toutes .as-tuiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
   .as-pl-cherche { width: 340px; }
-  /* Le nom a gauche, au milieu ; les bandes partent vers la droite. */
-  .as-pl-ban { height: 230px; }
-  .as-pl-ban::before { background: linear-gradient(90deg, #0c0d10f5 8%, #0c0d10c9 30%, #0c0d1000 62%); }
-  .as-pl-bandes { inset: 0 -40px 0 26%; gap: 8px; }
-  .as-pl-bandes > span:nth-child(n + 5) { display: block; }
-  .as-pl-bandes > span:nth-child(n + 7) { display: none; }
+  /* Le nom a gauche, au milieu ; les bandes prennent toute la place qui reste, jusqu'au bord de l'ecran. */
+  .as-pl-ban { display: flex; align-items: center; height: 230px; padding-left: var(--as-bord); }
+  .as-pl-ban-nom { position: static; flex: none; padding-bottom: 0.08em; font-size: 88px; }
+  .as-pl-bandes { position: relative; inset: auto; flex: 1; align-self: stretch; margin-left: 20px; }
+  .as-pl-bandes::after { inset: 0; background: linear-gradient(90deg, var(--vif), transparent 24%); }
+  .as-pl-bandes > span { inset: 0 -40px 0 30px; gap: 8px; }
+  .as-pl-bandes > span > span:nth-child(-n + 5) { display: grid; }
+  .as-pl-logos::after { content: none; }
+  .as-pl-logos > span { inset: 0 0 0 30px; }
+  .as-pl-logos > span > span:first-child { margin-left: 0; padding-left: 0; }
+  .as-pl-logos > span > span:nth-child(4) { margin-right: 0; padding-right: 0; }
+  .as-pl-logos > span > span:last-child { margin-right: -40px; padding-right: 40px; }
   .as-pl-bandes img { width: calc(100% + 72px); margin-left: -36px; }
-  .as-pl-ban-nom { left: 28px; top: 50%; bottom: auto; font-size: 88px; transform: translateY(-54%); }
-  .as-pl-ban-action { right: 18px; bottom: 16px; padding: 0 14px 0 18px; }
+  .as-pl-ban-action { bottom: 18px; padding: 0 14px 0 18px; }
 }
 @media (min-width: 640px) and (max-width: 1023px) {
   .as-pl-toutes [data-pliee] .as-tuile:nth-child(4) { display: none; }
+  /* Peu de place a droite de « Plateformes » : trois logos lisibles plutot que cinq minuscules. */
+  .as-pl-logos > span > span:nth-child(n + 4) { display: none !important; }
+  .as-pl-logos > span > span:nth-child(3) { margin-right: -40px; padding-right: 40px; }
 }
 @media (min-width: 1024px) {
-  .as-pl-toutes { padding: calc(var(--as-nav-h) + 32px) var(--as-bord) 72px; }
+  .as-pl-toutes { padding: calc(var(--as-nav-h) + 32px) var(--as-bord) 0; }
   .as-pl-toutes h1 { font-size: 46px; }
   .as-pl-cherche { width: 400px; }
-  .as-pl-toutes section { margin-top: 72px; }
-  .as-pl-ban { height: clamp(260px, 17vw, 320px); margin-bottom: 18px; }
-  .as-pl-ban-nom { left: clamp(32px, 2.8vw, 52px); font-size: clamp(96px, 7.6vw, 144px); }
-  .as-pl-ban-action { right: 24px; bottom: 22px; }
-  .as-pl-bandes > span:nth-child(n + 7) { display: block; }
+  .as-pl-toutes > .as-pl-bloc { padding-bottom: 64px; }
+  .as-pl-ban { height: clamp(260px, 17vw, 320px); margin-bottom: 24px; }
+  .as-pl-ban-nom { font-size: clamp(92px, 7.4vw, 140px); }
+  .as-pl-ban-action { bottom: 22px; }
+  .as-pl-bandes { margin-left: 40px; }
+  .as-pl-bandes > span > span:nth-child(n) { display: grid; }
   .as-pl-toutes > section:first-of-type { margin-top: 28px; }
   .as-pl-cat-nom { font-size: 42px; }
   .as-pl-toutes .as-tuiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }

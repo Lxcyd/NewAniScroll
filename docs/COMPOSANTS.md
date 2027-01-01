@@ -289,9 +289,11 @@ variante, on l'ajoute au composant.
 - **`transform` et `opacity` seulement** pour ce vol, jamais `clip-path` : il saccadait. Voile et fondu suivent le cadre, sans bord visible.
 - **Aucune ligne entre l'image et le noir** (Luc, 30/12/2026) : coupés au même bord, entre deux pixels, image et dégradé en laissaient
   une, claire. L'image de la page s'arrête 2 px plus haut, sous le noir plein ; pendant le vol, `.as-envol-bord` couvre le bord.
-- **« Toutes les playlists »** ([playlists.tsx](../pages/en/playlists.tsx) ; Luc, 30/12/2026) : chaque section commence par **une bannière en bandes
-  penchées** (`.as-pl-ban`, choix de Luc du 01/01/2027, n° 4 sur 20) : ses images les plus parlantes côte à côte (`BANDES`), son nom en très grand, **ni le
-  nombre, ni une phrase, ni un filet**. Les images sont celles des tuiles, rien de plus à télécharger ; 8 bandes sur PC, 6 sur tablette, 4 au téléphone. **Tout est déplié à l'arrivée**, 4 grandes tuiles par ligne (3 sur tablette, 2 au téléphone) ;
+- **« Toutes les playlists »** ([playlists.tsx](../pages/en/playlists.tsx) ; Luc, 30/12/2026) : chaque section est **un bloc à sa couleur, d'un bord à
+  l'autre de l'écran** (`.as-pl-bloc`, `BANNIERES` ; Luc, 01/01/2027 : « on a du mal à voir quand on change de thème »), vive derrière le nom, sombre derrière les
+  tuiles. En tête, **une bannière en bandes penchées** (n° 4 sur 20) et le nom en très grand, **ni nombre, ni phrase, ni filet**. **Aucune image sous le nom** : les
+  bandes commencent après lui. **Jamais les images des tuiles d'en dessous**, et un sujet propre à la section : vrais logos sur leurs couleurs pour Plateformes, crayon
+  et couleur pour Studios (`public/playlists/b/`). 7 bandes sur PC, 5 sur tablette, 4 au téléphone (logos : 5, 3, 4, toujours entiers). **Tout est déplié à l'arrivée**, 4 grandes tuiles par ligne (3 sur tablette, 2 au téléphone) ;
   « Tout voir / Réduire » **dans la bannière, en bas à droite** (toute la bannière se clique), rien sous les tuiles, **aucun raccourci** d'une catégorie à l'autre.
   En tête : titre, recherche, puis les sections.
   Recherche ([recherche.ts](../lib/playlists/recherche.ts)) par nom, catégorie et phrase, sans accents. Ce qui est réduit et cherché est retenu
