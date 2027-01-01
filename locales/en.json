@@ -3753,11 +3753,14 @@
     "compte_one": "{{count}} anime",
     "compte_other": "{{count}} anime",
     "trier": "Sort",
+    "voirPlus": "Show more anime",
+    "charge": "Loading…",
+    "rate": "AniList isn’t responding. Try again in a moment.",
     "tri": {
-      "ordre": "Our order",
       "note": "Score",
       "pop": "Popularity",
-      "recents": "Newest"
+      "recents": "Newest",
+      "sortie": "Release order"
     },
     "familles": {
       "genres": "Genres",

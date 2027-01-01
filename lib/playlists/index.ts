@@ -18,6 +18,8 @@ export type Playlist = {
   nom: Deux<string>;
   phrase: Deux<string>;
   titre: Deux<Titre>;
+  /** La couleur moyenne de l'image : elle tient la place en attendant (ajoute.py). */
+  c: string;
   /** Empreinte de l'image, posee par ajoute.py. */
   v?: string;
 };

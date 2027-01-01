@@ -2,7 +2,7 @@
 
     <venv>/bin/python tools/playlists/ajoute.py <dossier de cache> [cle ...]
 
-Tout est decrit dans univers.json, themes.json et envies.json : image, recadrage, logo, animes. Il faut numpy, Pillow et rsvg-convert.
+Tout est decrit dans univers.json, themes.json, envies.json et epoques.json : image, recadrage, logo, animes. Il faut numpy, Pillow et rsvg-convert.
 Relancable : une playlist deja la est refaite a sa place. Apres fabrique.py, qui repart de zero, le relancer.
 
   image   adresse d'origine ; « zone » [x, y, taille], en part de l'image, sort le visage de sous le logo
@@ -48,10 +48,10 @@ def logo(f, u, garde, clair):
         a = np.asarray(im).copy(); h, w = a.shape[:2]; m = np.zeros((h, w), bool)
         for x0, y0, x1, y1 in garde: m[int(y0 * h):int(y1 * h), int(x0 * w):int(x1 * w)] = True
         a[~m] = 0; im = serre(Image.fromarray(a))
-    im.thumbnail((800, 420), Image.LANCZOS)
+    im.thumbnail((640, 336), Image.LANCZOS)  # deux fois sa taille sur une tuile
     al = np.asarray(im)[..., 3].astype(float); yy, xx = np.indices(al.shape); s = al.sum(); ar = im.width / im.height
     dx, dy = ((xx + .5) * al).sum() / s / im.width - .5, ((yy + .5) * al).sum() / s / im.height - .5
-    im.save(f"{OUT}/{f}", quality=92, method=6, alpha_quality=100)
+    im.save(f"{OUT}/{f}", quality=84, method=6, alpha_quality=90)
     return [f, round(ar, 3), round(min(math.sqrt(AIRE * ar) * 100, LMAX, HMAX * ar), 2), round(-dx * 100, 2), round(-dy * 100, 2)]
 
 def une(p):
@@ -83,7 +83,7 @@ def anilist(ids):
     assert set(R) == {str(i) for i in ids}, "AniList ne connait pas tous ces animes"
     return R
 
-P = [p for p in [*json.load(open(f"{ICI}/univers.json")), *json.load(open(f"{ICI}/themes.json")), *json.load(open(f"{ICI}/envies.json"))] if not SEULES or p["cle"] in SEULES]
+P = [p for p in [*json.load(open(f"{ICI}/univers.json")), *json.load(open(f"{ICI}/themes.json")), *json.load(open(f"{ICI}/envies.json")), *json.load(open(f"{ICI}/epoques.json"))] if not SEULES or p["cle"] in SEULES]
 with ThreadPoolExecutor(8) as e: N = list(e.map(une, P))
 A = anilist(sorted({i for p in P for i in p["animes"]}))
 cat = json.load(open(f"{LIB}/catalogue.json")); cont = json.load(open(f"{LIB}/contenu.json"))
@@ -97,6 +97,8 @@ cont["animes"].update(A)
 rang = {k: i for i, k in enumerate(json.load(open(f"{ICI}/ordre-univers.json")))}
 suite = iter(sorted((c for c in cat if c["famille"] == "univers"), key=lambda c: rang.get(c["cle"], len(rang))))
 cat = [next(suite) if c["famille"] == "univers" else c for c in cat]
+for c in cat:  # la couleur moyenne de l'image, qui tient sa place pendant qu'elle arrive
+    if "c" not in c or c["cle"] in {n["cle"] for n in N}: c["c"] = "#%02x%02x%02x" % Image.open(f"{OUT}/t/{c['cle']}.webp").convert("RGB").resize((1, 1), Image.BOX).getpixel((0, 0))
 assert len({c["slug"] for c in cat}) == len(cat), "deux playlists ont la meme adresse"
 json.dump(cat, open(f"{LIB}/catalogue.json", "w"), ensure_ascii=False, indent=0)
 json.dump(cont, open(f"{LIB}/contenu.json", "w"), ensure_ascii=False, separators=(",", ":"))

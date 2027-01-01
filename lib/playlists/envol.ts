@@ -84,15 +84,27 @@ export function prepare(cle: string): HTMLImageElement {
   void i.decode().catch(() => {});
   return i;
 }
-/** Une tuile qu'on voit : son image arrive dans le cache du navigateur, sans etre decodee. */
+/** Une tuile qu'on voit : son image arrive dans le cache du navigateur, sans etre decodee. Une seule a la fois : seize d'un
+    coup prenaient la place des tuiles suivantes (01/01/2027). */
 const demandees = new Set<string>();
+const file: string[] = [];
+let occupe = false;
+function suivante() {
+  // La derniere vue d'abord : les autres sont peut-etre deja loin.
+  const cle = file.pop();
+  occupe = !!cle;
+  if (!cle) return;
+  const i = new Image();
+  (i as any).fetchPriority = "low";
+  i.onload = i.onerror = suivante;
+  i.src = image(cle, "g");
+}
 export function enCache(cle: string) {
   const c = (navigator as any).connection;
   if (demandees.has(cle) || c?.saveData || /2g|3g/.test(c?.effectiveType ?? "")) return;
   demandees.add(cle);
-  const i = new Image();
-  (i as any).fetchPriority = "low";
-  i.src = image(cle, "g");
+  file.push(cle);
+  if (!occupe) suivante();
 }
 
 export const enVol = (cle: string) => vol?.p.cle === cle && !vol.retour;
@@ -113,11 +125,18 @@ function avance(x: number): number {
 }
 const entre = (a: Boite, b: Boite, e: number): Boite => ({ x: a.x + (b.x - a.x) * e, y: a.y + (b.y - a.y) * e, w: a.w + (b.w - a.w) * e, h: a.h + (b.h - a.h) * e });
 
-/** Le cadre dans la boite `b`, et l'image qui s'y contre-deforme pour rester droite. */
-function etat(v: Vol, b: Boite): [string, string] {
+/** Le navigateur pose une image sur des pixels entiers : viser a cote la ferait sauter d'un pixel a l'arrivee. */
+const entiere = (b: Boite): Boite => {
+  const d = devicePixelRatio || 1;
+  const r = (x: number) => Math.round(x * d) / d;
+  const [x, y] = [r(b.x), r(b.y)];
+  return { x, y, w: r(b.x + b.w) - x, h: r(b.y + b.h) - y };
+};
+/** Le cadre dans la boite `b`, et l'image (`S`, a l'ecran) qui s'y contre-deforme pour rester droite. */
+function etat(v: Vol, b: Boite, S = couvre(b, v.p.cadre)): [string, string] {
   const { H } = v;
   const [sx, sy] = [b.w / H.w, b.h / H.h];
-  const [S, F] = [couvre(b, v.p.cadre), couvre(H, v.p.cadre)];
+  const F = couvre(H, v.p.cadre);
   return [
     `translate(${b.x - H.x}px, ${b.y - H.y}px) scale(${sx}, ${sy})`,
     `translate(${(S.x - b.x) / sx - (F.x - H.x)}px, ${(S.y - b.y) / sy - (F.y - H.y)}px) scale(${S.w / F.w / sx}, ${S.h / F.h / sy})`,
@@ -141,7 +160,15 @@ function vaCadre(v: Vol, b: Boite, r: number, duree: number) {
   const de: Boite = { x: v.H.x + m.e, y: v.H.y + m.f, w: v.H.w * m.a, h: v.H.h * m.d };
   const radius = s.borderRadius;
   [v.cadre, v.fond, v.bord].forEach((e) => e.getAnimations().forEach((a) => a.cancel()));
-  const pas = Array.from({ length: ETAPES + 1 }, (_, i) => etat(v, entre(de, b, avance(i / ETAPES))));
+  // Vers une tuile (`r`) : l'image finit la ou la tuile la pose, au pixel pres.
+  const S = couvre(b, v.p.cadre);
+  const ecart = r ? entiere(S) : S;
+  const pas = Array.from({ length: ETAPES + 1 }, (_, i) => {
+    const e = avance(i / ETAPES);
+    const k = entre(de, b, e);
+    const s = couvre(k, v.p.cadre);
+    return etat(v, k, { x: s.x + (ecart.x - S.x) * e, y: s.y + (ecart.y - S.y) * e, w: s.w + (ecart.w - S.w) * e, h: s.h + (ecart.h - S.h) * e });
+  });
   const o = { duration: duree, fill: "backwards" as const };
   [v.cadre.style.transform, v.fond.style.transform] = pas[ETAPES];
   v.bord.style.transform = pas[ETAPES][0];
@@ -349,7 +376,12 @@ function seRange(v: Vol, o: { page: string; rangee?: string }) {
     va(v.degrade, { opacity: "0" }, 260, 0, "ease-out"),
     va(v.trait, { opacity: "0" }, 260, 0, "ease-out"),
     va(v.ombre, { opacity: "1" }, 300, 100, "ease-out"),
-  ]).then(() => enleve(v));
+  ]).then(async () => {
+    // La tuile est dessous, a la meme place : le calque s'efface dessus.
+    t.style.visibility = "";
+    await va(v.couche, { opacity: "0" }, 120, 0, "linear");
+    enleve(v);
+  });
 }
 
 if (typeof window !== "undefined") {

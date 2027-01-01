@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { adresse, image, langue, type Playlist } from "@/lib/playlists";
 import { decolle, enCache, prepare } from "@/lib/playlists/envol";
 
 /** Le titre dessine, a la taille voulue : `ref` = largeur de tuile dont il est un pourcentage. */
-export function TitrePlaylist({ p, className = "", ref_ = "100%" }: { p: Playlist; className?: string; ref_?: string }) {
+export function TitrePlaylist({ p, className = "", ref_ = "100%", tard }: { p: Playlist; className?: string; ref_?: string; tard?: boolean }) {
   const { i18n } = useTranslation();
   const l = langue(i18n.language);
   const [f, ratio, w, dx, dy] = p.titre[l];
@@ -17,6 +17,7 @@ export function TitrePlaylist({ p, className = "", ref_ = "100%" }: { p: Playlis
       alt={p.nom[l]}
       draggable={false}
       decoding="async"
+      loading={tard ? "lazy" : undefined}
       className={className}
       style={{ width: `calc(${ref_} * ${w / 100})`, aspectRatio: String(ratio), translate: ref_ === "100%" ? `${dx}% ${dy}%` : undefined }}
     />
@@ -52,6 +53,7 @@ export default function Tuile({ p, className = "", attend = false }: { p: Playli
       prefetch={false}
       data-playlist={p.cle}
       className={`as-tuile ${className}`}
+      style={{ "--fond": p.c } as CSSProperties}
       draggable={false}
       onPointerEnter={(e) => e.pointerType === "mouse" && prepare(p.cle)}
       onPointerDown={() => prepare(p.cle)}
@@ -66,7 +68,8 @@ export default function Tuile({ p, className = "", attend = false }: { p: Playli
         // eslint-disable-next-line @next/next/no-img-element
         <img className="as-tuile-image" src={image(p.cle, "t")} alt="" loading="lazy" decoding="async" draggable={false} style={{ objectPosition: `${p.cadre[0]}% ${p.cadre[1]}%` }} />
       )}
-      <TitrePlaylist p={p} />
+      {/* `tard` : 220 titres et logos pesaient 6 Mo et passaient avant les images qu'on voit (01/01/2027). */}
+      <TitrePlaylist p={p} tard />
     </Link>
   );
 }

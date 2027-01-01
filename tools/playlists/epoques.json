@@ -1,0 +1,43 @@
+[
+ {
+  "cle": "a20",
+  "slug": "the-2020s",
+  "famille": "epoques",
+  "nom": {
+   "fr": "Années 2020",
+   "en": "The 2020s"
+  },
+  "phrase": {
+   "fr": "De 2020 à aujourd’hui : Frieren, Chainsaw Man, Solo Leveling.",
+   "en": "From 2020 to today: Frieren, Chainsaw Man, Solo Leveling."
+  },
+  "image": "https://image.tmdb.org/t/p/original/mplZTqxwomZrEV5XRMUgAALwLzU.jpg",
+  "police": "Unbounded",
+  "animes": [
+   113415,
+   127230,
+   154587,
+   140960,
+   151807,
+   124080,
+   108465,
+   171018,
+   120377,
+   150672,
+   161645,
+   137822,
+   132405,
+   116589,
+   128893,
+   120120,
+   130298,
+   114535,
+   151801,
+   153288,
+   133965,
+   115230,
+   141391,
+   113813
+  ]
+ }
+]

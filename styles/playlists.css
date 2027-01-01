@@ -25,6 +25,12 @@
   :root { --as-bord: calc(6.5vw + 20px); }
 }
 
+/* Entiers, pour que rien ne tombe entre deux pixels (voir « PIXELS ENTIERS »). */
+@supports (width: round(down, 1px, 1px)) {
+  @media (min-width: 1024px) { :root { --as-bord: round(calc(2.5vw + 20px), 1px); } }
+  @media (min-width: 1280px) { :root { --as-bord: round(calc(6.5vw + 20px), 1px); } }
+}
+
 /* ── La tuile ── */
 .as-tuile {
   position: relative;
@@ -63,7 +69,7 @@
   inset: 1px;
   z-index: -3;
   border-radius: inherit;
-  background: #1a1c22;
+  background: var(--fond, #1a1c22);
 }
 .as-tuile > img[data-titre],
 .as-pl-titre {
@@ -166,6 +172,12 @@
 }
 .as-pl-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 18px 10px; padding-inline: var(--as-bord); }
 .as-pl-grille > .as-poster { width: auto; }
+/* « Voir plus » : rose, large, au milieu (Luc, 01/01/2027 : « un bouton bien visible »). */
+.as-pl-plus { position: relative; display: grid; justify-items: center; gap: 10px; padding: 36px var(--as-bord) 0; }
+.as-pl-plus > .as-bouton { min-width: min(100%, 340px); min-height: 56px; font-size: 18px; }
+.as-pl-plus > .as-bouton[aria-disabled="true"] { opacity: 0.6; }
+.as-pl-plus > p:empty { display: none; }
+.as-pl-plus > p { font: 16px/1.35 Karla, sans-serif; color: #ff9fb0; }
 .as-pl-voisines { padding: 56px var(--as-bord) 0; }
 .as-pl-voisines h2 { margin-bottom: 14px; font: 600 21px/1.15 Outfit, sans-serif; color: #fff; }
 .as-lien-tout { display: inline-flex; align-items: center; min-height: 44px; font: 700 16px/1.2 Karla, sans-serif; color: #fff; transition: color 0.15s; }
@@ -186,6 +198,7 @@
 .as-pl[data-etat="pose"] .as-pl-entre { animation: as-pl-entre 0.42s 0.12s cubic-bezier(0.22, 1, 0.36, 1) both; }
 .as-pl[data-etat="pose"] .as-pl-carte,
 .as-pl-grille[data-trie] .as-pl-carte { animation: as-pl-entre 0.46s calc(var(--i, 0) * 32ms) cubic-bezier(0.22, 1, 0.36, 1) both; }
+.as-pl-grille .as-pl-neuve { animation: as-pl-entre 0.46s calc(var(--i, 0) * 32ms) cubic-bezier(0.22, 1, 0.36, 1) both; }
 .as-pl .as-fiche-chrome { transition: opacity 0.25s; }
 @keyframes as-pl-entre {
   from { opacity: 0; transform: translateY(26px); }
@@ -206,7 +219,10 @@
 .as-pl-cat-nom { font: 700 34px/1.15 Outfit, sans-serif; color: #fff; }
 /* Sur le noir de la page, sans couleur ; ce qui separe les sections, c'est l'espace (n° 7 sur 30, Luc, 01/01/2027). */
 .as-pl-bloc { scroll-margin-top: calc(var(--as-nav-h) + 74px); }
+.as-pl-bloc { display: flow-root; }
 .as-pl-bloc + .as-pl-bloc { margin-top: 100px; }
+/* Reduite : la banniere seule, et la section suivante se rapproche. */
+.as-pl-bloc[data-pliee] + .as-pl-bloc { margin-top: 24px; }
 .as-pl-corps { min-width: 0; padding-bottom: 72px; }
 /* Ou l'on est (components/shared/Sommaire.tsx) : des puces qui collent en haut, une colonne a gauche des 1280 px. */
 .as-pl-rail { display: none; }
@@ -248,8 +264,8 @@ html[data-dock-moyen] body:has(.as-pl-puces) { overflow-x: clip; overflow-y: vis
 .as-pl-ban:focus-visible { outline: none; }
 .as-pl-ban:focus-visible > .as-pl-ban-action { background: #fff; color: #0c0d10; }
 .as-pl-toutes .as-tuiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-/* Reduite : quatre tuiles, trois sur tablette ; une ligne pleine (deux au telephone). */
-.as-pl-toutes [data-pliee]:not([data-replie]) .as-tuile:nth-child(n + 5) { display: none; }
+/* Reduite : plus aucune tuile (Luc, 01/01/2027). */
+.as-pl-toutes [data-pliee]:not([data-replie]) > .as-tuiles { display: none; }
 .as-pl-rien { padding: 72px 10px; text-align: center; font: 17px/1.4 Karla, sans-serif; color: #b0b1bb; }
 @media (min-width: 640px) {
   .as-pl-toutes .as-tuiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
@@ -270,7 +286,6 @@ html[data-dock-moyen] body:has(.as-pl-puces) { overflow-x: clip; overflow-y: vis
   .as-pl-ban-action { right: 18px; bottom: 18px; padding: 0 14px 0 18px; }
 }
 @media (min-width: 640px) and (max-width: 1023px) {
-  .as-pl-toutes [data-pliee]:not([data-replie]) .as-tuile:nth-child(4) { display: none; }
   /* Peu de place a droite de « Plateformes » : trois logos lisibles plutot que cinq minuscules. */
   .as-pl-logos > span > span:nth-child(n + 4) { display: none !important; }
   .as-pl-logos > span > span:nth-child(3) { margin-right: -40px; padding-right: 40px; }
@@ -281,8 +296,9 @@ html[data-dock-moyen] body:has(.as-pl-puces) { overflow-x: clip; overflow-y: vis
   .as-pl-cherche { width: 400px; }
   .as-pl-bloc { scroll-margin-top: calc(var(--as-nav-h) + 82px); }
   .as-pl-bloc + .as-pl-bloc { margin-top: 200px; }
+  .as-pl-bloc[data-pliee] + .as-pl-bloc { margin-top: 32px; }
   .as-pl-corps { padding-bottom: 120px; }
-  .as-pl-ban { height: clamp(260px, 17vw, 320px); margin-bottom: 24px; }
+  .as-pl-ban { height: clamp(260px, 17vw, 320px); height: round(clamp(260px, 17vw, 320px), 1px); margin-bottom: 24px; }
   .as-pl-ban-nom { font-size: clamp(92px, 7.4vw, 140px); }
   .as-pl-ban-action { right: 22px; bottom: 22px; }
   .as-pl-bandes { margin-left: 40px; }
@@ -295,12 +311,36 @@ html[data-dock-moyen] body:has(.as-pl-puces) { overflow-x: clip; overflow-y: vis
 @media (min-width: 1280px) {
   /* La colonne prend sur la marge de gauche : la banniere et les tuiles gardent presque toute leur largeur.
      Panneau de droite ouvert et moins de 1280 px de page : les puces. */
-  html:not([data-dock-moyen]) .as-pl-toutes { padding-inline: calc(2.5vw + 208px) calc(2.5vw + 20px); }
+  html:not([data-dock-moyen]) .as-pl-toutes { padding-inline: calc(2.5vw + 208px) calc(2.5vw + 20px); padding-inline: round(calc(2.5vw + 208px), 1px) round(calc(2.5vw + 20px), 1px); }
   html:not([data-dock-moyen]) .as-pl-rail { display: flex; left: calc(2.5vw + 4px); top: calc(var(--as-nav-h) + 32px); width: 176px; }
   .as-pl-rail button { font-size: 17px; line-height: 24px; }
   html:not([data-dock-moyen]) .as-pl-puces { display: none; }
   html:not([data-dock-moyen]) .as-pl-bloc { scroll-margin-top: calc(var(--as-nav-h) + 24px); }
   html:not([data-dock-moyen]) .as-pl-corps > section:first-of-type { margin-top: 28px; }
+}
+
+/* ── PIXELS ENTIERS (Luc, 01/01/2027 : « a la toute fin, l'image se repositionne d'un pixel ») ──
+   Une tuile posee entre deux pixels y glisse pendant une animation, puis le navigateur la recale : image et titre sautaient.
+   Largeur, hauteur et place d'une tuile sont donc des nombres entiers de pixels. */
+.as-pl-toutes .as-tuiles { --col: 2; --trou: 10px; }
+.as-pl-toutes h1 { line-height: 44px; }
+.as-pl-cat-nom { line-height: 40px; }
+@supports (width: round(down, 1px, 1px)) {
+  :root { --as-tuile-h: round(calc(var(--as-tuile-l) / 1.95), 1px); }
+  .as-rg-defile > .as-tuile { height: var(--as-tuile-h); aspect-ratio: auto; }
+  .as-pl-corps { container-type: inline-size; }
+  .as-pl-toutes .as-tuiles {
+    --l: round(down, calc((100cqw - (var(--col) - 1) * var(--trou)) / var(--col)), 1px);
+    grid-template-columns: repeat(var(--col), var(--l));
+    grid-auto-rows: round(calc(var(--l) / 1.95), 1px);
+  }
+  .as-pl-toutes .as-tuile { aspect-ratio: auto; }
+}
+@media (min-width: 640px) { .as-pl-toutes .as-tuiles { --col: 3; --trou: 14px; } }
+@media (min-width: 1024px) {
+  .as-pl-toutes .as-tuiles { --col: 4; --trou: 18px; }
+  .as-pl-toutes h1 { line-height: 52px; }
+  .as-pl-cat-nom { line-height: 48px; }
 }
 
 /* ── Un choix parmi quelques-uns : le choisi en rose, comme `Choix` des parametres ── */

@@ -28,7 +28,7 @@ const BANNIERES: Record<Famille, Bande[]> = {
   studios: ["ghibli", "mappa", "ufotable", "kyoani", "bones", "madhouse", "trigger"],
   univers: ["onepiece", "naruto", "dragonball", "demonslayer", "jjk", "aot", "mha"],
   plateformes: [logo("crunchyroll", "#1b1b1f"), logo("netflix", "#0b0b0b"), logo("prime", "#1377c9"), logo("disney", "#0e2a6b"), logo("adn", "#e9eef5")],
-  epoques: ["a90", "yuyu", "eva", "a00", "naruto", "geass", "a10"],
+  epoques: ["a90", "yuyu", "eva", "a00", "naruto", "a20", "a10"],
 };
 
 const ICONES: Record<Famille, typeof TagIcon> = {
@@ -42,11 +42,11 @@ const ICONES: Record<Famille, typeof TagIcon> = {
 };
 const laSection = (f: string) => document.querySelector<HTMLElement>(`.as-pl-bloc[data-rangee="${f}"]`);
 
-/** Une categorie : sa banniere en bandes penchees, ses tuiles. Toutes, ou une ligne si on la reduit (Luc, 01/01/2027). */
+/** Une categorie : sa banniere en bandes penchees, puis toutes ses tuiles ; reduite, la banniere seule (Luc, 01/01/2027 : « ca doit
+    vraiment tout cacher »). */
 function Categorie({ f, ouverte, bascule }: { f: Famille; ouverte: boolean; bascule: () => void }) {
   const { t } = useTranslation();
   const l = deFamille(f);
-  const pliable = l.length > 4;
   const boite = useRef<HTMLElement>(null), grille = useRef<HTMLDivElement>(null);
   const clic = () => glisse(boite.current!, grille.current!, !ouverte, () => flushSync(bascule));
   const banniere = (
@@ -72,19 +72,15 @@ function Categorie({ f, ouverte, bascule }: { f: Famille; ouverte: boolean; basc
     </>
   );
   return (
-    <section ref={boite} data-rangee={f} data-pliee={(pliable && !ouverte) || undefined} className="as-pl-bloc">
+    <section ref={boite} data-rangee={f} data-pliee={!ouverte || undefined} className="as-pl-bloc">
       <h2>
-        {pliable ? (
-          <button type="button" className="as-pl-ban" aria-expanded={ouverte} aria-controls={`liste-${f}`} onClick={clic}>
-            {banniere}
-            <span className="as-pl-ban-action">
-              <span className="max-sm:sr-only">{t(ouverte ? "playlists.reduire" : "playlists.toutVoir")}</span>
-              <ChevronDownIcon className="h-5 w-5" strokeWidth={2.2} aria-hidden />
-            </span>
-          </button>
-        ) : (
-          <span className="as-pl-ban">{banniere}</span>
-        )}
+        <button type="button" className="as-pl-ban" aria-expanded={ouverte} aria-controls={`liste-${f}`} onClick={clic}>
+          {banniere}
+          <span className="as-pl-ban-action">
+            <span className="max-sm:sr-only">{t(ouverte ? "playlists.reduire" : "playlists.toutVoir")}</span>
+            <ChevronDownIcon className="h-5 w-5" strokeWidth={2.2} aria-hidden />
+          </span>
+        </button>
       </h2>
       <div ref={grille} className="as-tuiles" id={`liste-${f}`}>
         {l.map((p) => (
