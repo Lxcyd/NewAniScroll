@@ -61,7 +61,7 @@
 .as-so-bandeau > a:focus-visible .as-bouton { outline: 3px solid #fff; outline-offset: 3px; }
 
 /* ── La page ── */
-.as-so-page { min-height: 100vh; padding: calc(var(--as-nav-h) + 78px) var(--as-bord) 56px; background: var(--as-fond); }
+.as-so-page { position: relative; min-height: 100vh; padding: calc(var(--as-nav-h) + 78px) var(--as-bord) 56px; background: var(--as-fond); }
 .as-so-page h1 { font: 700 34px/1.1 Outfit, sans-serif; color: #fff; }
 .as-so-page > p { margin-top: 12px; font: 16px/1.4 Karla, sans-serif; color: #b0b1bb; }
 .as-so-choix { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 20px; margin-top: 18px; }
@@ -71,11 +71,25 @@
   .as-so-choix > .as-seg:first-child { margin-inline: calc(-1 * var(--as-bord)); width: 100vw; max-width: 100vw; border-radius: 0; padding: 0 var(--as-bord); gap: 6px; background: none; }
   .as-so-choix > .as-seg:first-child button:not([aria-pressed="true"]) { background: #1c1e25; }
 }
+/* Le tri : la case rose glisse d'un bouton a l'autre (`glisseCase`). */
+.as-so-tri { isolation: isolate; }
+.as-so-tri button { position: relative; }
+.as-so-tri button[aria-pressed="true"] { background: none; }
+/* Celles qui partent quand on range autrement (lib/sorties/rangement.ts) : derriere les autres, dans le rognage de la page. */
+.as-so-depart { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.as-so-depart > * { position: absolute; list-style: none; container-type: inline-size; }
+.as-so-depart .as-so-ban { --u: 1cqw; }
+:is(.as-so-grille, .as-so-autres > ul) > li { position: relative; z-index: 1; min-width: 0; }
 .as-so-grille { display: grid; gap: 10px; margin-top: 18px; }
-.as-so-grille > li { container-type: inline-size; min-width: 0; }
+.as-so-grille > li { container-type: inline-size; }
 .as-so-grille .as-so-ban { --u: 1cqw; }
 .as-so-grille a { display: block; border-radius: 12px; }
 .as-so-grille a:focus-visible { outline: 2px solid var(--brand-primary, #e94560); outline-offset: 2px; }
+/* Les autres : une affiche chacun, comme dans une playlist ouverte. */
+.as-so-autres { margin-top: 44px; }
+.as-so-autres h2 { font: 600 23px/1.2 Outfit, sans-serif; color: #fff; }
+.as-so-autres > ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 18px 10px; margin-top: 18px; }
+:is(.as-so-autres, .as-so-depart) .as-poster { width: auto; }
 @media (hover: hover) {
   .as-so-grille a:hover .as-so-fond { transform: scale(1.04); }
 }
@@ -85,6 +99,9 @@
 @media (min-width: 1024px) {
   .as-so-page { padding: calc(var(--as-nav-h) + 32px) var(--as-bord) 72px; }
   .as-so-page h1 { font-size: 46px; }
+  .as-so-autres { margin-top: 64px; }
+  .as-so-autres h2 { font-size: 28px; }
+  .as-so-autres > ul { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 28px 20px; }
   .as-so-choix .as-seg button { min-height: 40px; }
 }
 @media (min-width: 1180px) {

@@ -3715,6 +3715,8 @@
     "sansDate": "Sans date",
     "tri": { "date": "Date de sortie", "note": "Note" },
     "noteSous": "Ils ne sont pas encore sortis : c'est la note de la saison d'avant.",
+    "autres_one": "Et un autre, moins connu",
+    "autres_other": "Et {{count}} autres, moins connus",
     "quoi": {
       "saison": "Saison {{n}}",
       "suite": "Saison {{n}} (suite)",

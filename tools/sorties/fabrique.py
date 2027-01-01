@@ -2,6 +2,7 @@
 
 Usage : python3 tools/sorties/fabrique.py <dossier de travail>
 Le dossier contient `choix.py` (image, place du visage, logo de chaque titre), `comp.py` (le montage) et `data.json` (sa sortie).
+Les titres deja au depot et absents du dossier y restent ; un titre du dossier remplace le sien.
 Ecrit : b/ = fonds 960 x 290, l/ = logos, m/ = petites bannieres 480 x 145 logo compris, pour le bandeau de l'accueil.
 """
 import io, json, math, os, re, shutil, sys, urllib.request
@@ -13,6 +14,26 @@ SANS = {  # pas de logo utilisable : le titre est ecrit
     186822: ("The Guy\nShe Was\nInterested In", "Permanent+Marker", "#d8ff4a"),
     197620: ("SEKIRO\nNO DEFEAT", "Cinzel:wght@700", "#ffffff"),
     204738: ("Ruri\nDragon", "Dela+Gothic+One", "#a9c6ff"),
+    204579: ("Are You a\nJirai Girl,\nChihara-san?", "Mochiy+Pop+One", "#ffb3cf"),
+    216624: ("SSS-CLASS\nREVIVAL HUNTER", "Russo+One", "#ffffff"),
+    186741: ("The Kept Man\nof the Princess\nKnight", "Cormorant+Garamond:wght@700", "#ffe3dc"),
+    199597: ("KINDERGARTEN\nWARS", "Bangers", "#ffd94a"),
+    221222: ("Window\nBetween Us", "Quicksand:wght@700", "#ffffff"),
+    194213: ("ghost\nend of night", "Special+Elite", "#ffffff"),
+    183960: ("Otherworldly\nMunchkin", "Luckiest+Guy", "#ffdf6b"),
+    200578: ("Isshiki-san\nWants to\nKnow Love", "Fredoka:wght@700", "#ffffff"),
+    163794: ("THE BOXER", "Anton", "#ffffff"),
+    209661: ("Magical\nBuffs", "Luckiest+Guy", "#8fd0ff"),
+    213877: ("MURCIÉLAGO", "Cinzel:wght@800", "#ffffff"),
+    169102: ("BEAT &\nMOTION", "Archivo+Black", "#ffffff"),
+    214368: ("Kusunoki-san", "Mochiy+Pop+One", "#ffc4dc"),
+    197095: ("Mercedes and\nthe Waning Moon", "Cinzel:wght@700", "#dfe2ff"),
+    189121: ("BanG Dream!\nMyGO!!!!! //\nAve Mujica", "Montserrat:wght@800", "#ffffff"),
+    210945: ("The Witch\nand the\nMercenary", "Cormorant+Garamond:wght@700", "#e9e2ff"),
+    206798: ("My Sword Saint\nMaster Is\nToo Cute", "Luckiest+Guy", "#9fe9ff"),
+    187303: ("GIANT\nOJOSAMA", "Dela+Gothic+One", "#ffffff"),
+    194030: ("Gacha Girls\nCorps", "Luckiest+Guy", "#ffd66e"),
+    198728: ("Inherit\nthe Winds", "Permanent+Marker", "#ffffff"),
 }
 
 
@@ -69,7 +90,8 @@ for r in R:
     b = Image.open(f"{T}/site/b/{i}.webp").convert("RGB")
     shutil.copy(f"{T}/site/b/{i}.webp", f"public/sorties/b/{i}.webp")
     l = titre(*SANS[i]) if i in SANS else Image.open(f"{T}/site/l/{i}.webp").convert("RGBA")
-    l.save(f"public/sorties/l/{i}.webp", quality=90, method=6)
+    if i in SANS: l.save(f"public/sorties/l/{i}.webp", quality=90, method=4)
+    else: shutil.copy(f"{T}/site/l/{i}.webp", f"public/sorties/l/{i}.webp")  # deja au bon format ; le refaire prend 7 s
     k = l.width / l.height
     # la meme taille que `.as-so-logo` (styles/sorties.css), en pourcentage de la largeur
     w = min(29, 21 * k, 18.5 * math.sqrt(k)) / 100 * 480
@@ -79,6 +101,7 @@ for r in R:
     p.save(f"public/sorties/m/{i}.webp", quality=74, method=6)
     d = m["startDate"]
     S.append(dict(id=i, title=m["title"], quoi=cle(r["q"]), an=d["year"], mois=d["month"], jour=d["day"], pop=m["popularity"], note=m["averageScore"] or avant(m), ratio=round(k, 3), fond=r["f"], couleur=r["c"]))
+S = [s for s in json.load(open("lib/sorties/sorties.json")) if s["id"] not in M] + S
 open("lib/sorties/sorties.json", "w").write("[\n" + ",\n".join(json.dumps(s, ensure_ascii=False) for s in S) + "\n]\n")
 print(len(S), "titres ; sans note :", [s["title"]["romaji"][:30] for s in S if not s["note"]])
 print({d: sum(os.path.getsize(f"public/sorties/{d}/{f}") for f in os.listdir(f"public/sorties/{d}")) // 1024 for d in "blm"}, "Ko")

@@ -1,6 +1,6 @@
 // Usage : node tools/browser-check/sorties.mjs <site> <largeur> <port cdp> [dossier de captures] [langue]
 // LES SORTIES DE L'ANNEE : le bandeau de l'accueil avance (animations reduites annoncees, comme chez Luc),
-// ne saccade pas, mene a la page ; la page filtre par mois et trie. Une visite par execution : ne pas boucler.
+// ne saccade pas, mene a la page ; la page filtre par mois et trie. `PAGE=1` : la page seule. Une visite par execution : ne pas boucler.
 import { spawn } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -23,11 +23,12 @@ await cdp("Runtime.enable"); await cdp("Page.enable");
 await cdp("Network.setUserAgentOverride", { userAgent: (await cdp("Browser.getVersion")).userAgent.replace("HeadlessChrome", "Chrome"), acceptLanguage: lang });
 await cdp("Emulation.setDeviceMetricsOverride", { width: W, height: tel ? 844 : 900, deviceScaleFactor: tel ? 2 : 1, mobile: tel });
 if (tel) await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
-await cdp("Page.navigate", { url: site + "/en" });
-await attend(`!!window.next?.router?.isReady && !!document.querySelector(".as-so-bandeau")`);
+await cdp("Page.navigate", { url: site + (process.env.PAGE ? "/en/releases" : "/en") });
+if (!process.env.PAGE) await attend(`!!window.next?.router?.isReady && !!document.querySelector(".as-so-bandeau")`);
 await dors(3500);
 // La fenetre des nouveautes couvre tout.
 for (let i = 0; i < 12 && (await ev(`(() => { const b = [...document.querySelectorAll('[role=dialog] button, .as-sheet-root button')].find((b) => /Compris|Got it/.test(b.innerText)); b?.click(); return !b })()`)); i++) await dors(300);
+if (!process.env.PAGE) {
 await ev(`document.querySelector(".as-so-bandeau").scrollIntoView({ block: "center" })`);
 dit("les bannieres arrivent", await attend(`(() => { const l = [...document.querySelectorAll(".as-so-mur img")]; return l.length > 50 && l.every((i) => i.complete && i.naturalWidth) })()`), await ev(`document.querySelectorAll(".as-so-mur img").length`));
 await ev(`document.querySelector(".as-so-bandeau").scrollIntoView({ block: "center" })`); await dors(600);
@@ -40,13 +41,23 @@ console.log("     pire image du bandeau", pire, "ms");
 dit("la boucle revient sans saut", await ev(`[...document.querySelectorAll(".as-so-ligne")].every((e) => { const c = e.children, n = c.length / 2; const pas = c[n].offsetLeft - c[0].offsetLeft; const k = e.getAnimations()[0].effect.getKeyframes().at(-1).transform; const s = getComputedStyle(e); const u = document.createElement("i"); u.style.cssText = "position:absolute;width:calc(var(--n) * (var(--l) + var(--e)))"; e.append(u); const w = parseFloat(getComputedStyle(u).width); u.remove(); return Math.abs(w - pas) < 1 })`));
 dit("rien ne deborde", await ev(`document.documentElement.scrollWidth <= innerWidth`));
 await ev(`document.querySelector(".as-so-bandeau .as-bouton").click()`);
+}
 dit("le bouton mene a la page", await attend(`/releases$/.test(location.pathname) && document.querySelectorAll(".as-so-grille > li").length > 40`), await ev("location.pathname"));
 await dors(1800); await photo("page");
 const ids = `[...document.querySelectorAll(".as-so-grille > li")].map((e) => e.dataset.id)`;
 const tous = await ev(ids);
 console.log("     bannieres", tous.length, "| mois", await ev(`[...document.querySelectorAll("[data-mois]")].map((b) => b.innerText).join(", ")`));
 dit("pastilles dans la banniere, logos la", await ev(`[...document.querySelectorAll(".as-so-grille .as-so-ban")].every((e) => { const r = e.getBoundingClientRect(), q = e.querySelector(".as-so-quoi").getBoundingClientRect(); return q.right <= r.right && q.left >= r.left + r.width * 0.45 })`));
-await ev(`document.querySelector('[data-tri="note"]').click()`); await dors(160); await photo("page-tri-pendant"); await dors(900); await photo("page-note");
+// Ranger autrement : la pire image pendant le mouvement, rien ne reste apres, chaque carte finit a sa place.
+const PIRE = (x) => ev(`new Promise((ok) => { const l = []; let p = performance.now(); const t0 = p; const f = (t) => { l.push(t - p); p = t; t - t0 > 1500 ? ok(Math.round(Math.max(...l.slice(1)))) : requestAnimationFrame(f) }; requestAnimationFrame(f); ${x} })`);
+const clic = `document.querySelector('[data-tri="note"]').click()`;
+console.log("     pire image du tri", await PIRE(clic), "ms, puis", await PIRE(clic.replace("note", "date")), "ms");
+await ev(clic); for (const ms of [140, 340, 620]) { await dors(ms === 140 ? 140 : ms === 340 ? 200 : 280); await photo(`page-tri-${ms}`); }
+await dors(1200); await photo("page-note");
+dit("le mouvement ne laisse rien", await ev(`!document.querySelector(".as-so-depart") && ![...document.querySelectorAll("[data-sortie]")].some((e) => e.getAnimations({ subtree: true }).some((a) => a.id === "rangement"))`));
+const nAutres = await ev(`document.querySelectorAll(".as-so-autres li").length`);
+dit("les moins connus suivent, avec leur affiche", nAutres > 100, nAutres);
+await ev(`document.querySelector(".as-so-autres").scrollIntoView()`); await dors(1800); await photo("page-autres"); await ev(`scrollTo(0, 0)`);
 const notes = await ev(`[...document.querySelectorAll(".as-so-grille .as-so-quoi")].map((e) => e.innerText).filter((x) => x[0] === "★").map((x) => +x.slice(2).replace(",", "."))`);
 dit("par note, de la meilleure a la moins bonne", notes.length > 40 && notes.every((v, i) => !i || v <= notes[i - 1]), notes.slice(0, 6).join(" "));
 await ev(`document.querySelector('[data-mois="1"]').click()`); await dors(900);

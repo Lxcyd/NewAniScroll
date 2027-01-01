@@ -3715,6 +3715,8 @@
     "sansDate": "No date yet",
     "tri": { "date": "Release date", "note": "Score" },
     "noteSous": "They are not out yet: this is the score of the previous season.",
+    "autres_one": "And one more, less known",
+    "autres_other": "And {{count}} more, less known",
     "quoi": {
       "saison": "Season {{n}}",
       "suite": "Season {{n}} (cont.)",

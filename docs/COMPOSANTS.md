@@ -347,10 +347,13 @@ variante, on l'ajoute au composant.
   à l'autre de l'écran**, aussi derrière le classement, un peu assombrie ; le titre du bloc est **posé dessus**, jamais seul sur du noir. Seuls
   le haut et le bas se fondent dans la page. Au doigt, les bannières sont sous l'image et toucher un rang y remonte. Test : `tools/browser-check/meilleurs.mjs`.
 - **Le bandeau des sorties** ([Sorties](../components/home/Sorties.tsx) ; Luc, 01/01/2027, n° 18 sur 20) : l'année en très grand, **un gros bouton**
-  « Voir les sorties », et derrière **les mêmes bannières que la page**, en lignes penchées qui défilent sans fin, une sur deux dans l'autre sens.
+  « Voir les sorties », et derrière **les mêmes bannières que la page** (les 50 plus attendus), en lignes penchées qui défilent sans fin, une sur deux dans l'autre sens.
   Elles avancent aussi quand l'ordinateur annonce des animations réduites (celui de Luc), s'arrêtent hors de l'écran, et ne se chargent qu'en approchant.
-- **« Les sorties de 2027 »** ([releases.tsx](../pages/en/releases.tsx)) : **toutes les bannières à la suite**, un bouton par mois et « Tous », tri par date ou
-  par note ; au clic, chaque bannière glisse à sa nouvelle place. Pas encore sorti : la note est **celle de la saison d'avant**, la page le dit ; sans note, à la fin.
+- **« Les sorties de 2027 »** ([releases.tsx](../pages/en/releases.tsx)) : **tout ce qu'AniList annonce pour l'année** (Luc, 01/01/2027 : « il en manque beaucoup »).
+  D'abord les bannières des plus attendus, puis une affiche pour chacun des autres, ajoutés d'eux-mêmes chaque jour. Un bouton par mois et « Tous », tri par date ou
+  par note. Pas encore sorti : la note est **celle de la saison d'avant**, la page le dit ; sans note, à la fin.
+  **Ranger autrement est une vraie animation** ([rangement.ts](../lib/sorties/rangement.ts) ; Luc : « une animation plus jolie ») : ce qui reste à l'écran se
+  soulève et plane en courbe vers sa place, ce qui part recule dans le noir, les nouvelles montent l'une après l'autre, la pastille change, la case rose glisse.
   Une [bannière](../components/sorties/Banniere.tsx) : logo à gauche, personnage au centre, pastille et année à droite. Dates et notes relues sur AniList
   une fois par jour ([aJour.ts](../lib/sorties/aJour.ts)). Image, visage et logo de chaque titre sont **choisis à la main** : `tools/sorties/fabrique.py`.
   Test : `tools/browser-check/sorties.mjs`.

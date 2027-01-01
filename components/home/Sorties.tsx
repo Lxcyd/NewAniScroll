@@ -6,8 +6,8 @@ import Banniere from "@/components/sorties/Banniere";
 import { ANNEE, SORTIES } from "@/lib/sorties";
 import { useImages } from "./Rangee";
 
-/** Cinq lignes : les plus attendus se repartissent entre elles. */
-const DATES = SORTIES.filter((s) => s.an).sort((a, b) => b.pop - a.pop);
+/** Cinq lignes : les 50 plus attendus se repartissent entre elles. */
+const DATES = SORTIES.filter((s) => s.an).sort((a, b) => b.pop - a.pop).slice(0, 50);
 const LIGNES = [0, 1, 2, 3, 4].map((k) => DATES.filter((_, i) => i % 5 === k));
 
 /**
