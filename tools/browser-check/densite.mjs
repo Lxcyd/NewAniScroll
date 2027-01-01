@@ -18,7 +18,7 @@ const photo = async (nom) => { if (!caps) return; const c = await cdp("Page.capt
 const dit = (nom, ok, plus = "") => { if (ok !== true) rates++; console.log(ok === true ? "ok  " : "RATE", nom, plus); };
 const attend = async (x) => { for (let i = 0; i < 60; i++) { if ((await ev(x)) === true) return true; await dors(250); } return false; };
 const va = async (p, q) => { await cdp("Page.navigate", { url: site + p }); dit(`${p} s'ouvre`, await attend(`!!window.next?.router?.isReady && !!document.querySelector(${JSON.stringify(q)})`)); await dors(1500); for (let i = 0; i < 8; i++) { await ev(`[...document.querySelectorAll('[role=dialog] button, .as-sheet-root button')].find((b) => /Compris|Got it/.test(b.innerText))?.click()`); await dors(200); } };
-await cdp("Runtime.enable"); await cdp("Page.enable");
+await cdp("Runtime.enable"); await cdp("Page.enable"); await cdp("Emulation.setFocusEmulationEnabled", { enabled: true });
 await cdp("Network.setUserAgentOverride", { userAgent: (await cdp("Browser.getVersion")).userAgent.replace("HeadlessChrome", "Chrome"), acceptLanguage: "fr" });
 await cdp("Emulation.setDeviceMetricsOverride", { width: W, height: tel ? 844 : 900, deviceScaleFactor: 1, mobile: tel });
 const cols = (q) => ev(`getComputedStyle(document.querySelector(${JSON.stringify(q)})).gridTemplateColumns.split(" ").length`);
