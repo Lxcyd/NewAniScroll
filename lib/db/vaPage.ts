@@ -20,6 +20,8 @@ export interface VaEpisode {
 }
 export interface VaPage {
   slug: string;
+  /** L'anime AniList dont la page porte le titre et la date de debut ; null si inconnu. */
+  anilist: number | null;
   numMin: number;
   episodes: Record<string, [string, string | null, string, number, number]>;
 }
@@ -35,10 +37,10 @@ export async function getVaPage(slug: string): Promise<VaPage | null> {
   const db = getTursoClient();
   if (!db) return null;
   try {
-    const r = await db.execute({ sql: "SELECT slug, num_min, episodes FROM va_page WHERE slug = ?", args: [slug] });
+    const r = await db.execute({ sql: "SELECT slug, anilist, num_min, episodes FROM va_page WHERE slug = ?", args: [slug] });
     const row = r.rows[0];
     const page = row
-      ? { slug: String(row.slug), numMin: Number(row.num_min) || 1, episodes: JSON.parse(String(row.episodes)) }
+      ? { slug: String(row.slug), anilist: Number(row.anilist) || null, numMin: Number(row.num_min) || 1, episodes: JSON.parse(String(row.episodes)) }
       : null;
     boundedSet(parSlug, slug, { t: Date.now(), page }, 500);
     return page;

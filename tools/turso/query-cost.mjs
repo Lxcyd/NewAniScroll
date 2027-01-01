@@ -557,7 +557,7 @@ const CASES = [
     name: "page voir-anime copiee (va_page par slug)",
     db: "cache",
     source: ["lib/db/vaPage.ts", "FROM va_page WHERE slug = ?"],
-    sql: "SELECT slug, num_min, episodes FROM va_page WHERE slug = ?",
+    sql: "SELECT slug, anilist, num_min, episodes FROM va_page WHERE slug = ?",
     args: ["one-piece"],
     max: 5,
   },

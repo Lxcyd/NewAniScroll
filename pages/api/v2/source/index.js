@@ -3903,7 +3903,17 @@ export async function inspectVoiranime(aniId, lang = "vostfr") {
     };
 
     let epMap = new Map();
-    try {
+    /* La COPIE de nuit d'abord (01/01/2027), comme le site quand il sert l'episode :
+       appele depuis GitHub, le Worker se fait refuser par voir-anime, et un film
+       (`film-vf-promare/`, sans numero) echappe a epRegex. ~140 lignes par nuit
+       restaient sans verdict. */
+    const copie = await getVaPage(slug);
+    /* Pour le verificateur : de qui est cette page ? `autreAnime` = d'un anime hors de la
+       chaine des saisons (une saison 2 rangee sur la page de la saison 1 reste legitime). */
+    out.idPage = copie?.anilist ?? null;
+    out.autreAnime = !!out.idPage && out.idPage !== aniId && !(await idsDeLaChaine(aniId, RO)).has(out.idPage);
+    for (const [n, e] of Object.entries(copie?.episodes || {})) epMap.set(Number(n), `${VOIRANIME_BASE}/anime/${e[0]}`);
+    if (epMap.size === 0) try {
       const detailRes = await fetchViaWorker(`${VOIRANIME_BASE}/anime/${slug}/`);
       if (detailRes.ok) epMap = collect(await detailRes.text());
     } catch { /* ignore */ }

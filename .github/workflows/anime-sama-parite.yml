@@ -180,7 +180,7 @@ jobs:
       # voir-anime dont la page ne se lisait plus (503 au Worker, fin oct. 2026).
       - uses: actions/checkout@v5
         with:
-          ref: dev
+          ref: ${{ inputs.sources == 'controle' && github.ref_name || 'dev' }}
 
       - uses: actions/setup-node@v5
         with:

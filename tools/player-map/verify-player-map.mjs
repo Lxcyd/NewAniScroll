@@ -653,6 +653,26 @@ async function worker() {
           slug: attendu.slug, seasonDir: null, epOffset: attendu.decalage, episodeCount: null, confidence: 1,
         };
       }
+      /* voir-anime : seule l'ancre AniList de la page prouve que c'est le bon anime. Un
+         film a toujours « 1 episode = 1 episode » : sans elle, Vampire Hunter D (1985)
+         sortait `verified` sur sa suite Bloodlust (essai du 01/01/2027, 8 titres sur 18).
+         Page d'un autre anime : la ligne hors service attend 30 jours. Page sans ancre, ou
+         d'une autre saison : on ne certifie pas, et on ne touche a rien (une ligne perimee
+         laisse le site chercher lui-meme). Une ligne servie n'est jamais retiree ici. */
+      const page = inspections[lang].insp;
+      if (!attendu && va && page?.slug && page.idPage !== g.aniId) {
+        const etat = avant.get(`${g.aniId}:${g.source}:${lang}`)?.status;
+        const servie = etat !== "absent" && etat !== "broken";
+        if (servie || (v.status === "verified" && !page.autreAnime)) {
+          tally["gardee:page-non-prouvee"] = (tally["gardee:page-non-prouvee"] || 0) + 1;
+          if (DRY) console.log(`GARDEE  ${g.aniId} ${lang} : ${etat}, page ${page.slug} (anime ${page.idPage ?? "inconnu"})`);
+          continue;
+        }
+        if (page.autreAnime) Object.assign(v, {
+          status: "absent", note: `verify:page-de-${page.idPage} (${page.slug})`,
+          slug: null, seasonDir: null, epOffset: 0, episodeCount: null, confidence: null,
+        });
+      }
       /* Le resolveur a ouvert un AUTRE anime et n'y a rien trouve : ca ne dit rien du
          panneau deja verifie. Garouden (177106), en ligne chez anime-sama, passait en
          `absent` parce qu'un seul mot de son sous-titre (« way ») accrochait un autre

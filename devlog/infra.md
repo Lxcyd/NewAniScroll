@@ -6,6 +6,18 @@ crons de rafraichissement, usage-monitor, analytics, et les releases
 
 Le plus recent en premier. L'index general est dans `README.md`.
 
+## 2027-01-01 — CPU de dev apres la cure, et voir-anime verifie sur sa copie
+
+- **CPU** : 31/12, 5,1 min pour 20 deploiements (la moitie encore avec l'ancien prechauffage) ; 30/12, 16,8 min pour 54.
+  01/01 a 12 h 45 UTC, nuit comprise et sans deploiement : 0,04 % du plafond (un jour calme entier faisait 0,6 %).
+- **voir-anime, ~140 lignes sans verdict chaque nuit** : appele depuis GitHub, le Worker se fait refuser (d'ici il passe) ;
+  et un film n'a pas de numero dans son adresse. `inspectVoiranime` lit d'abord la copie `va_page`.
+- **Piege** : avec la copie seule, 8 titres sur 18 sortaient `verified` sur un AUTRE anime (film : 1 episode = 1 episode).
+  Il faut l'ancre AniList de la page. Page d'un anime hors de la chaine des saisons : `absent` 30 jours ; page sans ancre
+  ou d'une autre saison : rien d'ecrit ; ligne servie : jamais retiree.
+- Essai a blanc, 200 lignes : illisibles 165 -> 11, 8 titres remis en service (tous justes), 0 retire.
+- `sources=controle` tourne sur la branche qui le lance : essayer un changement du resolveur avant `dev`.
+
 ## 2026-12-31 (2) — Le CPU de dev partait dans nos propres outils
 
 Mesure (30 jours, compte de dev) : 3,47 h de CPU sur 4 h. Il suit les pushs, pas les visites : 0,6 % du plafond un jour
