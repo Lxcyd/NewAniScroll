@@ -177,8 +177,9 @@
 .as-pl-plus { position: relative; display: grid; justify-items: center; gap: 10px; padding: 36px var(--as-bord) 0; }
 .as-pl-plus > .as-bouton { min-width: min(100%, 340px); min-height: 56px; font-size: 18px; }
 .as-pl-plus > .as-bouton[aria-disabled="true"] { opacity: 0.6; }
-.as-pl-plus > p:empty { display: none; }
-.as-pl-plus > p { font: 16px/1.35 Karla, sans-serif; color: #ff9fb0; }
+.as-pl-plus > p:empty, .as-pl-barre > p:empty { display: none; }
+.as-pl-barre > p { width: 100%; }
+.as-pl-plus > p, .as-pl-barre > p { font: 16px/1.35 Karla, sans-serif; color: #ff9fb0; }
 .as-pl-voisines { padding: 56px var(--as-bord) 0; }
 .as-pl-voisines h2 { margin-bottom: 14px; font: 600 21px/1.15 Outfit, sans-serif; color: #fff; }
 .as-lien-tout { display: inline-flex; align-items: center; min-height: 44px; font: 700 16px/1.2 Karla, sans-serif; color: #fff; transition: color 0.15s; }
@@ -198,8 +199,12 @@
 .as-pl[data-etat="vol"] :is(.as-pl-entre, .as-pl-carte, .as-fiche-chrome) { opacity: 0; }
 .as-pl[data-etat="pose"] .as-pl-entre { animation: as-pl-entre 0.42s 0.12s cubic-bezier(0.22, 1, 0.36, 1) both; }
 .as-pl[data-etat="pose"] .as-pl-carte,
-.as-pl-grille[data-trie] .as-pl-carte { animation: as-pl-entre 0.46s calc(var(--i, 0) * 32ms) cubic-bezier(0.22, 1, 0.36, 1) both; }
+.as-pl:not([data-etat="vol"]) .as-pl-grille[data-trie] .as-pl-carte { animation: as-pl-entre 0.46s calc(var(--i, 0) * 32ms) cubic-bezier(0.22, 1, 0.36, 1) both; }
 .as-pl-grille .as-pl-neuve { animation: as-pl-entre 0.46s calc(var(--i, 0) * 32ms) cubic-bezier(0.22, 1, 0.36, 1) both; }
+/* « Pour toi » attend les gouts, cache ; un classement demande laisse l'ancien en retrait. */
+.as-pl .as-pl-grille[data-attente] .as-pl-carte { animation: none; opacity: 0; }
+.as-pl-grille { transition: opacity 0.2s; }
+.as-pl-grille[data-charge] { opacity: 0.4; }
 .as-pl .as-fiche-chrome { transition: opacity 0.25s; }
 @keyframes as-pl-entre {
   from { opacity: 0; transform: translateY(26px); }

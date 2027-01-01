@@ -286,7 +286,9 @@ variante, on l'ajoute au composant.
 - **Playlist ouverte : une grille d'affiches à la suite, jamais un carrousel**, grande image derrière, titre en bas à gauche.
 - **« Voir plus d’animes »**, gros bouton rose sous les affiches (Luc, 01/01/2027) : 24 animes de plus du même genre, thème, studio, époque ou plateforme, demandés
   à AniList par le navigateur ([suite.ts](../lib/playlists/suite.ts) ; une nouvelle playlist y met son filtre). Pas pour un univers, déjà complet, ni pour ADN, qu'AniList ne connaît pas.
-- **Ordres** : Popularité, Note, Plus récents, Ordre de sortie. Jamais « Notre ordre », qui ne dit pas ce que c'est (Luc, 01/01/2027). Un univers s'ouvre dans l'ordre de sortie, le reste par popularité.
+- **Ordres** (Luc, 01/01/2027) : **Pour toi** (notre sélection, rangée selon les goûts du visiteur, sans ce qu'il a déjà vu : [gouts.ts](../lib/playlists/gouts.ts) ; « Sélection » sans liste),
+  **Tendances**, **Mieux notés**, **Nouveautés**. Les trois derniers sont le vrai classement d'AniList pour tout le sujet, et « Voir plus » continue le même : jamais nos 24 animes remis en ordre.
+  Univers : Ordre de sortie, Mieux notés. Refusés : « Notre ordre », « Popularité », « Moins connus ». Tout part du navigateur vers AniList, rien vers Vercel ni Turso.
 - **Aucun saut d'un pixel à la fin d'une animation** (Luc, 01/01/2027) : largeur, hauteur et place d'une tuile sont des **nombres entiers de pixels** (« PIXELS ENTIERS » dans
   [playlists.css](../styles/playlists.css)), et le vol vise l'endroit exact où le navigateur pose l'image (`entiere`, envol.ts).
 - **Chargement** : titres et logos attendent d'être près de l'écran, comme les images (220 d'un coup pesaient 6 Mo) ; la couleur moyenne de l'image (`c`) tient sa place.

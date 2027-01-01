@@ -3757,10 +3757,12 @@
     "charge": "Chargement…",
     "rate": "AniList ne répond pas. Réessaie dans un instant.",
     "tri": {
-      "note": "Note",
-      "pop": "Popularité",
-      "recents": "Plus récents",
-      "sortie": "Ordre de sortie"
+      "note": "Mieux notés",
+      "recents": "Nouveautés",
+      "sortie": "Ordre de sortie",
+      "toi": "Pour toi",
+      "selection": "Sélection",
+      "tendances": "Tendances"
     },
     "familles": {
       "genres": "Genres",

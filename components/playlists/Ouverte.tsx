@@ -1,6 +1,7 @@
 import Head from "next/head";
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useSession } from "next-auth/react";
 import { useTranslation } from "react-i18next";
 import { ChevronDownIcon } from "@heroicons/react/24/outline";
 import { Navbar } from "@/components/shared/NavBar";
@@ -8,6 +9,7 @@ import Footer from "@/components/shared/footer";
 import { Affiche, Note } from "@/components/home/Cartes";
 import { deFamille, image, langue, type AnimePlaylist, type Playlist } from "@/lib/playlists";
 import { enVol, ferme, pose, quitte } from "@/lib/playlists/envol";
+import { gouts, listeProbable, type Gouts } from "@/lib/playlists/gouts";
 import { aUneSuite, depart, suite, type Curseur, type Tri } from "@/lib/playlists/suite";
 import { useUnderAsleep } from "@/lib/fiche/popupLinks";
 import { useGel } from "@/lib/mobile/gel";
@@ -18,18 +20,24 @@ import Tuile, { TitrePlaylist } from "./Tuile";
 
 const useAvantPeinture = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
-/** Chaque ordre dit ce qu'il est (Luc, 01/01/2027 : « Notre ordre » ne voulait rien dire). Un univers se regarde dans
-    l'ordre de sortie ; le reste commence par les plus connus. */
-const TRIS: Tri[] = ["pop", "note", "recents", "sortie"];
-const TRIS_UNIVERS: Tri[] = ["sortie", "pop", "note", "recents"];
-const trisDe = (p: Playlist) => (p.famille === "univers" ? TRIS_UNIVERS : TRIS);
+/** « Pour toi » : notre selection, selon les gouts de celui qui regarde ; les autres, les vrais classements d'AniList
+    (Luc, 01/01/2027). Un univers se regarde dans l'ordre de sortie ; ADN, qu'AniList ne connait pas, n'a que nos animes. */
+const trisDe = (p: Playlist): Tri[] => (p.famille === "univers" ? ["sortie", "note"] : aUneSuite(p) ? ["toi", "tendances", "note", "recents"] : ["toi", "note", "recents"]);
 
-const POIDS: Record<Tri, (a: AnimePlaylist) => number> = { pop: (a) => -a.pop, note: (a) => -(a.note ?? 0), recents: (a) => -(a.annee ?? 9999), sortie: (a) => a.annee ?? 9999 };
+const POIDS: Record<Tri, (a: AnimePlaylist) => number> = { toi: (a) => -a.pop, tendances: (a) => -a.pop, note: (a) => -(a.note ?? 0), recents: (a) => -(a.annee ?? 9999), sortie: (a) => a.annee ?? 9999 };
 const range = (l: AnimePlaylist[], tri: Tri) => [...l].sort((a, b) => POIDS[tri](a) - POIDS[tri](b));
 
-/** Ce qu'on voit, retenu dans l'onglet : on le retrouve en revenant d'une fiche. `n` : combien avant le dernier « Voir plus ». */
-type Vue = { tri: Tri; liste: AnimePlaylist[]; n: number; c: Curseur };
+/** Un classement, aussi loin qu'on l'a deroule. `n` : combien avant le dernier « Voir plus » ; `g` : les gouts qui l'ont range. */
+type Rang = { liste: AnimePlaylist[]; n: number; c: Curseur; g?: Gouts };
+/** Ce qu'on voit, retenu dans l'onglet : on le retrouve en revenant d'une fiche, et un classement deja lu ne se redemande pas. */
+type Vue = { tri: Tri; par: Partial<Record<Tri, Rang>> };
 const vues: Record<string, Vue> = {};
+const rang = (liste: AnimePlaylist[], c = depart(), g?: Gouts): Rang => ({ liste, n: liste.length, c, g });
+const ids = (l: AnimePlaylist[]) => new Set(l.map((a) => a.id));
+/** Passe ce delai, notre selection s'affiche telle quelle : rien ne change plus sous les yeux. */
+const PATIENCE = 2500;
+/** Moins que ca a proposer (il a presque tout vu) : autant montrer notre selection. */
+const PEU = 6;
 
 /** L'image du haut, son degrade, et l'ombre qui monte quand on defile. */
 function Fond({ p, voile }: { p: Playlist; voile?: RefObject<HTMLDivElement> }) {
@@ -53,24 +61,83 @@ export default function Ouverte({ p, animes }: { p: Playlist; animes: AnimePlayl
   const tris = trisDe(p);
   const [vue, retient] = useState<Vue>(() => {
     const v = typeof window !== "undefined" && vues[p.cle];
+    if (!v) return { tri: tris[0], par: { [tris[0]]: rang(range(animes, tris[0])) } };
     // Au retour, tout est deja la : rien ne rejoue son arrivee.
-    return v ? (vues[p.cle] = { ...v, n: v.liste.length }) : { tri: tris[0], liste: range(animes, tris[0]), n: animes.length, c: depart() };
+    const par = Object.fromEntries(Object.entries(v.par).map(([k, r]) => [k, { ...r, n: r.liste.length }]));
+    return (vues[p.cle] = { tri: v.tri, par });
   });
-  const { tri, liste } = vue;
-  const setVue = (v: Vue) => retient((vues[p.cle] = v));
-  const trie = (k: Tri) => k !== tri && setVue({ tri: k, liste: range(liste, k), n: liste.length, c: depart() });
-  const [charge, setCharge] = useState<"" | "oui" | "rate">("");
+  const { tri } = vue;
+  const { liste, n, c: curseur, g } = vue.par[tri]!;
+  /** Part toujours de la derniere vue : une reponse peut arriver apres un autre choix. */
+  const garde = (k: Tri, r?: Rang, montre = true) => {
+    const v = vues[p.cle] ?? vue;
+    retient((vues[p.cle] = { tri: montre ? k : v.tri, par: r ? { ...v.par, [k]: r } : v.par }));
+  };
+  /* `voulu` : le classement demande, tant qu'il n'est pas la. */
+  const [voulu, setVoulu] = useState<Tri | null>(null);
+  const demande = useRef<Tri | null>(null);
+  const [charge, setCharge] = useState<"" | "oui" | "rate" | "haut">("");
+  const veut = (k: Tri | null) => setVoulu((demande.current = k));
+  const trie = async (k: Tri) => {
+    if (k === (voulu ?? tri)) return;
+    setAttente(false);
+    setCharge("");
+    veut(null);
+    if (k === tri || vue.par[k]) return garde(k);
+    if (!aUneSuite(p) || k === "sortie") return garde(k, rang(range(animes, k)));
+    veut(k);
+    try {
+      const { l: neufs, c } = await suite(p, k, depart(), new Set());
+      garde(k, rang(neufs, c), demande.current === k);
+      if (demande.current === k) veut(null);
+    } catch {
+      if (demande.current !== k) return;
+      veut(null);
+      setCharge("haut");
+    }
+  };
   const plus = async () => {
+    if (tri === "sortie") return;
     setCharge("oui");
     try {
-      const { l: neufs, c } = await suite(p, tri, vue.c, new Set(liste.map((a) => a.id)));
-      // Un autre ordre choisi entre-temps : ce qui arrive n'y a plus sa place.
-      if ((vues[p.cle] ?? vue) === vue) setVue({ tri, liste: [...liste, ...neufs], n: liste.length, c });
+      const { l: neufs, c } = await suite(p, tri, curseur, ids(liste), g);
+      garde(tri, { liste: [...liste, ...neufs], n: liste.length, c, g }, false);
       setCharge("");
     } catch {
       setCharge("rate");
     }
   };
+
+  /* POUR TOI : les affiches attendent cachees que les gouts arrivent, le plus souvent pendant le vol de l'image. */
+  const { data: session, status } = useSession();
+  const compte = session?.user as { name?: string; token?: string } | undefined;
+  const [attente, setAttente] = useState(false);
+  useAvantPeinture(() => {
+    if (tris[0] !== "toi" || vues[p.cle]) return;
+    if (!listeProbable() && !compte?.token) return;
+    setAttente(true);
+    const fin = setTimeout(() => setAttente(false), PATIENCE);
+    return () => clearTimeout(fin);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p, !compte?.token]);
+  const attend = useRef(attente);
+  attend.current = attente;
+  useEffect(() => {
+    if (status === "loading" || tris[0] !== "toi" || vues[p.cle]) return;
+    let vivant = true;
+    void (async () => {
+      const g = await gouts(compte);
+      if (!g || !vivant) return;
+      const { l: neufs, c } = await suite(p, "toi", depart(), new Set(), g, animes.map((a) => a.id));
+      if (vivant && attend.current && neufs.length >= PEU) garde("toi", rang(neufs, c, g));
+    })()
+      .catch(() => {}) // AniList muet : notre selection.
+      .finally(() => vivant && setAttente(false));
+    return () => {
+      vivant = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p, status]);
   const voisines = useMemo(() => {
     const f = deFamille(p.famille);
     const i = f.indexOf(p);
@@ -150,19 +217,20 @@ export default function Ouverte({ p, animes }: { p: Playlist; animes: AnimePlayl
           <span>{t("playlists.compte", { count: liste.length })}</span>
           <div className="as-seg scrollbar-hide" role="group" aria-label={t("playlists.trier")}>
             {tris.map((k) => (
-              <button key={k} type="button" aria-pressed={tri === k} onClick={() => trie(k)}>
-                {t(`playlists.tri.${k}`)}
+              <button key={k} type="button" aria-pressed={(voulu ?? tri) === k} onClick={() => void trie(k)}>
+                {t(`playlists.tri.${k === "toi" && !vue.par.toi?.g && !attente ? "selection" : k}`)}
               </button>
             ))}
           </div>
+          <p role="status">{charge === "haut" && t("playlists.rate")}</p>
         </div>
         {/* `key` : un nouveau tri repasse les affiches en cascade. */}
-        <div className="as-pl-grille" key={tri} data-trie={tri !== tris[0] || undefined}>
+        <div className="as-pl-grille" key={tri + !!g} data-trie={tri !== tris[0] || !!g || undefined} data-attente={attente || undefined} data-charge={!!voulu || undefined} aria-busy={attente || !!voulu}>
           {liste.map((a, i) => (
-            <Affiche key={a.id} a={a} className={`as-pl-carte${i >= vue.n ? " as-pl-neuve" : ""}`} style={{ ["--i" as any]: Math.min(i >= vue.n ? i - vue.n : i, 24) }} sur={<Note note={a.note} l={i18n.language} />} sous={a.annee} />
+            <Affiche key={a.id} a={a} className={`as-pl-carte${i >= n ? " as-pl-neuve" : ""}`} style={{ ["--i" as any]: Math.min(i >= n ? i - n : i, 24) }} sur={<Note note={a.note} l={i18n.language} />} sous={a.annee} />
           ))}
         </div>
-        {aUneSuite(p) && !vue.c.fini && (
+        {aUneSuite(p) && !curseur.fini && !attente && !voulu && (
           <div className="as-pl-plus as-pl-entre">
             <button type="button" className="as-bouton" aria-disabled={charge === "oui"} onClick={() => charge !== "oui" && void plus()}>
               {t(charge === "oui" ? "playlists.charge" : "playlists.voirPlus")}

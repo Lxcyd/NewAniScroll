@@ -132,6 +132,7 @@ export function oublieListes(): void {
   listes = null;
   try {
     localStorage.removeItem(CLE);
+    localStorage.removeItem("aniscroll.gouts"); // lib/playlists/gouts.ts
   } catch {}
 }
 

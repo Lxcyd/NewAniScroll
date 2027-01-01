@@ -1,6 +1,7 @@
 import Head from "next/head";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { useSession } from "next-auth/react";
 import { useTranslation } from "react-i18next";
 import { ChevronDownIcon, ClockIcon, GlobeAltIcon, HeartIcon, MagnifyingGlassIcon, PaintBrushIcon, SparklesIcon, TagIcon, TvIcon, XMarkIcon } from "@heroicons/react/24/outline";
 import { Navbar } from "@/components/shared/NavBar";
@@ -10,6 +11,8 @@ import Tuile from "@/components/playlists/Tuile";
 import { deFamille, FAMILLES, image, playlist, type Famille } from "@/lib/playlists";
 import { glisse } from "@/lib/ui/repli";
 import { useColle } from "@/lib/mobile/useColle";
+import { gouts } from "@/lib/playlists/gouts";
+import { apresChargement } from "@/lib/ui/afterLoad";
 import { cherche } from "@/lib/playlists/recherche";
 
 /** Retenu dans l'onglet : en revenant d'une playlist, sa tuile est la et l'image y retourne (envol.ts). */
@@ -94,6 +97,12 @@ function Categorie({ f, ouverte, bascule }: { f: Famille; ouverte: boolean; basc
 /** TOUTES LES PLAYLISTS (docs/COMPOSANTS.md) : une recherche, puis les categories depliees, chacune sous sa banniere, et un sommaire. */
 export default function Playlists() {
   const { t } = useTranslation();
+  /* Les gouts prets d'avance (une demande a AniList par jour) : une playlist s'ouvre alors tout de suite sur « Pour toi ». */
+  const { data: session, status } = useSession();
+  useEffect(() => {
+    if (status !== "loading") void apresChargement().then(() => gouts(session?.user as any)).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status]);
   const [q, setQ] = useState(memoire.q);
   const [reduites, setReduites] = useState(memoire.reduites);
   const champ = useRef<HTMLInputElement>(null);
