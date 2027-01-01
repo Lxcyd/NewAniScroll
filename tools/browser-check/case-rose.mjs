@@ -24,6 +24,9 @@ await cdp("Page.addScriptToEvaluateOnNewDocument", { source: `try { localStorage
 await cdp("Page.navigate", { url: site + chemin });
 for (let i = 0; i < 80 && !(await ev(`!!window.next?.router?.isReady && !!document.querySelector(".as-seg-rose")`)); i++) await dors(250);
 await dors(2500);
+// La fenetre des nouveautes rend la page inerte : on la ferme.
+for (let i = 0; i < 6 && (await ev(`(() => { const b = [...document.querySelectorAll('[role=dialog] button, .as-sheet-root button')].find((b) => /Compris|Got it/.test(b.innerText)); b?.click(); return !b })()`)); i++) await dors(300);
+await dors(600);
 const nb = await ev(`(window.__g = [...document.querySelectorAll(".as-seg-rose")].map((e) => e.parentElement.parentElement).filter((g) => g.getBoundingClientRect().width)).length`);
 if (!nb) { rates++; console.log("RATE", W, chemin, "aucune case rose", await ev("document.title")); }
 for (let g = 0; g < nb; g++) for (const quel of ["dernier", "premier"]) {

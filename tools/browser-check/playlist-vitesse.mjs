@@ -1,4 +1,4 @@
-// Usage : node tools/browser-check/playlist-vitesse.mjs <site> <largeur> <port cdp> [slug] ; MUET=1 : AniList coupe.
+// Usage : node tools/browser-check/playlist-vitesse.mjs <site> <largeur> <port cdp> [slug] ; COUPE=graphql.anilist.co,playlist-rangs : ces adresses ne repondent plus.
 // LA VITESSE DES ONGLETS D'UNE PLAYLIST : du clic aux cartes avec leur titre, puis aux affiches du premier ecran, et ce
 // que ca demande a chaque hote ; puis « Voir plus ». Une visite, un essai a la fois : lances ensemble, ils se faussent.
 import { spawn } from "node:child_process";
@@ -28,7 +28,7 @@ await cdp("Network.enable");
 // Au telephone : un processeur quatre fois plus lent, et une 4G.
 if (tel) { await cdp("Emulation.setCPUThrottlingRate", { rate: 4 }); await cdp("Network.emulateNetworkConditions", { offline: false, latency: 60, downloadThroughput: 1_500_000, uploadThroughput: 700_000 }); }
 await cdp("Page.addScriptToEvaluateOnNewDocument", { source: `try { localStorage.setItem("aniscroll:lang", "fr"); localStorage.setItem("aniscroll:syncPrefs", JSON.stringify({ enabled: false, directionChosen: true })) } catch {}` });
-if (process.env.MUET) await cdp("Network.setBlockedURLs", { urls: ["*graphql.anilist.co*"] });
+if (process.env.COUPE) await cdp("Network.setBlockedURLs", { urls: process.env.COUPE.split(",").map((x) => `*${x}*`) });
 await cdp("Page.navigate", { url: site + chemin });
 for (let i = 0; i < 80 && !(await ev(`!!window.next?.router?.isReady && !!document.querySelector(".as-seg-rose")`)); i++) await dors(250);
 await dors(3000);
