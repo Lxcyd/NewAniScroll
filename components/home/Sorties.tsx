@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronRightIcon } from "@heroicons/react/24/outline";
+import { CalendarIcon } from "@heroicons/react/24/outline";
 import Banniere from "@/components/sorties/Banniere";
 import { ANNEE, SORTIES } from "@/lib/sorties";
 import { useImages } from "./Rangee";
@@ -47,8 +47,8 @@ export default function Sorties() {
           <span>{t("sorties.bandeauSous")}</span>
         </span>
         <span className="as-bouton">
+          <CalendarIcon className="h-6 w-6" strokeWidth={2.2} />
           {t("sorties.voir")}
-          <ChevronRightIcon className="h-6 w-6" strokeWidth={2.4} />
         </span>
       </Link>
     </section>

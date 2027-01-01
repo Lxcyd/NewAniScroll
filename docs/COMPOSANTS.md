@@ -393,7 +393,7 @@ variante, on l'ajoute au composant.
   à l'autre de l'écran**, aussi derrière le classement, un peu assombrie ; le titre du bloc est **posé dessus**, jamais seul sur du noir. Seuls
   le haut et le bas se fondent dans la page. Au doigt, les bannières sont sous l'image et toucher un rang y remonte. Test : `tools/browser-check/meilleurs.mjs`.
 - **Le bandeau des sorties** ([Sorties](../components/home/Sorties.tsx) ; Luc, 01/01/2027, n° 18 sur 20) : l'année en très grand, **un gros bouton**
-  « Voir les sorties », et derrière **les mêmes bannières que la page** (les 50 plus attendus), en lignes penchées qui défilent sans fin, une sur deux dans l'autre sens.
+  « Voir les sorties », avec un calendrier, à droite ; **l'année à gauche, le texte juste dessous** (Luc, 01/01/2027, n° 2 sur 10), jamais au milieu des bannières. Derrière, **les mêmes bannières que la page** (les 50 plus attendus), en lignes penchées qui défilent sans fin, une sur deux dans l'autre sens.
   Elles avancent aussi quand l'ordinateur annonce des animations réduites (celui de Luc), s'arrêtent hors de l'écran, et ne se chargent qu'en approchant.
 - **« Les sorties de 2027 »** ([releases.tsx](../pages/en/releases.tsx)) : **ce qu'AniList annonce pour l'année**, tous ensemble, **sans section « moins connus »**.
   **Les vrais inconnus n'y sont pas** (Luc, 01/01/2027, à propos de « Fanren Xiu Xian Zhuan Movie ») : il faut être dans la liste d'au moins 500 personnes sur AniList

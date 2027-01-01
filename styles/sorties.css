@@ -22,9 +22,9 @@
 .as-so-bandeau > a { position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: flex-start; gap: 16px; overflow: hidden; border-radius: 12px; padding: 170px 20px 24px; color: #fff; opacity: 0.999; }
 .as-so-bandeau > a::before { content: ""; position: absolute; inset: -1px; z-index: -1; background: linear-gradient(#0c0d1000 12%, #0c0d10e0 52%, #0c0d10f5); }
 .as-so-mur { --l: 250px; --e: 8px; --u: calc(var(--l) / 100); position: absolute; left: -8%; top: 4px; z-index: -2; width: 116%; display: flex; flex-direction: column; gap: var(--e); transform: rotate(-7deg); transform-origin: 50% 0; /* la largeur compte : les lignes depassent, sans elle il tournerait loin du cadre */ }
-.as-so-ligne { display: flex; gap: var(--e); width: max-content; animation: as-so-avance calc(var(--n) * 9s) linear infinite paused; }
+.as-so-ligne { display: flex; gap: var(--e); width: max-content; animation: as-so-avance calc(var(--n) * 10.1s) linear infinite paused; }
 .as-so-ligne:nth-child(even) { animation-direction: reverse; }
-.as-so-ligne:nth-child(3n) { animation-duration: calc(var(--n) * 11s); }
+.as-so-ligne:nth-child(3n) { animation-duration: calc(var(--n) * 12.3s); }
 [data-joue] .as-so-ligne { animation-play-state: running; }
 .as-so-ligne > .as-so-ban { flex: none; width: var(--l); border-radius: 8px; }
 .as-so-ligne .as-so-quoi { font-size: calc(3.2 * var(--u)); }
@@ -33,13 +33,13 @@
 .as-so-bandeau b { font: 800 104px / 0.78 "Barlow Condensed", Karla, sans-serif; }
 .as-so-texte { font: 16px/1.4 Karla, sans-serif; color: #dcdce3; }
 .as-so-texte h2 { margin-bottom: 4px; font: 600 23px/1.2 Outfit, sans-serif; color: #fff; }
-.as-so-bandeau .as-bouton { align-self: stretch; min-height: 58px; font-size: 19px; }
+.as-so-bandeau .as-bouton { align-self: stretch; gap: 12px; min-height: 58px; font-size: 19px; }
 /* Au doigt seulement : le PC de Luc annonce des animations reduites, le bandeau y avance quand meme. */
 @media (prefers-reduced-motion: reduce) and (hover: none) and (pointer: coarse) {
   .as-so-ligne { animation: none; }
 }
 @media (min-width: 768px) {
-  .as-so-bandeau > a { display: grid; grid-template-columns: 1fr auto; align-content: center; align-items: center; gap: 18px 36px; min-height: 330px; padding: 0 44px; }
+  .as-so-bandeau > a { display: grid; grid-template-columns: 1fr auto; align-content: center; align-items: center; gap: 20px 36px; min-height: 330px; padding: 0 44px; }
   .as-so-bandeau > a::before { background: linear-gradient(90deg, #0c0d10f2 12%, #0c0d10b0 48%, #0c0d1026 78%); }
   .as-so-mur { --l: 360px; --e: 10px; top: -110px; }
   .as-so-bandeau b { font-size: 120px; }
@@ -48,12 +48,11 @@
   .as-so-bandeau .as-bouton { grid-area: 1 / 2 / 3; align-self: center; min-height: 68px; padding: 0 36px; font-size: 21px; box-shadow: 0 8px 30px #0c0d1080; }
 }
 @media (min-width: 1280px) {
-  .as-so-bandeau > a { grid-template-columns: auto 1fr auto; padding: 0 56px; }
-  .as-so-bandeau .as-bouton { grid-area: 1 / 3; }
+  .as-so-bandeau > a { padding: 0 56px; }
   .as-so-mur { --l: 420px; }
-  .as-so-bandeau b { font-size: 190px; }
+  .as-so-bandeau b { font-size: 176px; }
   .as-so-texte h2 { font-size: 34px; }
-  .as-so-texte { grid-row: 1; font-size: 19px; }
+  .as-so-texte { font-size: 19px; }
 }
 @media (hover: hover) {
   .as-so-bandeau > a:hover .as-bouton { transform: scale(1.03); }
