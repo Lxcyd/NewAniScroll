@@ -370,6 +370,7 @@ variante, on l'ajoute au composant.
 - **Épisodes = cartes larges, séries = affiches.** « Tes amis regardent » montre des épisodes, « En cours » des bannières ou des affiches, au choix.
 - **« En cours » : seulement ce que la personne regarde** (Luc, 01/01/2027) : toute sa liste « En cours », que la série sorte encore (One Piece)
   ou soit finie, **le dernier regardé d'abord**. Jamais complétée par des animés populaires. Un épisode sorti et pas vu garde son point rose, à sa place.
+  Les infos d'affiche (note, pastille…) sont sur les affiches **et** sur les bannières (Luc, 02/01/2027), sauf celles que la bannière écrit déjà.
   **Jusqu'à six animés : des bannières** ([FicheCours](../components/home/FicheCours.tsx) ; Luc, 01/01/2027, n° 2 sur 20) : affiche, logo, avancement,
   « Épisode 127 » et « Plus d'infos », rien d'autre ; chaque ligne est pleine. **Dès sept : encore des bannières d'office** (Luc, 02/01/2027), et le choix **« Bannières / Affiches »**, dans cet ordre
   (`.as-seg.as-formes`, chaque mot avec la forme de ses cartes ; Luc, 01/01/2027, n° 5 sur 20) à côté du titre, dessous au téléphone. Bannières : une ligne qui défile ; choix retenu sur l'appareil. Au téléphone, une seule bannière, le bouton dès deux.

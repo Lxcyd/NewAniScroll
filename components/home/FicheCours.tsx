@@ -4,6 +4,8 @@ import { useTranslation } from "react-i18next";
 import { InformationCircleIcon } from "@heroicons/react/24/outline";
 import { PlayIcon } from "@heroicons/react/24/solid";
 import type { MaListe, Suivi } from "@/lib/home/maListe";
+import InfosAffiche from "@/components/shared/InfosAffiche";
+import type { Info } from "@/lib/prefs/affichePrefs";
 import { cardSrcSet, coverUrl } from "@/lib/images/cover";
 import { onFanartError, useFanartSrc } from "@/lib/images/fanartFallback";
 import { animeHref, watchHref } from "@/lib/prefs/clickTarget";
@@ -36,6 +38,10 @@ export default function FicheCours({ a, liste, historique, maintenant }: { a: Su
   const ep = sortis > 0 && a.progress >= sortis ? 0 : monEpisode(a.id, { liste, historique }, total) || 1;
   const reste = a.prochain && maintenant ? Math.floor(a.prochain.airingAt - maintenant / 1000) : 0;
   const borne = total || sortis;
+  // Ce que la banniere ecrit deja a cote de l'affiche.
+  const dit: Info[] = [];
+  if (total) dit.push("episodes");
+  if (!ep && reste > 0) dit.push("dates");
 
   return (
     <article className="as-reco as-cours" style={fondClip(`color-mix(in srgb, ${p?.coverImage?.color || couleur(a)} 24%, #0c0d10)`)}>
@@ -50,6 +56,7 @@ export default function FicheCours({ a, liste, historique, maintenant }: { a: Su
           // eslint-disable-next-line @next/next/no-img-element
           <img src={coverUrl(affiche, "card") || ""} srcSet={cardSrcSet(affiche)} alt="" decoding="async" draggable={false} />
         )}
+        <InfosAffiche id={a.id} a={a} sans={dit} />
       </Link>
       <div className="as-reco-texte">
         <h3 className="as-fiche-titre">
