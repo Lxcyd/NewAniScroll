@@ -26,6 +26,7 @@ import { unixTimestampToRelativeTime } from "@/lib/utils/getTimes";
 import { asCssVars, BRAND } from "@/lib/theme";
 import { applyAccent, getAccent } from "@/lib/prefs/accentColor";
 import NoticeStack from "@/components/shared/NoticeStack";
+import NouvelAn from "@/components/shared/NouvelAn";
 import TeleGate from "@/components/tele/TeleGate";
 import MobileRuntime from "@/components/mobile/MobileRuntime";
 import PagesGardees from "@/components/mobile/PagesGardees";
@@ -1049,6 +1050,7 @@ export default function App({
                   <Isole><ChangeLogs /></Isole>
                   <Isole><AnilistHealthBanner /></Isole>
                   <Isole><PushRuntime /></Isole>
+                  <Isole><NouvelAn /></Isole>
                 </AfterLoad>
                 <Isole><PanneauGate /></Isole>
                 <Appui />

@@ -1,10 +1,9 @@
 import {
   BookmarkIcon as BookmarkSolid,
-  HomeIcon as HomeSolid,
   SparklesIcon as SparklesSolid,
   UserIcon,
 } from "@heroicons/react/24/solid";
-import { BookmarkIcon, HomeIcon, MagnifyingGlassIcon, SparklesIcon } from "@heroicons/react/24/outline";
+import { BookmarkIcon, MagnifyingGlassIcon, SparklesIcon } from "@heroicons/react/24/outline";
 import { useSession } from "next-auth/react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -28,6 +27,7 @@ import { isTouchUI } from "@/lib/mobile/useTouchUI";
 import { getDataSaver } from "@/lib/prefs/dataSaver";
 import { apresChargement } from "@/lib/ui/afterLoad";
 import { signalementCourant } from "@/lib/mobile/signalement";
+import { Torii, ToriiPlein } from "./Torii";
 import type { AnimeReportContext } from "../ReportModal";
 
 const chargeCloche = () => import("@/components/notifications/Cloche");
@@ -200,7 +200,7 @@ function Barre() {
         style={{ paddingBottom: "var(--as-tab-bas)", display: pleinEcran ? "none" : undefined }}
       >
         <ul className="mx-auto flex h-[56px] max-w-[560px] items-stretch justify-around px-1 [&>li]:flex [&>li]:min-w-0 [&>li]:flex-1">
-          <li>{lien("/en", t("nav.home"), path === "/en" || path === "/en/" || path === "/", HomeIcon, HomeSolid)}</li>
+          <li>{lien("/en", t("nav.home"), path === "/en" || path === "/en/" || path === "/", Torii, ToriiPlein)}</li>
           <li>{lien("/en/discover", t("nav.discover"), path.startsWith("/en/discover"), SparklesIcon, SparklesSolid)}</li>
           <li>
             <button type="button" className={cls(path.startsWith("/en/search"))} onClick={() => search?.setIsOpen(true)}>
