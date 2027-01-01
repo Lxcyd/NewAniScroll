@@ -58,7 +58,7 @@ dit("le mouvement ne laisse rien", await ev(`!document.querySelector(".as-so-dep
 const nAutres = await ev(`document.querySelectorAll(".as-so-autres li").length`);
 dit("les moins connus suivent, avec leur affiche", nAutres > 100, nAutres);
 await ev(`document.querySelector(".as-so-autres").scrollIntoView()`); await dors(1800); await photo("page-autres"); await ev(`scrollTo(0, 0)`);
-const notes = await ev(`[...document.querySelectorAll(".as-so-grille .as-so-quoi")].map((e) => e.innerText).filter((x) => x[0] === "★").map((x) => +x.slice(2).replace(",", "."))`);
+const notes = await ev(`[...document.querySelectorAll(".as-so-grille .as-so-quoi")].map((e) => e.textContent).filter((x) => x[0] === "★").map((x) => +x.slice(2).replace(",", "."))`);
 dit("par note, de la meilleure a la moins bonne", notes.length > 40 && notes.every((v, i) => !i || v <= notes[i - 1]), notes.slice(0, 6).join(" "));
 await ev(`document.querySelector('[data-mois="1"]').click()`); await dors(900);
 const jan = await ev(ids); await ev(`document.querySelector('[data-tri="date"]').click()`); await dors(900); await photo("page-janvier");

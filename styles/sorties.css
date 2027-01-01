@@ -81,10 +81,12 @@
 .as-so-depart .as-so-ban { --u: 1cqw; }
 :is(.as-so-grille, .as-so-autres > ul) > li { position: relative; z-index: 1; min-width: 0; }
 .as-so-grille { display: grid; gap: 10px; margin-top: 18px; }
-.as-so-grille > li { container-type: inline-size; }
+/* Hors de l'ecran, ni mise en page ni dessin : trier 291 cartes coutait 0,15 s. */
+.as-so-grille > li { container-type: inline-size; aspect-ratio: 960 / 290; content-visibility: auto; }
+.as-so-autres li { content-visibility: auto; contain-intrinsic-size: auto 230px; }
 .as-so-grille .as-so-ban { --u: 1cqw; }
 .as-so-grille a { display: block; border-radius: 12px; }
-.as-so-grille a:focus-visible { outline: 2px solid var(--brand-primary, #e94560); outline-offset: 2px; }
+.as-so-grille a:focus-visible { outline: 3px solid var(--brand-primary, #e94560); outline-offset: -3px; }
 /* Les autres : une affiche chacun, comme dans une playlist ouverte. */
 .as-so-autres { margin-top: 44px; }
 .as-so-autres h2 { font: 600 23px/1.2 Outfit, sans-serif; color: #fff; }
@@ -101,6 +103,7 @@
   .as-so-page h1 { font-size: 46px; }
   .as-so-autres { margin-top: 64px; }
   .as-so-autres h2 { font-size: 28px; }
+  .as-so-autres li { contain-intrinsic-size: auto 330px; }
   .as-so-autres > ul { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 28px 20px; }
   .as-so-choix .as-seg button { min-height: 40px; }
 }

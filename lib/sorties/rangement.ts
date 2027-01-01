@@ -8,6 +8,9 @@ const POSE = "cubic-bezier(.22,1,.36,1)";
 
 export type Avant = { places: Map<string, DOMRect>; copies: Map<string, HTMLElement> };
 
+/** Les mouvements en cours. */
+let enCours: Animation[] = [];
+
 const cartes = (page: HTMLElement) => [...page.querySelectorAll<HTMLElement>("[data-sortie]")];
 const visible = (r: DOMRect) => r.bottom > 0 && r.top < innerHeight;
 
@@ -27,10 +30,11 @@ export function range(page: HTMLElement, avant: Avant, pastilles: boolean) {
   const calme = matchMedia("(prefers-reduced-motion: reduce) and (hover: none) and (pointer: coarse)").matches;
   const l = cartes(page);
   // Un clic au milieu du mouvement : chacune repart de l'endroit ou `retient` l'a vue.
-  for (const e of l) for (const x of e.getAnimations({ subtree: true })) if (x.id === "rangement") x.cancel();
+  enCours.forEach((x) => x.cancel());
+  enCours = [];
   // Tout mesurer, puis tout animer.
   const ici = l.map((e) => ({ e, p: avant.places.get(e.dataset.sortie!), q: e.getBoundingClientRect() })).filter((x) => visible(x.q));
-  const joue = (e: Element, k: Keyframe[], duration: number, delay: number, easing = POSE) => e.animate(k, { id: "rangement", duration, delay, easing, fill: "backwards" });
+  const joue = (e: Element, k: Keyframe[], duration: number, delay: number, easing = POSE) => void enCours.push(e.animate(k, { id: "rangement", duration, delay, easing, fill: "backwards" }));
 
   if (calme) {
     for (const { e } of ici) joue(e, [{ opacity: 0 }, { opacity: 1 }], 220, 0, "ease-out");
