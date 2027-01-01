@@ -20,7 +20,8 @@ Le plus recent en premier. L'index general est dans `README.md`.
   16/12. Creneaux lus dans `dues()` du Worker (`tools/stats/horaires.mjs`, `check-horaires.mjs`), 3 h de
   delai, ticket `horloger`. Limite : si le Worker entier s'arrete, c'est `horloger-filet` qui le dit.
 - Turso : au-dessus du seuil, `stats-site` ecrit dans son journal 7 jours d'usage et la veille heure par heure
-  (l'API ne donne plus les requetes : `/stats` rend 404).
+  (l'API ne donne plus les requetes : `/stats` rend 404). Pas de requete emballee : un fond de 10 a 15 M par jour.
+  Les creneaux d'`anizone-seed` depassaient : `durees-copies.mjs` y refaisait le calcul complet ; `--anizone`.
 - 7 taches d'essai sans fichier desactivees (`gh workflow enable` pour revenir).
 
 ## 2027-01-01 — CPU de dev apres la cure, et voir-anime verifie sur sa copie

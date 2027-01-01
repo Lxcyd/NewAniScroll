@@ -140,7 +140,7 @@ jobs:
         timeout-minutes: 9
         run: |
           xvfb-run -a -s "-screen 0 1366x768x24" node tools/anizone/durees.mjs --acces --minutes=6 || true
-          node tools/sondes/durees-copies.mjs
+          node tools/sondes/durees-copies.mjs --anizone --jours=0.5
 
   # Trois passages rates de suite (9 h) : un ticket. Un ou deux, c'est l'anti-robot
   # d'anizone un mauvais jour, le passage suivant rattrape (28/12/2026).

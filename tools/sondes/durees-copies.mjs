@@ -20,6 +20,9 @@ loadEnv();
 const args = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, "").split("=")));
 const JOURS = Number(args.jours || 3);
 const DRY = "dry" in args;
+/* --anizone : ce lecteur seulement, apres son semis (8 fois par jour). Le calcul complet relisait
+   tout pour ~30 durees nouvelles ; la copie de nuit le fait deja, sur 3 jours (01/01/2027). */
+const ANIZONE = "anizone" in args;
 const db = createClient({ url: process.env.TURSO_DATABASE_URL, authToken: process.env.TURSO_AUTH_TOKEN });
 const lignes = async (sql, a = []) => (await db.execute({ sql, args: a })).rows;
 
@@ -39,11 +42,11 @@ const pose = (ani, ep, lang, host, s) => {
   if (ep >= 1 && s) out.set(`${ani}|${ep}|${lang}|${host}`, s);
 };
 const langue = (l) => (l === "vf" ? "vf" : "vostfr");
-const pm = await lignes("SELECT ani_id, source, lang, slug, season_dir, ep_offset, note FROM player_map WHERE status = 'verified'");
+const pm = ANIZONE ? [] : await lignes("SELECT ani_id, source, lang, slug, season_dir, ep_offset, note FROM player_map WHERE status = 'verified'");
 
 // anime-sama → ansembed
 const panneaux = new Map(
-  (await lignes("SELECT slug, dossier, langue, liens FROM as_panneau")).map((x) => [`${x.slug}/${x.dossier}/${x.langue}`, x.liens]),
+  (ANIZONE ? [] : await lignes("SELECT slug, dossier, langue, liens FROM as_panneau")).map((x) => [`${x.slug}/${x.dossier}/${x.langue}`, x.liens]),
 );
 for (const p of pm) {
   if (p.source !== "animesama" || !/^(saison\d+|film|oav)$/i.test(p.season_dir || "")) continue;
@@ -58,7 +61,7 @@ for (const p of pm) {
 }
 
 // voir-anime → vidmoly-va
-const pages = new Map((await lignes("SELECT slug, episodes FROM va_page")).map((x) => [x.slug, x.episodes]));
+const pages = new Map((ANIZONE ? [] : await lignes("SELECT slug, episodes FROM va_page")).map((x) => [x.slug, x.episodes]));
 for (const p of pm) {
   if (p.source !== "voiranime" || !pages.has(p.slug)) continue;
   // Sans alignement constate, le site recalcule le decalage : episode incertain.
