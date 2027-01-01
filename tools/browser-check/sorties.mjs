@@ -47,7 +47,7 @@ dit("le bouton mene a la page", await attend(`/releases$/.test(location.pathname
 await dors(1500); await photo("page");
 const ceMois = new Date().toLocaleDateString(lang, { month: "long" });
 dit("la page s'ouvre sur le mois ou l'on est", (await ev(nom)).toLowerCase() === ceMois, await ev(nom));
-const ids = `[...document.querySelectorAll(".as-so-grille > li")].map((e) => e.dataset.id)`;
+const ids = `[...document.querySelectorAll(".as-so-corps > .as-so-grille > li")].map((e) => e.dataset.id)`;
 const mois1 = await ev(ids);
 await clique('[data-pas="1"]'); await dors(170); await photo("mois-pendant"); await dors(1100);
 const nom2 = await ev(nom); dit("la fleche passe au mois suivant", nom2.toLowerCase() !== ceMois && JSON.stringify(await ev(ids)) !== JSON.stringify(mois1), nom2);
@@ -62,7 +62,7 @@ console.log("     liste :", await ev(`[...document.querySelectorAll(".as-so-list
 await clique('.as-so-liste [data-mois="4"]'); await dors(1300);
 dit("la liste mene droit au mois, et se ferme", /avril|april/i.test(await ev(nom)) && (await ev(`!document.querySelector(".as-so-menu, .as-sheet-root[data-state=open] .as-so-liste")`)), await ev(nom));
 await clique('[data-vue="moins"]'); await dors(1300); await photo("moins");
-dit("moins connus : des affiches, aucune banniere", (await ev(`${N} === 0 && document.querySelectorAll(".as-so-autres li").length > 100`)));
+dit("moins connus : leurs bannieres seules", await ev(`document.querySelectorAll(".as-so-corps > .as-so-grille > li").length === 0 && document.querySelectorAll(".as-so-autres .as-so-ban").length > 100`));
 await clique('[data-vue="tous"]'); await dors(1300); await photo("tous");
 const tous = await ev(ids);
 dit("tous", tous.length > 40, tous.length);
@@ -75,9 +75,9 @@ await ev(clic); for (const ms of [140, 340, 620]) { await dors(ms === 140 ? 140 
 await dors(1200); await photo("page-note");
 dit("le mouvement ne laisse rien", await ev(`!document.querySelector(".as-so-depart") && ![...document.querySelectorAll("[data-sortie]")].some((e) => e.getAnimations({ subtree: true }).some((a) => a.id === "rangement"))`));
 const nAutres = await ev(`document.querySelectorAll(".as-so-autres li").length`);
-dit("les moins connus suivent, avec leur affiche", nAutres > 100, nAutres);
+dit("les moins connus suivent, avec leur banniere", nAutres > 100, nAutres);
 await ev(`document.querySelector(".as-so-autres").scrollIntoView()`); await dors(1800); await photo("page-autres"); await ev(`scrollTo(0, 0)`);
-const notes = await ev(`[...document.querySelectorAll(".as-so-grille .as-so-quoi")].map((e) => e.textContent).filter((x) => x[0] === "★").map((x) => +x.slice(2).replace(",", "."))`);
+const notes = await ev(`[...document.querySelectorAll(".as-so-corps > .as-so-grille .as-so-quoi")].map((e) => e.textContent).filter((x) => x[0] === "★").map((x) => +x.slice(2).replace(",", "."))`);
 dit("par note, de la meilleure a la moins bonne", notes.length > 40 && notes.every((v, i) => !i || v <= notes[i - 1]), notes.slice(0, 6).join(" "));
 await clique('[data-tri="date"]'); await dors(1100);
 dit("de nouveau dans l'ordre des dates", JSON.stringify(await ev(ids)) === JSON.stringify(tous));

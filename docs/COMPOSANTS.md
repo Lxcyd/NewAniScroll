@@ -353,8 +353,10 @@ variante, on l'ajoute au composant.
   « Voir les sorties », et derrière **les mêmes bannières que la page** (les 50 plus attendus), en lignes penchées qui défilent sans fin, une sur deux dans l'autre sens.
   Elles avancent aussi quand l'ordinateur annonce des animations réduites (celui de Luc), s'arrêtent hors de l'écran, et ne se chargent qu'en approchant.
 - **« Les sorties de 2027 »** ([releases.tsx](../pages/en/releases.tsx)) : **tout ce qu'AniList annonce pour l'année** (Luc, 01/01/2027 : « il en manque beaucoup »).
-  D'abord les bannières des plus attendus, puis une affiche pour chacun des autres, ajoutés d'eux-mêmes chaque jour.
-  **Trois boutons, jamais une barre de mois** (Luc, 01/01/2027) : « Tous », « Moins connus » (les affiches seules) et [le mois](../components/sorties/Mois.tsx) entre deux flèches.
+  D'abord les plus attendus, puis les moins connus (`moins`, [autres.json](../lib/sorties/autres.json)), **tous en bannière : sans bannière, un titre n'est pas affiché**
+  (Luc, 01/01/2027), jamais d'affiche à la place. Avant de renoncer, chercher vraiment une image ; une belle affiche suffit, recadrée sur le visage.
+  **Une image trop courte est prolongée** par son reflet de plus en plus flou ([bande.py](../tools/sorties/bande.py)), jamais coupée par une couleur unie.
+  **Trois boutons, jamais une barre de mois** (Luc, 01/01/2027) : « Tous », « Moins connus » (les leurs seules) et [le mois](../components/sorties/Mois.tsx) entre deux flèches.
   Toucher le mois montre tous ceux où quelque chose sort ; au doigt, **glisser sur les bannières change de mois** (`useSwipeTabs`), elles partent d'un côté et arrivent de l'autre.
   **La page s'ouvre sur le mois où l'on est** ; en revenant d'une fiche, on la retrouve comme on l'a laissée. Tri par date ou
   par note. Pas encore sorti : la note est **celle de la saison d'avant**, la page le dit ; sans note, à la fin.
