@@ -587,6 +587,12 @@ module.exports = withPWA({
         permanent: false,
       },
       {
+        // « Vu recemment » est devenu l'historique de visionnage (02/01/2027).
+        source: "/:l(en|fr)/anime/recently-watched",
+        destination: "/:l/history",
+        permanent: false,
+      },
+      {
         // Les sorties de l'annee sont une section du programme (02/01/2027).
         source: "/:l(en|fr)/releases",
         destination: "/:l/schedule?vue=annee",

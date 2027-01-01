@@ -11,7 +11,7 @@ import { dors, telephone } from "./telephone.mjs";
 const BASE = process.env.BASE || "http://localhost:3124";
 const { NEXTAUTH_SECRET, TURSO_USERS_URL } = process.env;
 if (!/^http:\/\/localhost/.test(BASE) || !TURSO_USERS_URL?.startsWith("file:")) throw new Error("banc local seulement");
-const PAGES = ["/en", "/en/anime/154587", "/en/anime/watch/154587/watch?id=megaplay-154587-2&num=2", "/en/anime/popular", "/en/anime/trending", "/en/anime/recent", "/en/anime/recently-watched", "/en/search/anime", "/en/schedule", "/en/discover", "/en/playlists", "/en/playlist/studio-ghibli", "/en/profile/me", "/en/settings", "/en/manga/30002", "/en/about", "/en/contact", "/en/dmca", "/en/sources", "/en/removed", "/en/auth/anilist", "/reset-password", "/en/nexiste-pas", "/en/anime/999999999", "/en/anime/abc"];
+const PAGES = ["/en", "/en/anime/154587", "/en/anime/watch/154587/watch?id=megaplay-154587-2&num=2", "/en/anime/popular", "/en/anime/trending", "/en/anime/recent", "/en/history", "/en/search/anime", "/en/schedule", "/en/discover", "/en/playlists", "/en/playlist/studio-ghibli", "/en/profile/me", "/en/settings", "/en/manga/30002", "/en/about", "/en/contact", "/en/dmca", "/en/sources", "/en/removed", "/en/auth/anilist", "/reset-password", "/en/nexiste-pas", "/en/anime/999999999", "/en/anime/abc"];
 const vus = process.argv[2] ? [process.argv[2]] : ["invite", "compte", "panne", "horsligne"];
 
 const u = createClient({ url: TURSO_USERS_URL });

@@ -460,7 +460,7 @@ export async function getServerSideProps(context) {
      component destructured and NEVER read. They were the bulk of this
      function's work on the site's busiest page, and the rows they wrote were
      stubs: `updateUserEpisode` (the only thing that fills in title / image /
-     timeWatched) has no caller left, and /en/anime/recently-watched drops rows
+     timeWatched) has no caller left, and the old recently-watched page dropped rows
      with no image or title — it explicitly falls back to localStorage, which is
      what actually holds the watch history now. So the writes bought nothing and
      the read fed a dead prop. If a server-side watch history comes back, it
@@ -2052,7 +2052,7 @@ export default function Watch({
                 null,
               episode: currentEpisode.number,
               // `getProvider` is the full provider object — store just the
-              // id string so the home / recently-watched UIs can compose
+              // id string so the home and profile UIs can compose
               // a watch URL without serialising "[object Object]".
               provider: getProvider?.providerId || provider,
               nextId: nextEpisode?.id || null,

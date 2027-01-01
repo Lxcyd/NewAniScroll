@@ -21,7 +21,7 @@ import { animeIdOf, watchCards } from "@/lib/fiche/viewport";
 
 const OPEN_PAGES: RegExp[] = [
   /^\/(?:en|fr)?\/?$/, // accueil
-  /^\/(?:en|fr)\/anime\/(?:popular|recent|trending|recently-watched)\/?$/,
+  /^\/(?:en|fr)\/anime\/(?:popular|recent|trending)\/?$/,
   /^\/(?:en|fr)\/search(?:\/|$)/,
   /^\/(?:en|fr)\/schedule(?:\/|$)/,
   /^\/(?:en|fr)\/profile(?:\/|$)/,

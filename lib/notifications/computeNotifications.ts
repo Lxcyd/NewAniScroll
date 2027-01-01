@@ -130,7 +130,8 @@ async function nouvellesVf(entrees: Entree[], r: Reglages, now: number): Promise
 function derniersVus(): Map<number, number> {
   const out = new Map<number, number>();
   const p = lis("localStorage", "aniscroll:progress");
-  for (const [k, v] of Object.entries((p ?? {}) as Record<string, { updatedAt?: number }>)) {
+  for (const [k, v] of Object.entries((p ?? {}) as Record<string, { updatedAt?: number; time?: number; watched?: number }>)) {
+    if (!v?.time && v?.watched === 0) continue; // retire de l'historique (lib/watch/progress)
     const id = Number(k.match(/^\d+/)?.[0]);
     const t = Number(v?.updatedAt);
     if (id && t > (out.get(id) ?? 0)) out.set(id, t);

@@ -31,7 +31,7 @@ const CAS = {
   reglages: ["/en/settings", defile(1200)], menu: ["/en/schedule", appui(".as-tab-profil")],
   fiche: [FICHE], "fiche-bas": [FICHE, defile(1500)],
   episodes: [FICHE, appui(texte("/^\\s*(Episodes|Épisodes)/"))], scores: [FICHE, appui(texte("/^\\s*(Scores|Notes)/"))],
-  recents: ["/en/anime/recent", defile(500)], historique: ["/en/anime/recently-watched"],
+  recents: ["/en/anime/recent", defile(500)], historique: ["/en/history"],
   lecture: ["/en/anime/watch/154587/1", defile(300)],
 };
 

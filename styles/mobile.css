@@ -2049,33 +2049,6 @@ body[data-fiche-tabs] {
 }
 
 @media (hover: none) and (pointer: coarse) {
-  /* Ce que le survol revelait sur une carte de l'historique reste visible. */
-  .as-hist-actions {
-    opacity: 1 !important;
-    visibility: visible !important;
-    transform: none !important;
-    flex-direction: row-reverse !important;
-    gap: 0 !important;
-    top: 0 !important;
-    right: 0 !important;
-  }
-  .as-hist-actions > :is(button, a) {
-    display: grid !important;
-    width: 44px;
-    height: 44px;
-    place-items: center;
-  }
-  .as-hist-actions > :is(button, a) > svg {
-    width: 30px;
-    height: 30px;
-    padding: 6px;
-    border-radius: 50%;
-    background: rgb(0 0 0 / 0.7);
-    color: #fff;
-  }
-  .as-hist-actions > button > span {
-    display: none;
-  }
   .as-back {
     min-height: 44px;
   }

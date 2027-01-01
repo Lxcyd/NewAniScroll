@@ -62,7 +62,8 @@
     "language": "Language",
     "changelog": "Changelog",
     "report": "Report",
-    "backToTop": "Back to top"
+    "backToTop": "Back to top",
+    "history": "Watch history"
   },
   "auth": {
     "sectionTitle": "Account",
@@ -722,7 +723,6 @@
     }
   },
   "home": {
-    "recentlyWatched": "Recently Watched",
     "playNext": "Play Next Episode",
     "continueWatching": "Continue Watching",
     "freshlyAdded": "Freshly Added",
@@ -744,9 +744,7 @@
     "yourWatchList": "Your Watch List",
     "recommendations": "Recommendations",
     "moreOn": "More on {{section}}",
-    "episodeRemoved": "Episode removed from history",
     "noHistory": "Nothing here yet — episodes you watch will show up here.",
-    "removeFailed": "Failed to remove episode",
     "topGenres": "Top Genres",
     "days": "Days",
     "hours": "Hours",
@@ -755,30 +753,17 @@
     "dontMissOut": "Don't miss out!",
     "comingUpNext": "Coming Up Next!",
     "removeFromHistory": "Remove from history",
-    "deleteAllEpisodes": "Delete All Episodes",
-    "deleteJustThisEpisode": "Delete Just This Episode",
-    "historySubtitle": "Pick up where you left off",
-    "statEpisodes": "Episodes",
-    "statAnime": "Anime",
-    "statWatchTime": "Watch time",
     "searchHistory": "Search your history…",
     "groupToday": "Today",
     "groupYesterday": "Yesterday",
-    "groupThisWeek": "Earlier this week",
-    "groupThisMonth": "Earlier this month",
-    "groupOlder": "Older",
     "resume": "Resume",
     "completed": "Completed",
-    "noSearchResults": "No episodes match your search.",
     "minutesShort": "{{count}} min",
-    "hoursShort": "{{count}} h",
     "episodeN": "Episode",
     "dansTemps": "in {{temps}}",
     "retard_one": "{{count}} episode behind",
     "retard_other": "{{count}} episodes behind",
     "episodeNum": "Episode {{num}}",
-    "resteMin_one": "Episode {{num}}, {{count}} min left",
-    "resteMin_other": "Episode {{num}}, {{count}} min left",
     "pasVu": "Not watched yet",
     "lancer1": "Play episode 1",
     "meilleursSaison": "The best of the season",
@@ -808,7 +793,6 @@
     "enCeMoment": "Right now",
     "tendances": "Trending",
     "tendancesSous": "What everyone is watching",
-    "aSuivre": "Episode {{num}}, up next",
     "sorti": "Out {{quand}}",
     "plusInfos": "More info",
     "pourToi": "For you",
@@ -3823,5 +3807,50 @@
     "prochain": "Ep. {{ep}} in {{temps}}",
     "film": "Movie",
     "vf": "French dub"
+  },
+  "history": {
+    "trier": "Sort and filter",
+    "min": "{{m}} min",
+    "h": "{{h}} h",
+    "hMin": "{{h}} h {{m}}",
+    "regarde": "{{temps}} watched",
+    "reste": "{{temps}} left",
+    "de": "Episodes {{de}} to {{a}}",
+    "vus_one": "{{count}} episode watched",
+    "vus_other": "{{count}} episodes watched",
+    "sansDate": "No date",
+    "rien": "No episode matches.",
+    "toutRevoir": "Show everything",
+    "retire": "Removed from history",
+    "retirerDesc": "{{nom}}: your list won't change.",
+    "retirerN_one": "Remove episode {{num}}",
+    "retirerN_other": "Remove these {{count}} episodes",
+    "retirerTout_one": "Remove the anime ({{count}} episode)",
+    "retirerTout_other": "Remove the whole anime ({{count}} episodes)",
+    "chiffres": {
+      "episodes": "Episodes finished",
+      "animes": "Anime",
+      "temps": "Time watched"
+    },
+    "tri": {
+      "titre": "Sort by",
+      "recents": "Newest",
+      "anciens": "Oldest",
+      "regardes": "Most watched",
+      "az": "A to Z"
+    },
+    "etat": {
+      "titre": "Show",
+      "tous": "All",
+      "afinir": "To finish",
+      "finis": "Finished"
+    },
+    "periode": {
+      "titre": "Period",
+      "tout": "All time",
+      "7": "7 days",
+      "30": "30 days",
+      "annee": "This year"
+    }
   }
 }

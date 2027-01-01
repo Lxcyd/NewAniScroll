@@ -326,11 +326,48 @@ async function economies() {
   avance(60); pc.regle("aniscroll:accent", "noir"); await pc.envoie();
   assert.equal(compte.get("prefs")!.payload["aniscroll:accent"], "noir", "revenir a une ancienne valeur n'est plus envoye");
 }
+/** Un episode retire de l'historique ne revient ni du compte ni d'un autre appareil ; le revoir le ramene (02/01/2027). */
+async function retire() {
+  const { removeProgress, getProgress, readProgressMap } = await import("@/lib/watch/progress");
+  const { episodesVus } = await import("@/lib/profile/historique");
+  const pc = appareil(), tel = appareil();
+  const ici = (a: typeof pc) => episodesVus(JSON.parse(a.local.getItem("aniscroll:progress") || "{}"), now).map((v) => `${v.aniId}:${v.ep}`).sort().join();
+  const entre = (a: typeof pc) => a.regle("aniscroll:x", String(now)); // rend l'appareil courant
+  const voit = (a: typeof pc, k: string) => {
+    entre(a);
+    a.local.setItem("aniscroll:progress", JSON.stringify({ ...readProgressMap(), [k]: { time: 1400, duration: 1440, watched: 1300, updatedAt: now } }));
+    G.window.dispatchEvent(new Event("aniscroll:progress-tick"));
+  };
+  await pc.ouvre(); voit(pc, "1:1"); voit(pc, "1:2"); voit(pc, "7:1"); await pc.envoie();
+  avance(600); await tel.ouvre();
+  assert.equal(ici(tel), "1:1,1:2,7:1");
+  entre(pc); pc.local.setItem("artplayer_settings", JSON.stringify({ 1: { aniId: 1, episode: 2, createdAt: new Date(now).toISOString() }, 7: { aniId: 7, episode: 1, createdAt: new Date(now).toISOString() } }));
+  G.window.dispatchEvent(new Event("aniscroll:history:change")); await pc.envoie();
+  avance(600); await tel.revient();
+  // Un episode, sur le PC.
+  avance(60); entre(pc); removeProgress(1, [2]);
+  assert.equal(getProgress(1, 2), null); assert.equal(pc.historique(), "7", "l'autre magasin aussi");
+  await pc.envoie(); assert.equal(ici(pc), "1:1,7:1");
+  // Le telephone, qui a encore l'ancienne copie, envoie autre chose : rien ne revient.
+  avance(60); voit(tel, "9:1"); await tel.envoie();
+  avance(600); await tel.revient(); await tel.envoie(); avance(600); await pc.revient();
+  assert.equal(ici(tel), "1:1,7:1,9:1", "retire sur le telephone aussi");
+  assert.equal(ici(pc), "1:1,7:1,9:1", "et il ne revient pas sur le PC");
+  assert.equal(tel.historique(), "7");
+  // Tout l'anime, puis un appareil neuf.
+  avance(60); entre(pc); removeProgress(1); await pc.envoie();
+  const neuf = appareil(); avance(600); await neuf.ouvre();
+  assert.equal(ici(neuf), "7:1,9:1");
+  // Revu : il revient partout.
+  avance(600); voit(tel, "1:2"); await tel.envoie(); avance(600); await pc.revient();
+  assert.equal(ici(pc), "1:2,7:1,9:1", "revu, il reapparait");
+}
 async function tout() {
   await essai(); // serveur d'aujourd'hui
   compte.clear(); moderne = false; await essai(); // un serveur d'avant, qui ignore `revs`
   compte.clear(); moderne = true; await revisions();
   compte.clear(); await economies();
+  compte.clear(); await retire();
   console.log("check-sync : OK");
 }
 tout().catch((e) => { console.error(e); process.exit(1); });

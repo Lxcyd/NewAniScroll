@@ -121,7 +121,6 @@ flowchart LR
 | [Populaires](../../pages/en/anime/popular.js) | Accueil, titre de rangée | – | – | vu |
 | [Tendances](../../pages/en/anime/trending.js) | Accueil, titre de rangée | – | – | vu (même page que Populaires) |
 | [Épisodes récents](../../pages/en/anime/recent.js) | Accueil, titre de rangée | – | – | vu |
-| [Vus récemment](../../pages/en/anime/recently-watched.js) | Accueil, titre de rangée | – | vide, rempli | vu |
 | [Toutes les playlists](../../pages/en/playlists.tsx) | Accueil | – | – | à revoir |
 | [Playlist](../../pages/en/playlist/%5Bslug%5D.tsx) | Tuile de l'accueil | – | tri | à revoir |
 | [Programme, section Année](../../pages/en/schedule/index.tsx) | Programme, bandeau de l'accueil | – | un mois, tous, mois inconnu, par note | vu |
@@ -133,6 +132,7 @@ flowchart LR
 
 | Écran | On y arrive par | Onglets | États | Mobile |
 | --- | --- | --- | --- | --- |
+| [Historique de visionnage](../../pages/en/history.tsx) | Menu du profil | – | vide, rempli, trié, aucun résultat, retirer | vu |
 | [Mon profil](../../pages/en/profile/me.tsx) | Onglet Ma liste ou menu du profil ; avec un compte, mène au profil public | Aperçu, Liste, Stats, Badges | liste vide, liste remplie | vu |
 | [Profil public](../../pages/en/profile/%5Buser%5D.tsx) | Mon profil, amis, lien partagé | Aperçu, Liste, Stats, Badges, Amis | le mien, celui d'un autre, privé, introuvable, édition des blocs, studio | à revoir |
 

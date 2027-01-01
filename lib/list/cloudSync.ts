@@ -857,6 +857,11 @@ export async function pushKinds(kinds: DataKind[]): Promise<void> {
   /* Une catégorie trop lourde était refusée EN SILENCE : l'utilisateur la
      croyait sauvegardée. Au moins une trace. */
   if (rejected?.length) console.warn(`[cloudSync] catégories refusées (trop lourdes ?) : ${rejected.join(", ")}`);
+  /* UN AUTRE APPAREIL A ECRIT ENTRE-TEMPS (02/01/2027) : le serveur a fusionne sa progression avec la notre, mais nous
+     ne l'avons pas. Noter cette revision ferait repondre « rien de neuf » a la prochaine lecture : un episode vu, ou
+     retire de l'historique, la-bas ne serait jamais arrive ici. */
+  const connue = readRevs().progress;
+  if (revs?.progress != null && connue != null && revs.progress > connue + 1) delete revs.progress;
   writeRevs(revs ?? {});
   noteEnvoye((Object.keys(entries) as DataKind[]).filter((k) => revs?.[k] != null && !rejected?.includes(k)).map((k) => [k, revs[k], entries[k]]));
   for (const k of Object.keys(ROWS) as RowKind[]) if (entries[k] && revs?.[k] != null) writeBase(k, entries[k], readAt);

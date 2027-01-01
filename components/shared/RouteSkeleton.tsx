@@ -73,7 +73,7 @@ const HOME_RE = /^\/(?:(?:en|fr)\/?)?$/;
 const SCHEDULE_RE = /^\/(?:en|fr)\/schedule\/?$/;
 const SEARCH_RE = /^\/(?:en|fr)\/search(?:\/|$)/;
 const SETTINGS_RE = /^\/(?:en|fr)\/settings\/?$/;
-const CATALOG_RE = /^\/(?:en|fr)\/anime\/(popular|trending|recent|recently-watched)\/?$/;
+const CATALOG_RE = /^\/(?:en|fr)\/anime\/(popular|trending|recent)\/?$/;
 
 function parseTarget(url: string): Target | null {
   const path = url.split("?")[0].split("#")[0];

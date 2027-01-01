@@ -1,6 +1,7 @@
 import {
   ArrowLeftOnRectangleIcon,
   ArrowRightOnRectangleIcon,
+  ClockIcon,
   Cog6ToothIcon,
   DocumentTextIcon,
   FlagIcon,
@@ -75,6 +76,7 @@ export default function MenuCompte({ anime, onAuth }: { anime: AnimeReportContex
         {/* A-1 (28/11/2026) : jamais par le pseudo, cf. isAdminSession. */}
         {isAdminSession(session) && <Link href="/admin" className={LIGNE}>{contenu(ShieldCheckIcon, t("nav.admin"))}</Link>}
         {!session && <Link href={`${MOI}#list`} className={LIGNE}>{contenu(ListBulletIcon, t("nav.myList"))}</Link>}
+        <Link href="/en/history" data-historique="" className={LIGNE}>{contenu(ClockIcon, t("nav.history"))}</Link>
         <Link {...LIEN_REGLAGES} className={LIGNE}>{contenu(Cog6ToothIcon, t("nav.settings"))}</Link>
         {TRAIT}
         <ChangelogButton trigger={(ouvre) => <button type="button" data-nouveautes="" onClick={ouvre} className={LIGNE}>{contenu(DocumentTextIcon, t("nav.changelog"))}</button>} />

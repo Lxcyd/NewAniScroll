@@ -4,6 +4,7 @@ import {
   BellIcon,
   CalendarDaysIcon,
   ChevronRightIcon,
+  ClockIcon,
   Cog6ToothIcon,
   DocumentTextIcon,
   FlagIcon,
@@ -146,6 +147,7 @@ export default function AccountSheet({ open, onClose, onAuth, report = null }: P
         </div>
 
         <div className={GROUPE}>
+          <Link href="/en/history" data-historique="" className={LIGNE}>{ligne(ClockIcon, t("nav.history"))}</Link>
           <ChangelogButton trigger={(ouvre) => <button type="button" onClick={ouvre} className={LIGNE}>{ligne(DocumentTextIcon, t("nav.changelog"))}</button>} />
           <ReportButton
             anime={report}

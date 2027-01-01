@@ -29,7 +29,7 @@ const PAGES = chemins.length ? chemins : [
   "/en/anime/154587#characters", "/en/anime/154587#artworks",
   "/en/anime/watch/154587/frieren?id=animesama-ansembed-154587-1&num=1",
   "/en/discover", "/en/search/anime", "/en/schedule", "/en/settings",
-  "/en/anime/trending", "/en/anime/popular", "/en/anime/recent", "/en/anime/recently-watched",
+  "/en/anime/trending", "/en/anime/popular", "/en/anime/recent", "/en/history",
   "/en/sources", "/en/about", "/en/dmca", "/en/removed", "/page-inexistante",
   "/reset-password", "/en/profile/me",
 ];

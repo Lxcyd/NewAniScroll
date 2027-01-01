@@ -120,7 +120,7 @@ function rewatching(map: ProgressMap, aniId: number | string, episode: number | 
   if (ep <= 1) return true;
   const self = map[progressKey(aniId, episode)];
   const prev = map[progressKey(aniId, ep - 1)];
-  return !!prev && Number(prev.updatedAt) > Number(self?.updatedAt);
+  return !!prev && !retiree(prev) && Number(prev.updatedAt) > Number(self?.updatedAt);
 }
 
 /**
@@ -190,6 +190,39 @@ function writeMap(map: ProgressMap): void {
   }
 }
 
+/**
+ * RETIRE DE L'HISTORIQUE (02/01/2027). Effacer la cle ne suffit pas : la fusion du compte, episode par episode, la
+ * rapportait. On laisse une entree vide et datee d'aujourd'hui, qui gagne partout ; pour tout lecteur de la table,
+ * c'est un episode jamais vu.
+ */
+const retiree = (e: ProgressEntry | null | undefined) => !!e && !e.time && !e.duration && e.watched === 0;
+export { retiree as isRemoved };
+
+/** Retire des episodes de l'historique, ou tout l'anime. Ni la liste ni AniList ne bougent. */
+export function removeProgress(aniId: number | string, episodes?: number[]): void {
+  if (typeof window === "undefined") return;
+  const map = readMap();
+  const debut = `${aniId}:`;
+  const cles = episodes ? episodes.map((e) => progressKey(aniId, e)) : Object.keys(map).filter((k) => k.startsWith(debut));
+  for (const k of cles) {
+    if (map[k]) map[k] = { time: 0, duration: 0, watched: 0, updatedAt: Math.max(Date.now(), Number(map[k].updatedAt) + 1 || 0) };
+    played.delete(k);
+  }
+  writeMap(map);
+  /* L'autre magasin : une ligne par anime, le dernier episode ouvert. */
+  try {
+    const recent = JSON.parse(localStorage.getItem("artplayer_settings") || "{}") || {};
+    for (const [k, v] of Object.entries<any>(recent)) {
+      if (String(v?.aniId) === String(aniId) && (!episodes || episodes.includes(Number(v.episode)))) delete recent[k];
+    }
+    localStorage.setItem("artplayer_settings", JSON.stringify(recent));
+  } catch {
+    /* best-effort */
+  }
+  touchHistory();
+  emitTick({ aniId, episode: episodes?.[0] ?? 0, time: -1, duration: 0 });
+}
+
 /** True when `entry` is close enough to the end to be considered finished. */
 export function isCompleted(entry: ProgressEntry | null | undefined): boolean {
   if (!entry || !entry.duration) return false;
@@ -252,7 +285,8 @@ export function getProgress(
   episode: number | string,
 ): ProgressEntry | null {
   if (aniId == null || episode == null) return null;
-  return readMap()[progressKey(aniId, episode)] ?? null;
+  const e = readMap()[progressKey(aniId, episode)];
+  return e && !retiree(e) ? e : null;
 }
 
 /**
@@ -290,7 +324,7 @@ export function episodeLocal(aniId: number | string): number {
   let ep = 0;
   let vu: ProgressEntry | null = null;
   for (const [k, e] of Object.entries(readMap())) {
-    if (!k.startsWith(debut) || (vu && vu.updatedAt >= e.updatedAt)) continue;
+    if (!k.startsWith(debut) || retiree(e) || (vu && vu.updatedAt >= e.updatedAt)) continue;
     const n = parseInt(k.slice(debut.length), 10);
     if (n > 0) {
       ep = n;
@@ -325,7 +359,8 @@ export function saveProgress(
   if (time < MIN_SAVE_SECONDS) return;
   /* Une seule lecture de la table : appele toutes les 3 s pendant la lecture. */
   const map = readMap();
-  const known = map[progressKey(aniId, episode)];
+  const trouve = map[progressKey(aniId, episode)];
+  const known = retiree(trouve) ? undefined : trouve;
   if (known && !opts.force) {
     /* RIEN REGARDÉ SUR CETTE PAGE, RIEN DE RÉÉCRIT (24/11/2026, Luc). Rouvrir
        un vieil onglet replace la vidéo au point de reprise : ce saut remonte une
@@ -422,7 +457,7 @@ export function getAnimeProgress(
   if (aniId == null) return out;
   const prefix = `${aniId}:`;
   for (const [key, entry] of Object.entries(readMap())) {
-    if (key.startsWith(prefix)) out[key.slice(prefix.length)] = entry;
+    if (key.startsWith(prefix) && !retiree(entry)) out[key.slice(prefix.length)] = entry;
   }
   return out;
 }

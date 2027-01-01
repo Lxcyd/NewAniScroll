@@ -16,7 +16,7 @@ mkdirSync(photos, { recursive: true });
 const TITRES = [[154587, "Frieren: Beyond Journey’s End", "CURRENT", 12, 28], [21, "ONE PIECE", "CURRENT", 1100, null], [16498, "Attack on Titan", "COMPLETED", 25, 25], [101922, "Demon Slayer: Kimetsu no Yaiba", "COMPLETED", 26, 26], [113415, "JUJUTSU KAISEN", "COMPLETED", 24, 24], [1535, "Death Note", "PAUSED", 10, 37], [21459, "My Hero Academia", "PLANNING", 0, 13], [5114, "Fullmetal Alchemist: Brotherhood", "COMPLETED", 64, 64], [9253, "Steins;Gate", "COMPLETED", 24, 24], [20605, "Tokyo Ghoul", "DROPPED", 6, 12], [20, "Naruto", "REPEATING", 40, 220], [21519, "Your Name.", "COMPLETED", 1, 1]];
 const LISTE = Object.fromEntries(TITRES.map(([id, nom, status, progress, total], i) => [id, { mediaId: id, status, score: status === "COMPLETED" ? 7.5 + (i % 3) : null, progress, total, title: { english: nom, romaji: nom, userPreferred: nom }, coverImage: null, startedAt: null, completedAt: null, notes: null, updatedAt: 1.78e12 - i * 864e5, genres: ["Action", i % 2 ? "Drama" : "Fantasy"], tags: ["Shounen", "Magic"], year: 2000 + i * 2, format: i === 11 ? "MOVIE" : "TV", mediaStatus: total ? "FINISHED" : "RELEASING", studio: "MADHOUSE" }]));
 const HISTORIQUE = Object.fromEntries(TITRES.slice(0, 4).map(([id, nom], i) => [`x-${id}-${i + 2}`, { watchId: `x-${id}-${i + 2}`, aniId: String(id), aniTitle: nom, title: `Episode ${i + 2}`, image: "", episode: i + 2, duration: 1440, timeWatched: 300 * (i + 1), provider: "x", dub: false, createdAt: new Date(Date.now() - i * 864e5).toISOString(), nextId: `x-${id}-${i + 3}`, nextNumber: i + 3 }]));
-const SEME = `try{const m=(k,v)=>localStorage[k]||localStorage.setItem(k,v);m("aniscroll:localList",${JSON.stringify(JSON.stringify(LISTE))});m("artplayer_settings",${JSON.stringify(JSON.stringify(HISTORIQUE))})}catch{}`;
+const SEME = `try{const m=(k,v)=>localStorage[k]||localStorage.setItem(k,v);m("aniscroll:localList",${JSON.stringify(JSON.stringify(LISTE))});m("artplayer_settings",${JSON.stringify(JSON.stringify(HISTORIQUE))});m("aniscroll:progress",JSON.stringify(Object.fromEntries(Object.values(JSON.parse(localStorage.artplayer_settings)).map((h,i)=>[h.aniId+":"+h.episode,{time:i%2?600:1400,duration:1440,watched:i%2?600:1300,updatedAt:Date.now()-i*9e7}]))))}catch{}`;
 
 const PANNEAU = "document.querySelectorAll('.as-sheet-root[data-open]').length";
 const par = (texte, sel = "button,[role=button],a") => `([...document.querySelectorAll(${JSON.stringify(sel)})].filter(b=>b.offsetWidth&&${texte}.test((b.getAttribute('aria-label')||'')+' '+b.textContent)).pop())`;
@@ -129,24 +129,23 @@ async function programme(t, v) {
 }
 
 async function historique(t, v) {
-  await t.va(base + "/en/anime/recently-watched");
-  const N = "document.querySelectorAll('.as-hist-actions').length";
-  v("les quatre episodes sont la", await t.attends(`${N}===4`, 15000), await t.lis(N));
-  const x = await t.ou(".as-hist-actions > button");
-  v("la croix est une vraie cible visible", x.w >= 44 && x.h >= 44 && (await t.lis("getComputedStyle(document.querySelector('.as-hist-actions')).opacity")) === "1", x);
+  await t.va(base + "/en/history");
+  const N = "document.querySelectorAll('.as-hi-ligne').length";
+  v("des lignes sont la", await t.attends(`${N}>0`, 15000), await t.lis(N));
+  const avant = await t.lis(N);
+  const x = await t.ou(".as-hi-croix");
+  v("la croix est une vraie cible", x.w >= 44 && x.h >= 44, x);
   await photo(t, "historique");
-  await ouvre(t, v, ".as-hist-actions > button", "retirer");
+  await ouvre(t, v, ".as-hi-filtrer", "filtrer");
+  await photo(t, "historique-filtrer");
+  await t.va(base + "/en/history");
+  await t.attends(`${N}>0`, 15000);
+  await ouvre(t, v, ".as-hi-croix", "retirer");
   await photo(t, "historique-retirer");
-  await t.touche(".as-touch-list .as-list-opt");
-  v("un episode part", await t.attends(`${N}===3`, 4000), await t.lis(N));
+  await t.touche("[data-retire]");
+  v("la ligne part", await t.attends(`${N}===${avant - 1}`, 4000), await t.lis(N));
   v("le panneau est parti", await t.attends(`${PANNEAU}===0`, 3000));
-  await dors(500);
   await sansReste(t, v);
-  await t.va(base + "/en");
-  v("accueil : la croix aussi", await t.attends("(()=>{const e=document.querySelector('[data-rangee=vus] .as-hist-actions');return e&&getComputedStyle(e).visibility==='visible'})()", 15000));
-  await t.lis("document.querySelector('[data-rangee=vus]').scrollIntoView({block:'center'})");
-  await dors(800);
-  await photo(t, "accueil-historique");
 }
 
 async function maliste(t, v) {

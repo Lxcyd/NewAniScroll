@@ -11,7 +11,6 @@ import type { TFunction } from "i18next";
  * renders blank if its translation is missing.
  */
 const SECTION_KEY: Record<string, string> = {
-  "Recently Watched": "home.recentlyWatched",
   "New Episodes": "home.newEpisodes",
   "Trending Now": "home.trendingNow",
   "Popular Anime": "home.popularAnime",

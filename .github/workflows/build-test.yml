@@ -85,6 +85,8 @@ jobs:
 
       - name: Memoire de l'accueil
         run: npx --yes tsx tools/checks/check-accueil.ts
+      - name: L'historique de visionnage (lib/profile/historique.ts)
+        run: npx --yes tsx tools/checks/check-historique.ts
       - name: Garde AniList (un stop coupe les lectures)
         run: npx --yes tsx tools/checks/check-garde-anilist.ts
       - name: Le doigt sur la barre du profil

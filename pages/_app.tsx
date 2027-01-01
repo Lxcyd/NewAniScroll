@@ -8,6 +8,7 @@ import "../styles/mobile.css";
 import "../styles/playlists.css";
 import "../styles/affiches.css";
 import "../styles/sorties.css";
+import "../styles/historique.css";
 import Head from "next/head";
 import * as boite from "@/lib/notifications/boite";
 import { useAppui } from "@/lib/notifications/appui";

@@ -16,6 +16,7 @@ variante, on l'ajoute au composant.
 | Classer en tirant (glisser une ligne) | [useTri](../lib/hooks/useTri.ts) et [Poignee](../components/shared/Poignee.tsx) : listes du profil, lecteurs | |
 | Petit « i » (explication d'un réglage) | [Aide](../components/settings/Aide.tsx), fenêtre et textes : [AideFenetre](../components/settings/AideFenetre.tsx), scènes : [aides/](../components/settings/aides/scene.tsx) | |
 | Liste repliée (petite flèche) | `Deroulant` dans [Lignes](../components/settings/Lignes.tsx) | |
+| Historique de visionnage | [history.tsx](../pages/en/history.tsx), lignes : [LigneHisto](../components/historique/LigneHisto.tsx), calculs : [historique.ts](../lib/profile/historique.ts). Ouvert depuis le menu du profil (Luc, 02/01/2027) | `check-historique`, `check-sync` |
 | Menu du profil (popup de l'avatar) | PC : [MenuCompte](../components/shared/MenuCompte.tsx), verre des cartes du profil (flou 13 px, moins transparent), sans langue ni pastille (Luc, 28/12/2026) ; téléphone et tablette, où celui du PC n'existe pas : [AccountSheet](../components/shared/mobile/AccountSheet.tsx) | |
 | Commandes du lecteur vidéo | [globals.css](../styles/globals.css), sous `.vds-player` : **ni bordure noire autour des icônes, ni ombre autour de la barre, et jamais d'icône qui passe au noir** (Luc, 29/12/2026). Sur une image claire, c'est l'image qui baisse derrière elles : le **plafond de lumière**, [Plafond](../components/watch/primary/Plafond.tsx). Il ne change rien à une scène sombre et **ne monte pas plus haut que juste au-dessus de la barre de progression**, en fondu, sans ligne visible **ni fin qu'on devine, même sur une image toute blanche** (Luc, 30/12/2026) ; aucun autre voile sur la vidéo ; Icônes, une seule source : [icones.tsx](../components/watch/primary/icones.tsx) ; lecture, suivant, volume, muet, réglages, Chromecast, télécharger, sous-titres, image dans l'image et plein écran **fournis par Luc** (29 et 30/12/2026), le reste dans l'ancien dessin ; **même taille à l'œil** : un dessin qui remplit trop son cadre se réduit dans `RETRAIT` (volume 0,88 : 0,8 était un poil trop petit ; Luc, 30/12/2026) ; **heure et chapitre à la même taille et à la même graisse** (`--as-heure`, 18 px au PC, 20 en plein écran, 600 ; Luc, 30/12/2026), dans la police du site comme tous les menus du lecteur ; **les coins restent ronds avec un menu ouvert**, et rien ne passe devant un menu (le gros bouton de lecture s'efface) ; bulle d'aide d'un bouton à nous : `data-bulle`, jamais `title`, la pastille à égale distance du dernier chiffre et de la première lettre (`--as-ecart`) ; aucun trait au bord : le noir derrière la vidéo rentre de 3 px ; **la vidéo n'est jamais rognée ni agrandie**, même pour cacher un bord sombre du fichier (Luc, 28/12/2026) | |
 | Menu des réglages du lecteur | [globals.css](../styles/globals.css) (« MENU DES REGLAGES »), lignes dans [settingsRows](../components/watch/primary/settingsRows.tsx) et UniversalPlayer : **une section ouverte est seule**, avec son titre pour revenir ; tout le reste du menu disparaît (Automatisation, Lumières d'ambiance, Vitesse, Qualité…), **PC comme mobile** (Luc, 30/12/2026). **Il glisse à l'ouverture d'une section et au retour**, même en animations réduites ([menuRetour](../lib/player/menuRetour.ts)). Une nouvelle section entre dans `section` (`data-panel`), rien d'autre à écrire. **Il s'ouvre et se ferme vite** (0,14 s et 0,1 s au PC ; Luc, 30/12/2026) : nos lignes y restent même fermé, sinon sa hauteur s'anime à chaque ouverture ; **jamais de `:has()` sur le lecteur ou son menu** (une règle recalculait toute la page à chaque changement) : un attribut posé par le code (`data-section`, `data-menu-ouvert`). **Un menu du lecteur est toujours un vrai menu de Vidstack**, jamais un panneau posé dessus : sous-titres dans [MenuSousTitres](../components/watch/primary/MenuSousTitres.tsx) (panneau du bas au doigt). **Qualité** : celle de Vidstack quand le flux passe par hls.js, la nôtre pour AniZone ([nativeHls](../lib/watch/nativeHls.ts)), **au même endroit, tout en bas sous Vitesse** (Luc, 31/12/2026) ; rien si le lecteur n'en a qu'une | |
@@ -92,7 +93,7 @@ variante, on l'ajoute au composant.
 - `InfosAffiche` est **le seul à les dessiner**. Pastille ou « Nouveau » en haut à gauche ; note en haut à droite ; date ou nombre d'épisodes en bas à gauche, VF en bas à droite.
 - Ce que la rangée pose déjà (étiquette, bouton, ruban) garde sa place : les infos se décalent (affiches.css). Ce qu'elle dit déjà ne se répète pas (`sans`).
 - Il se pose **après** ce qui est déjà sur l'image. La carte passe ce qu'elle sait ; le reste vient de l'aperçu, demandé seulement si une info allumée en manque.
-- **Une carte qui est un épisode n'en porte aucune** (Luc, 01/01/2027) : « Vu récemment », « Tes amis regardent », les derniers épisodes sortis. Programme : la pastille seule, sur l'affiche. Bandes du profil : ta note remplace la note générale.
+- **Une carte qui est un épisode n'en porte aucune** (Luc, 01/01/2027) : « Tes amis regardent », les derniers épisodes sortis. Programme : la pastille seule, sur l'affiche. Bandes du profil : ta note remplace la note générale.
 
 ## Pastille de diffusion
 
@@ -342,6 +343,15 @@ variante, on l'ajoute au composant.
 - Test ciblé : `tools/browser-check/playlists.mjs` (`RETOUR=croix|echap|retour`, `DEFILE=1`, `ARRIVEE=/fr/schedule`,
   `CHERCHE=magie`) ; la ligne : `playlists-bord.mjs`.
 
+## Historique de visionnage (Luc, 02/01/2027)
+
+- **Seulement ce qui est regardé sur AniScroll**, jamais le fil AniList. Tout vient de la progression, épisode par épisode ; `artplayer_settings`
+  n'a qu'une ligne par animé : ne jamais compter dessus.
+- **Jour par jour** : les épisodes qui se suivent le même jour tiennent sur une ligne. « Plus regardés » et « A à Z » : une ligne par animé.
+- **Les chiffres** : épisodes **finis** (80 %), animés regardés au moins une minute, temps **réellement** regardé. Ils suivent la recherche et les filtres.
+- **Retirer** ne touche ni la liste ni AniList, et vaut sur tous les appareils (`removeProgress`) : l'entrée est vidée et datée, pas effacée,
+  sinon le compte la rapporterait.
+
 ## L'accueil (Luc, 29 et 30/12/2026)
 
 - **Jamais de contour blanc, ni au survol ni pour un choix** (Luc, 30/12/2026 : « sur le site, on ne fait jamais ça »). Au survol, l'image
@@ -351,13 +361,12 @@ variante, on l'ajoute au composant.
   `background` sur la boîte qui découpe l'image, ni de filet blanc posé dessus. **Un voile sombre sur l'image** laisse lui aussi un bord clair s'il
   est coupé par le même arrondi : arrondir l'image et non la boîte (`.as-reco`, `.as-tuile`), ou réunir image et voile (`opacity: 0.999`, `.as-ms-bande`).
 - **Chaque rangée commence pareil** : titre, une phrase, « Tout voir » (`Tete`). **Sauf les rangées d'affiches du bas** : le titre seul et « Tout voir ».
-- **L'ordre** ([index.tsx](../pages/en/index.tsx)) : Vu récemment, En cours, Pour toi, Playlists, En ce moment, le bandeau des sorties, Les meilleurs de la saison, Tes amis regardent,
+- **L'ordre** ([index.tsx](../pages/en/index.tsx)) : En cours, Pour toi, Playlists, En ce moment, le bandeau des sorties, Les meilleurs de la saison, Tes amis regardent,
   Animes populaires, Films populaires, puis trois genres : Action, Romance, Fantastique.
 - **« Animes populaires », « Films populaires » et les genres** (Luc, 31/12/2026) : des affiches, la note en haut à droite, « Tout voir ». **Jamais
   de tuile de playlist à gauche, ni d'image large pour les films.** Les deux premières suivent la popularité d'AniList, comme leur « Tout voir » ;
   un anime déjà montré plus haut ne revient pas dans les genres. Ni « Incontournables », ni « Un film ce soir », ni genre de la semaine.
-- **« Vu récemment » sert à reprendre** : pas de grande carte « Reprendre » à côté, c'était deux fois la même chose. Épisode entamé :
-  il reprend là ; fini : la carte mène au suivant.
+- **Plus de « Vu récemment » sur l'accueil** (Luc, 02/01/2027) : « En cours » sert à reprendre, le reste est dans l'historique de visionnage.
 - **Épisodes = cartes larges, séries = affiches.** « Tes amis regardent » montre des épisodes, « En cours » des bannières ou des affiches, au choix.
 - **« En cours » : seulement ce que la personne regarde** (Luc, 01/01/2027) : toute sa liste « En cours », que la série sorte encore (One Piece)
   ou soit finie, **le dernier regardé d'abord**. Jamais complétée par des animés populaires. Un épisode sorti et pas vu garde son point rose, à sa place.
@@ -424,7 +433,7 @@ variante, on l'ajoute au composant.
   Une [bannière](../components/sorties/Banniere.tsx) : logo à gauche, personnage au centre, pastille et année à droite. Dates et popularité relues sur AniList
   une fois par jour ([aJour.ts](../lib/sorties/aJour.ts)). Image, visage et logo de chaque titre sont **choisis à la main** : `tools/sorties/fabrique.py`.
   Test : `tools/browser-check/sorties.mjs`.
-- **Un épisode n'ouvre jamais la pop-up de la bande-annonce** (Luc, 02/01/2027) : « Vu récemment » et « Tes amis regardent » (`Large` dans [Cartes](../components/home/Cartes.tsx)), à la souris comme au doigt. Les affiches la gardent.
+- **Un épisode n'ouvre jamais la pop-up de la bande-annonce** (Luc, 02/01/2027) : « Tes amis regardent » (`Large` dans [Cartes](../components/home/Cartes.tsx)), à la souris comme au doigt. Les affiches la gardent.
 - **« Tes amis regardent » montre l'image de l'épisode**, déjà en cache (`readEpisodeStills`), sinon la bannière ; aussi quand
   l'appareil masque les images d'épisodes.
 - **« Tes amis regardent » ne montre que des épisodes vus par tes amis** (Luc, 01/01/2027) : jamais de note, de favori ni d'« aimé par ».

@@ -29,7 +29,7 @@ export const PAGES = [
   { id: "populaires", famille: "Catalogues", nom: "Populaires", page: "en/anime/popular.js", urls: ["/en/anime/popular"], acces: "Accueil, titre de rangée", vers: ["fiche"] },
   { id: "tendances", famille: "Catalogues", nom: "Tendances", page: "en/anime/trending.js", urls: ["/en/anime/trending"], acces: "Accueil, titre de rangée", vers: ["fiche"] },
   { id: "recents", famille: "Catalogues", nom: "Épisodes récents", page: "en/anime/recent.js", urls: ["/en/anime/recent"], acces: "Accueil, titre de rangée", vers: ["fiche", "lecture"] },
-  { id: "vus", famille: "Catalogues", nom: "Vus récemment", page: "en/anime/recently-watched.js", urls: ["/en/anime/recently-watched"], acces: "Accueil, titre de rangée", etats: ["vide", "rempli"], vers: ["lecture"] },
+  { id: "vus", famille: "Personnel", nom: "Historique de visionnage", page: "en/history.tsx", urls: ["/en/history"], acces: "Menu du profil", etats: ["vide", "rempli"], vers: ["lecture"] },
   { id: "playlists", famille: "Catalogues", nom: "Toutes les playlists", page: "en/playlists.tsx", urls: ["/en/playlists"], acces: "Accueil", vers: ["playlist"] },
   { id: "playlist", famille: "Catalogues", nom: "Playlist", page: "en/playlist/[slug].tsx", urls: ["/en/playlist/sci-fi"], acces: "Tuile de l'accueil", etats: ["tri"], vers: ["fiche", "lecture", "playlist", "playlists"] },
   { id: "sorties", famille: "Catalogues", nom: "Programme, section Année", page: "en/schedule/index.tsx", urls: ["/en/schedule?vue=annee"], acces: "Programme, bandeau de l'accueil", etats: ["un mois", "tous", "mois inconnu", "par note"], vers: ["fiche"] },

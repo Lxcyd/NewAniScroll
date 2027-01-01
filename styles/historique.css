@@ -1,0 +1,54 @@
+/* L'historique de visionnage (pages/en/history.tsx ; docs/COMPOSANTS.md ; Luc, 02/01/2027). */
+.as-hi { min-height: 100vh; padding: calc(var(--as-nav-h) + 24px) var(--as-bord) 72px; background: var(--as-fond); font: 16px/1.4 Karla, sans-serif; color: #fff; }
+.as-hi h1 { font: 700 32px/1.1 Outfit, sans-serif; }
+.as-hi-chiffres { display: flex; flex-wrap: wrap; gap: 14px 30px; margin-top: 18px; }
+.as-hi-chiffres > div { display: flex; flex-direction: column-reverse; }
+.as-hi-chiffres dt { font-size: 15px; color: #b0b1bb; }
+.as-hi-chiffres dd { font: 700 26px/1.2 Outfit, sans-serif; font-variant-numeric: tabular-nums; }
+.as-hi-outils { margin-top: 22px; }
+.as-hi-cherche { display: flex; gap: 8px; max-width: 560px; }
+.as-hi-filtrer { display: flex; flex: none; align-items: center; gap: 8px; min-height: 48px; border-radius: 12px; padding: 0 14px; font: 700 15px/1.2 Karla, sans-serif; background: #1c1e25; }
+.as-hi-filtrer b { min-width: 22px; border-radius: 99px; font-size: 13px; line-height: 22px; text-align: center; background: var(--brand-primary, #e94560); }
+.as-hi-reglages { display: flex; flex-wrap: wrap; gap: 14px 24px; margin-top: 16px; }
+.as-hi-groupe { max-width: 100%; }
+.as-hi-groupe > span { display: block; margin-bottom: 6px; font: 700 14px/1.2 Karla, sans-serif; color: #b0b1bb; }
+.as-hi-panneau { display: grid; gap: 18px; }
+.as-hi-panneau .as-seg { flex-wrap: wrap; }
+.as-hi-panneau .as-seg button { min-height: 44px; }
+.as-hi section { margin-top: 34px; }
+.as-hi section > h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin-bottom: 6px; font: 700 22px/1.25 Outfit, sans-serif; }
+.as-hi section > h2::first-letter { text-transform: uppercase; }
+.as-hi section > h2 small { font: 15px/1.3 Karla, sans-serif; color: #b0b1bb; }
+.as-hi-ligne { display: grid; grid-template-columns: 128px minmax(0, 1fr) 44px; align-items: center; gap: 0 14px; padding: 10px 0; }
+.as-hi-image { position: relative; display: block; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: #1c1e25; }
+.as-hi-image img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; }
+.as-hi-image .as-jouer { left: 50%; top: 50%; bottom: auto; margin: -20px 0 0 -20px; opacity: 0; transition: opacity 0.15s; }
+.as-hi-texte { min-width: 0; }
+.as-hi-nom { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-weight: 700; font-size: 17px; line-height: 1.25; }
+.as-hi-quoi { margin-top: 2px; color: #dcdde4; }
+.as-hi-detail { display: flex; flex-wrap: wrap; gap: 0 12px; font-size: 15px; color: #b0b1bb; font-variant-numeric: tabular-nums; }
+.as-hi-detail > span:empty { display: none; }
+.as-hi-fini { color: #4ade80; }
+.as-hi-suite { display: none; min-height: 42px; padding: 0 18px; font-size: 15px; }
+.as-hi-croix { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: #b0b1bb; }
+.as-hi-vide { display: grid; justify-items: center; gap: 20px; padding: 88px 10px; text-align: center; font-size: 17px; color: #b0b1bb; }
+.as-hi-retirer { display: grid; gap: 10px; }
+.as-hi-retirer h2 { font: 700 22px/1.2 Outfit, sans-serif; color: #fff; }
+.as-hi-retirer p { margin-bottom: 8px; font: 16px/1.45 Karla, sans-serif; color: #c9cad3; }
+.as-hi-retirer .as-bouton { padding: 0 16px; }
+@media (pointer: coarse), (max-width: 767px) { .as-hi-retirer h2 { display: none; } }
+@media (min-width: 768px) {
+  .as-hi h1 { font-size: 42px; }
+  .as-hi-chiffres { gap: 14px 52px; }
+  .as-hi-chiffres dd { font-size: 34px; }
+  .as-hi-ligne { grid-template-columns: 196px minmax(0, 1fr) auto 44px; gap: 0 20px; }
+  .as-hi-suite { display: inline-flex; }
+  .as-hi-croix { grid-column: 4; }
+  .as-hi-nom { font-size: 19px; }
+}
+@media (min-width: 1024px) { .as-hi { padding-top: calc(var(--as-nav-h) + 78px); } }
+@media (hover: hover) and (pointer: fine) {
+  .as-hi-image:hover .as-jouer { opacity: 1; }
+  .as-hi-nom:hover { color: var(--brand-primary, #e94560); }
+  .as-hi-croix:hover { color: #fff; background: #ffffff1a; }
+}

@@ -855,7 +855,7 @@ export async function userDetail(userId: string) {
       summary = { entries: Object.keys(list).length, byStatus, scored, episodes };
     } else if (row.kind === "progress") {
       const p = inner("aniscroll:progress") || {};
-      const vals = Object.values<any>(p);
+      const vals = Object.values<any>(p).filter((v) => v?.time || v?.watched !== 0);
       const last = vals.reduce((m, v) => Math.max(m, Number(v?.updatedAt) || 0), 0);
       const seconds = vals.reduce((s, v) => s + (Number(v?.time) || 0), 0);
       summary = { episodes: vals.length, lastWatchedAt: last || null, hoursWatched: +(seconds / 3600).toFixed(1) };

@@ -2,7 +2,7 @@
  * L'historique de lecture de CET appareil, tel que le lecteur l'écrit.
  *
  * La même source que le carrousel « Repris récemment » de l'accueil et que la
- * page /en/anime/recently-watched : la clé localStorage `artplayer_settings`,
+ * ancienne page « Vu recemment » (l'historique, lui, lit la progression : ./historique) : la clé localStorage `artplayer_settings`,
  * une ligne par anime (la dernière vue), écrite par le lecteur — cf.
  * pages/en/anime/watch/[...info].js. On la LIT ici, on n'y écrit jamais.
  *

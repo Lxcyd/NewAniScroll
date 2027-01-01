@@ -26,7 +26,7 @@ import EnCeMoment from "@/components/home/EnCeMoment";
 import Sorties from "@/components/home/Sorties";
 import MeilleursSaison, { type Saison } from "@/components/home/MeilleursSaison";
 import Amis from "@/components/home/Amis";
-import { EnCours, Vus } from "@/components/home/TesSeries";
+import { EnCours } from "@/components/home/TesSeries";
 import { Affiches, BlocPlaylists } from "@/components/home/Playlists";
 import { useMaListe } from "@/lib/home/maListe";
 import { adresse, langue, playlist, type AnimePlaylist } from "@/lib/playlists";
@@ -1216,7 +1216,6 @@ export default function Home(pageProps: HomeProps) {
   const attend = statut === "loading" || (anilist && (releaseLoading || !release?.length));
 
   const [user, setUser] = useState<any[] | null>(() => (dejaVenu() ? readLocalHistory() : null));
-  const [removed, setRemoved] = useState();
 
   const vus = useMemo(() => (user ?? []).filter((h) => h?.aniId && h.episode), [user]);
 
@@ -1254,7 +1253,7 @@ export default function Home(pageProps: HomeProps) {
     // Le compte vient de rendre l'historique d'un autre appareil.
     window.addEventListener("aniscroll:cloudPull", lis);
     return () => window.removeEventListener("aniscroll:cloudPull", lis);
-  }, [removed]);
+  }, []);
 
   function removeHtmlTags(text: string): string {
     return text?.replace(/<[^>]+>/g, "");
@@ -1344,7 +1343,6 @@ export default function Home(pageProps: HomeProps) {
             serveur, sans animation d'arrivee : elles restaient transparentes jusqu'a l'hydratation (07/12/2026). */}
         <ImagesApres>
           <div className="as-accueil">
-            <Vus historique={vus} user={userSession} change={setRemoved} />
             <EnCours liste={maListe} historique={vus} user={userSession} />
             <PourToi liste={maListe} saison={saison.l} attend={attend} />
             <BlocPlaylists />
