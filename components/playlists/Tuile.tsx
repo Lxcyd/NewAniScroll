@@ -48,7 +48,7 @@ export default function Tuile({ p, className = "", attend = false }: { p: Playli
     <Link
       ref={ref}
       href={adresse(p)}
-      /* Pas de prechargement a l'affichage : 202 tuiles = 202 requetes. Au survol, Next le fait. */
+      /* Pas de prechargement a l'affichage : 214 tuiles = 214 requetes. Au survol, Next le fait. */
       prefetch={false}
       data-playlist={p.cle}
       className={`as-tuile ${className}`}

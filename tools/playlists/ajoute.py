@@ -2,23 +2,26 @@
 
     <venv>/bin/python tools/playlists/ajoute.py <dossier de cache> [cle ...]
 
-Tout est decrit dans univers.json : image, recadrage, logo, animes. Il faut numpy, Pillow et rsvg-convert.
+Tout est decrit dans univers.json et themes.json : image, recadrage, logo, animes. Il faut numpy, Pillow et rsvg-convert.
 Relancable : une playlist deja la est refaite a sa place. Apres fabrique.py, qui repart de zero, le relancer.
 
   image   adresse d'origine ; « zone » [x, y, taille], en part de l'image, sort le visage de sous le logo
   logo    adresse d'un PNG ou SVG, ou {fr, en} ; « garde » : rectangles du logo a conserver, en part de sa taille
           « clair » : logo noir passe en negatif, illisible sinon sous le voile
-  animes  dans l'ordre de sortie
+  police  a la place du logo (themes) : le nom est dessine avec cette police de Google Fonts, cf. titres.py
+  animes  dans l'ordre de sortie ; pour un theme, les plus parlants d'abord
 """
 import hashlib, io, json, math, os, subprocess, sys, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 from PIL import Image
+import titres
 
 ICI = os.path.dirname(os.path.abspath(__file__)); REPO = os.path.dirname(os.path.dirname(ICI))
 CACHE = os.path.abspath(sys.argv[1]); SEULES = set(sys.argv[2:]); OUT = f"{REPO}/public/playlists"; LIB = f"{REPO}/lib/playlists"
 os.makedirs(CACHE, exist_ok=True)
-AIRE, LMAX, HMAX = .128, 78, 31  # la meme regle que fabrique.py : tous les logos pesent autant a l'oeil
+from titres import AIRE, LMAX, HMAX  # tous les logos pesent autant a l'oeil
+titres.prepare(OUT, f"{CACHE}/polices")
 
 def lit(u):
     p = f"{CACHE}/{hashlib.sha1(u.encode()).hexdigest()[:16]}.{u.rsplit('.', 1)[1]}"
@@ -57,8 +60,11 @@ def une(p):
     zx, zy, zt = p.get("zone", [0, 0, 1])
     boite = (x + zx * L, y + zy * H, x + (zx + zt) * L, y + (zy + zt) * H)
     for d, w, q in (("t", 640, 76), ("g", 1920, 78)): im.resize((w, w * 9 // 16), Image.LANCZOS, boite, 3).save(f"{OUT}/{d}/{k}.webp", quality=q, method=6)
-    l = p["logo"] if isinstance(p["logo"], dict) else {"fr": p["logo"], "en": p["logo"]}
-    fr = logo(f"n/{k}.webp", l["fr"], p.get("garde"), p.get("clair")); en = fr if l["en"] == l["fr"] else logo(f"n/{k}.en.webp", l["en"], p.get("garde"), p.get("clair"))
+    if "police" in p:
+        fr = titres.dessine(k, p["nom"]["fr"], p["police"], ""); en = fr if p["nom"]["en"] == p["nom"]["fr"] else titres.dessine(k, p["nom"]["en"], p["police"], ".en")
+    else:
+        l = p["logo"] if isinstance(p["logo"], dict) else {"fr": p["logo"], "en": p["logo"]}
+        fr = logo(f"n/{k}.webp", l["fr"], p.get("garde"), p.get("clair")); en = fr if l["en"] == l["fr"] else logo(f"n/{k}.en.webp", l["en"], p.get("garde"), p.get("clair"))
     return {"cle": k, "slug": p["slug"], "famille": p["famille"], "cadre": [50, 30], "nom": p["nom"], "phrase": p["phrase"], "titre": {"fr": fr, "en": en}, "v": hashlib.sha1(open(f"{OUT}/g/{k}.webp", "rb").read()).hexdigest()[:6]}
 
 def anilist(ids):
@@ -77,7 +83,7 @@ def anilist(ids):
     assert set(R) == {str(i) for i in ids}, "AniList ne connait pas tous ces animes"
     return R
 
-P = [p for p in json.load(open(f"{ICI}/univers.json")) if not SEULES or p["cle"] in SEULES]
+P = [p for p in [*json.load(open(f"{ICI}/univers.json")), *json.load(open(f"{ICI}/themes.json"))] if not SEULES or p["cle"] in SEULES]
 with ThreadPoolExecutor(8) as e: N = list(e.map(une, P))
 A = anilist(sorted({i for p in P for i in p["animes"]}))
 cat = json.load(open(f"{LIB}/catalogue.json")); cont = json.load(open(f"{LIB}/contenu.json"))

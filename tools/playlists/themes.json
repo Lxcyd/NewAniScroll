@@ -1,0 +1,199 @@
+[
+ {
+  "cle": "assassin",
+  "slug": "assassins",
+  "famille": "themes",
+  "nom": {
+   "fr": "Assassins",
+   "en": "Assassins"
+  },
+  "phrase": {
+   "fr": "Un contrat, une cible, et rarement un plan qui tient.",
+   "en": "One contract, one target, and a plan that rarely holds."
+  },
+  "image": "https://image.tmdb.org/t/p/original/dZOGPee8uUU7RI9qco4VXVnT4AB.jpg",
+  "zone": [0.05, 0.08, 0.92],
+  "police": "Grenze Gotisch",
+  "animes": [20755, 177709, 20613, 140960, 143270, 128893, 129898, 99629, 155907, 2025, 117343, 199547, 4898, 104722, 171627, 186794, 151639, 21711, 1292, 157198, 127050, 129193, 205909, 12413]
+ },
+ {
+  "cle": "surpuissant",
+  "slug": "overpowered",
+  "famille": "themes",
+  "nom": {
+   "fr": "Surpuissants",
+   "en": "Overpowered"
+  },
+  "phrase": {
+   "fr": "Le combat est fini avant d’avoir commencé.",
+   "en": "The fight is over before it starts."
+  },
+  "image": "https://image.tmdb.org/t/p/original/gnNBEGiK5q0jgW8xdGNXehScTvO.jpg",
+  "zone": [0.1, 0.15, 0.85],
+  "police": "Black Ops One",
+  "animes": [21087, 20832, 151807, 130298, 21507, 101280, 98034, 112301, 151801, 20458, 21613, 777, 21175, 125206, 112608, 100668, 105156, 100112, 156415, 106479, 153845, 156039, 183161, 967]
+ },
+ {
+  "cle": "antiheros",
+  "slug": "antiheroes",
+  "famille": "themes",
+  "nom": {
+   "fr": "Antihéros",
+   "en": "Antiheroes"
+  },
+  "phrase": {
+   "fr": "Tu sais qu’ils ont tort, et tu es quand même de leur côté.",
+   "en": "You know they’re wrong, and you root for them anyway."
+  },
+  "image": "https://image.tmdb.org/t/p/original/2Yfzm5857lprGonYPl30XgEpTry.jpg",
+  "police": "Cormorant Garamond",
+  "animes": [1535, 1575, 33, 101348, 20605, 98659, 20832, 20661, 21613, 98460, 120377, 777, 889, 20623, 20613, 2025, 4898, 98314, 19, 99263, 1, 3002, 205, 137822]
+ },
+ {
+  "cle": "zombie",
+  "slug": "zombies",
+  "famille": "themes",
+  "nom": {
+   "fr": "Zombies",
+   "en": "Zombies"
+  },
+  "phrase": {
+   "fr": "Courir, se barricader, recommencer.",
+   "en": "Run, barricade the door, repeat."
+  },
+  "image": "https://image.tmdb.org/t/p/original/90b5d67rcpYfh5aVOwfd9jrbnfL.jpg",
+  "police": "Creepster",
+  "animes": [159831, 21196, 103871, 7724, 20754, 20965, 154116, 21425, 11499, 16009, 2404, 97918, 21569, 101525, 199007, 21464, 124494, 3446]
+ },
+ {
+  "cle": "dragon",
+  "slug": "dragons",
+  "famille": "themes",
+  "nom": {
+   "fr": "Dragons",
+   "en": "Dragons"
+  },
+  "phrase": {
+   "fr": "Ils crachent du feu, ou font le ménage.",
+   "en": "They breathe fire, or do the housework."
+  },
+  "image": "https://image.tmdb.org/t/p/original/7aG1vUqd6ymbHWVGm235MbwrOM8.jpg",
+  "zone": [0.05, 0.1, 0.9],
+  "police": "New Rocker",
+  "animes": [6702, 21776, 153518, 20770, 101280, 223, 98436, 146493, 116673, 20590, 20994, 112608, 182, 199, 1829, 139095, 21191, 143085, 100673, 112376, 176053, 182206, 21184, 164299]
+ },
+ {
+  "cle": "donjon",
+  "slug": "dungeons",
+  "famille": "themes",
+  "nom": {
+   "fr": "Donjons",
+   "en": "Dungeons"
+  },
+  "phrase": {
+   "fr": "Un étage de plus, et des monstres à chaque porte.",
+   "en": "One more floor, and monsters behind every door."
+  },
+  "image": "https://image.tmdb.org/t/p/original/xJkAA48c40xDm38bigXzsh5ah0o.jpg",
+  "zone": [0.0, 0.05, 0.95],
+  "police": "Uncial Antiqua",
+  "animes": [153518, 20920, 97986, 151807, 11757, 101165, 14513, 115230, 17265, 174576, 103632, 100668, 139587, 111428, 144092, 120608, 147642, 21676, 186052, 153360, 175019, 167143, 188487, 148465]
+ },
+ {
+  "cle": "alien",
+  "slug": "aliens",
+  "famille": "themes",
+  "nom": {
+   "fr": "Extraterrestres",
+   "en": "Aliens"
+  },
+  "phrase": {
+   "fr": "Ils viennent d’ailleurs, et pas toujours en paix.",
+   "en": "They come from elsewhere, and not always in peace."
+  },
+  "image": "https://image.tmdb.org/t/p/original/4qvNAhSEqobkNSRLbiqTvanL5c7.jpg",
+  "police": "Orbitron",
+  "animes": [171018, 20623, 813, 918, 849, 185407, 20057, 143277, 20729, 20727, 97922, 145665, 227, 158417, 11433, 11785, 384, 19775, 99424, 9834, 516, 237, 949, 155645]
+ },
+ {
+  "cle": "androide",
+  "slug": "androids",
+  "famille": "themes",
+  "nom": {
+   "fr": "Androïdes",
+   "en": "Androids"
+  },
+  "phrase": {
+   "fr": "Des machines qui se demandent si elles ont un cœur.",
+   "en": "Machines wondering whether they have a heart."
+  },
+  "image": "https://image.tmdb.org/t/p/original/fOlKY2rpDnoxcWU6a0Z4dpRA61d.jpg",
+  "zone": [0.0, 0.1, 0.9],
+  "police": "Michroma",
+  "animes": [128546, 99088, 20872, 145665, 43, 790, 59, 467, 97922, 119683, 3167, 123899, 154963, 4981, 100182, 21127, 522, 162985, 100245, 158530, 1016, 1079, 2222, 971]
+ },
+ {
+  "cle": "voyage",
+  "slug": "on-the-road",
+  "famille": "themes",
+  "nom": {
+   "fr": "Sur la route",
+   "en": "On the road"
+  },
+  "phrase": {
+   "fr": "Un sac, un horizon, et une rencontre à chaque étape.",
+   "en": "A bag, a horizon and a new face at every stop."
+  },
+  "image": "https://image.tmdb.org/t/p/original/qzg5BfquZ61lEzb8UxQlUJPWhwj.jpg",
+  "police": "Trade Winds",
+  "animes": [154587, 98448, 145728, 205, 457, 99426, 20799, 101347, 114535, 99420, 108617, 112609, 4087, 142770, 6, 249, 155783, 486, 2966, 113418, 186920, 202, 97986, 889]
+ },
+ {
+  "cle": "famille",
+  "slug": "families",
+  "famille": "themes",
+  "nom": {
+   "fr": "Familles",
+   "en": "Families"
+  },
+  "phrase": {
+   "fr": "Celle qu’on a, ou celle qu’on se choisit.",
+   "en": "The one you have, or the one you choose."
+  },
+  "image": "https://image.tmdb.org/t/p/original/uno2r6z8F1jg3VVfPvkenOHDf1I.jpg",
+  "police": "Baloo 2",
+  "animes": [140960, 155907, 177709, 4181, 12355, 523, 10162, 20722, 105334, 21366, 21776, 100077, 759, 21659, 125426, 113311, 98503, 138882, 139589, 108617, 21631, 107956, 100749, 132532]
+ },
+ {
+  "cle": "foot",
+  "slug": "football",
+  "famille": "themes",
+  "nom": {
+   "fr": "Football",
+   "en": "Football"
+  },
+  "phrase": {
+   "fr": "Onze joueurs, un ballon, et des tirs impossibles.",
+   "en": "Eleven players, one ball and impossible shots."
+  },
+  "image": "https://image.tmdb.org/t/p/original/yr4JYozEY6KOVlBcs6rF2sLaCMU.jpg",
+  "police": "Graduate",
+  "animes": [137822, 134732, 5231, 100745, 2116, 163146, 10507, 98205, 21578, 7661, 163147, 123494, 11697, 21879, 1614, 17, 12875, 141775, 112719, 13261]
+ },
+ {
+  "cle": "strategie",
+  "slug": "high-stakes",
+  "famille": "themes",
+  "nom": {
+   "fr": "Jeux et paris",
+   "en": "High stakes"
+  },
+  "phrase": {
+   "fr": "Cartes, échecs ou dés : tout se joue dans la tête.",
+   "en": "Cards, chess or dice: it’s all in the mind."
+  },
+  "image": "https://image.tmdb.org/t/p/original/2asPUwxDTVnEzLs5G37u0mdg5I.jpg",
+  "police": "Rye",
+  "animes": [98314, 19815, 3002, 141014, 20931, 481, 10800, 197754, 135, 21366, 658, 99507, 98861, 5040, 135778, 21875, 100876, 128223, 10271, 131863, 20615, 141351, 15315, 482]
+ }
+]

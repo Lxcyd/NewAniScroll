@@ -273,6 +273,8 @@ variante, on l'ajoute au composant.
 - **Ajouter une playlist** (116 univers le 31/12/2026, à la suite de Monogatari). **Un univers doit être très connu ET avoir plusieurs saisons** (Luc : court, c’est bon, du moment qu’il y a au moins deux saisons ; 2 titres au moins) ; sa place dans la section s’écrit dans [ordre-univers.json](../tools/playlists/ordre-univers.json), les plus connus d’abord : une entrée dans [univers.json](../tools/playlists/univers.json),
   puis [ajoute.py](../tools/playlists/ajoute.py). Visuel **officiel**, coloré, reconnaissable tout de suite, jamais une image déjà prise par une autre
   tuile ; le visage du héros **hors du logo** (`zone` recadre) ; vrai logo, français ou anglais ; animes dans l'ordre de sortie.
+- **Ajouter un thème** (36 le 01/01/2027) : une entrée dans [themes.json](../tools/playlists/themes.json), puis `ajoute.py`. Un nom court, sur une
+  ligne, dessiné avec une police que les autres n'ont pas ([titres.py](../tools/playlists/titres.py)) ; 24 animes au plus, les plus parlants d'abord.
 - Le titre est centré à l'œil, en français et en anglais ; un vrai logo quand il existe.
 - **Playlist ouverte : une grille d'affiches à la suite, jamais un carrousel**, grande image derrière, titre en bas à gauche.
 - **À l'ouverture**, l'image part de la tuile et s'étend, le titre glisse à sa place, puis les affiches arrivent une à une. Le

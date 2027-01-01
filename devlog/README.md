@@ -316,6 +316,7 @@ construit depuis `git log --since=<derniere release>`.
 
 ### Pages, saisons, relations & sources de donnees — [`devlog/site.md`](site.md)
 
+- 2027-01-01 — **Douze thèmes de plus**, d’Assassins à Jeux et paris (`tools/playlists/themes.json`, `titres.py`) → [site](site.md)
 - 2026-12-31 (5) — **Univers rangés par popularité** (`tools/playlists/ordre-univers.json`) → [site](site.md)
 - 2026-12-31 (4) — **Univers : les courts reviennent, 41 très connus ajoutés**, 130 univers, 202 playlists → [site](site.md)
 - 2026-12-31 (3) — **Univers : 21 peu connus ou trop courts retirés, 5 grands ajoutés**, 68 univers → [site](site.md)

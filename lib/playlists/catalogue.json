@@ -6683,6 +6683,414 @@
 }
 },
 {
+"cle": "assassin",
+"slug": "assassins",
+"famille": "themes",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Assassins",
+"en": "Assassins"
+},
+"phrase": {
+"fr": "Un contrat, une cible, et rarement un plan qui tient.",
+"en": "One contract, one target, and a plan that rarely holds."
+},
+"titre": {
+"fr": [
+"n/assassin.svg",
+5.105,
+74.37,
+2.05,
+-12.76
+],
+"en": [
+"n/assassin.svg",
+5.105,
+74.37,
+2.05,
+-12.76
+]
+},
+"v": "72a8ee"
+},
+{
+"cle": "surpuissant",
+"slug": "overpowered",
+"famille": "themes",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Surpuissants",
+"en": "Overpowered"
+},
+"phrase": {
+"fr": "Le combat est fini avant d’avoir commencé.",
+"en": "The fight is over before it starts."
+},
+"titre": {
+"fr": [
+"n/surpuissant.svg",
+7.908,
+82.8,
+0.9,
+-0.3
+],
+"en": [
+"n/surpuissant.en.svg",
+8.026,
+82.8,
+0.17,
+0.86
+]
+},
+"v": "5947fa"
+},
+{
+"cle": "antiheros",
+"slug": "antiheroes",
+"famille": "themes",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Antihéros",
+"en": "Antiheroes"
+},
+"phrase": {
+"fr": "Tu sais qu’ils ont tort, et tu es quand même de leur côté.",
+"en": "You know they’re wrong, and you root for them anyway."
+},
+"titre": {
+"fr": [
+"n/antiheros.svg",
+5.204,
+75.09,
+-0.82,
+-15.58
+],
+"en": [
+"n/antiheros.en.svg",
+5.789,
+79.2,
+0.05,
+-16.82
+]
+},
+"v": "7a9054"
+},
+{
+"cle": "zombie",
+"slug": "zombies",
+"famille": "themes",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Zombies",
+"en": "Zombies"
+},
+"phrase": {
+"fr": "Courir, se barricader, recommencer.",
+"en": "Run, barricade the door, repeat."
+},
+"titre": {
+"fr": [
+"n/zombie.svg",
+3.821,
+64.34,
+0.27,
+4.55
+],
+"en": [
+"n/zombie.svg",
+3.821,
+64.34,
+0.27,
+4.55
+]
+},
+"v": "2f7127"
+},
+{
+"cle": "dragon",
+"slug": "dragons",
+"famille": "themes",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Dragons",
+"en": "Dragons"
+},
+"phrase": {
+"fr": "Ils crachent du feu, ou font le ménage.",
+"en": "They breathe fire, or do the housework."
+},
+"titre": {
+"fr": [
+"n/dragon.svg",
+3.479,
+61.39,
+2.13,
+-0.31
+],
+"en": [
+"n/dragon.svg",
+3.479,
+61.39,
+2.13,
+-0.31
+]
+},
+"v": "d45764"
+},
+{
+"cle": "donjon",
+"slug": "dungeons",
+"famille": "themes",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Donjons",
+"en": "Dungeons"
+},
+"phrase": {
+"fr": "Un étage de plus, et des monstres à chaque porte.",
+"en": "One more floor, and monsters behind every door."
+},
+"titre": {
+"fr": [
+"n/donjon.svg",
+3.772,
+63.92,
+2.04,
+-9.44
+],
+"en": [
+"n/donjon.en.svg",
+4.599,
+70.59,
+2.47,
+-10.14
+]
+},
+"v": "1aa65d"
+},
+{
+"cle": "alien",
+"slug": "aliens",
+"famille": "themes",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Extraterrestres",
+"en": "Aliens"
+},
+"phrase": {
+"fr": "Ils viennent d’ailleurs, et pas toujours en paix.",
+"en": "They come from elsewhere, and not always in peace."
+},
+"titre": {
+"fr": [
+"n/alien.svg",
+11.416,
+82.8,
+0.02,
+-8.03
+],
+"en": [
+"n/alien.en.svg",
+4.3,
+68.26,
+1.51,
+-6.13
+]
+},
+"v": "fd480d"
+},
+{
+"cle": "androide",
+"slug": "androids",
+"famille": "themes",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Androïdes",
+"en": "Androids"
+},
+"phrase": {
+"fr": "Des machines qui se demandent si elles ont un cœur.",
+"en": "Machines wondering whether they have a heart."
+},
+"titre": {
+"fr": [
+"n/androide.svg",
+8.167,
+82.8,
+-3.1,
+-6.99
+],
+"en": [
+"n/androide.en.svg",
+7.201,
+82.8,
+-3.04,
+-7.48
+]
+},
+"v": "079ef0"
+},
+{
+"cle": "voyage",
+"slug": "on-the-road",
+"famille": "themes",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Sur la route",
+"en": "On the road"
+},
+"phrase": {
+"fr": "Un sac, un horizon, et une rencontre à chaque étape.",
+"en": "A bag, a horizon and a new face at every stop."
+},
+"titre": {
+"fr": [
+"n/voyage.svg",
+6.675,
+82.8,
+2.84,
+-4.21
+],
+"en": [
+"n/voyage.en.svg",
+6.49,
+82.8,
+0.86,
+-2.59
+]
+},
+"v": "862ff6"
+},
+{
+"cle": "famille",
+"slug": "families",
+"famille": "themes",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Familles",
+"en": "Families"
+},
+"phrase": {
+"fr": "Celle qu’on a, ou celle qu’on se choisit.",
+"en": "The one you have, or the one you choose."
+},
+"titre": {
+"fr": [
+"n/famille.svg",
+4.958,
+73.29,
+0.58,
+-8.55
+],
+"en": [
+"n/famille.en.svg",
+4.957,
+73.29,
+0.65,
+-8.18
+]
+},
+"v": "609644"
+},
+{
+"cle": "foot",
+"slug": "football",
+"famille": "themes",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Football",
+"en": "Football"
+},
+"phrase": {
+"fr": "Onze joueurs, un ballon, et des tirs impossibles.",
+"en": "Eleven players, one ball and impossible shots."
+},
+"titre": {
+"fr": [
+"n/foot.svg",
+6.28,
+82.49,
+1.92,
+-5.75
+],
+"en": [
+"n/foot.svg",
+6.28,
+82.49,
+1.92,
+-5.75
+]
+},
+"v": "7313e5"
+},
+{
+"cle": "strategie",
+"slug": "high-stakes",
+"famille": "themes",
+"cadre": [
+50,
+30
+],
+"nom": {
+"fr": "Jeux et paris",
+"en": "High stakes"
+},
+"phrase": {
+"fr": "Cartes, échecs ou dés : tout se joue dans la tête.",
+"en": "Cards, chess or dice: it’s all in the mind."
+},
+"titre": {
+"fr": [
+"n/strategie.svg",
+6.119,
+81.42,
+-1.47,
+0.15
+],
+"en": [
+"n/strategie.en.svg",
+5.422,
+76.64,
+3.03,
+2.01
+]
+},
+"v": "c2eb2a"
+},
+{
 "cle": "a90",
 "slug": "the-90s",
 "famille": "epoques",

@@ -15,6 +15,11 @@ hors ligne. Aucune exception.
 - **`Isole`** autour des fenetres, bandeaux et apercus de `_app` : s'ils plantent, la page reste. Une page qui plante etait
   deja reprise par `_error`, maintenant traduit.
 
+## 01/01/2027 - Douze thèmes de plus
+
+- Assassins, Surpuissants, Antihéros, Zombies, Dragons, Donjons, Extraterrestres, Androïdes, Sur la route, Familles, Football, Jeux et paris : 36 thèmes, 214 playlists. Animes choisis à la main à partir des étiquettes AniList, 18 à 24 chacun.
+- `tools/playlists/themes.json` les décrit, `ajoute.py` les pose. Le dessin des titres sort de `fabrique.py` vers `titres.py`, partagé : trois titres existants redessinés, identiques à l'octet.
+
 ## 31/12/2026 (5) - Univers rangés par popularité
 
 - Les 130 univers vont du plus connu au moins connu : popularité AniList, corrigée à la main pour ce qu'elle sous-estime en France (Dragon Ball, Pokémon, Conan, Saint Seiya, Captain Tsubasa), et les séries proches côte à côte. L'ordre est dans `tools/playlists/ordre-univers.json`, appliqué par `ajoute.py`.
